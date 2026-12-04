@@ -49,7 +49,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<MkInput v-model="license" :mfmAutocomplete="true">
 					<template #label>{{ i18n.ts.license }}</template>
 				</MkInput>
-				<MkFolder>
+				<MoonEmojiLicenseTips/>
+				<MkFolder v-if="canEditReactionRoles">
 					<template #label>{{ i18n.ts.rolesThatCanBeUsedThisEmojiAsReaction }}</template>
 					<template #suffix>{{ rolesThatCanBeUsedThisEmojiAsReaction.length === 0 ? i18n.ts.all : rolesThatCanBeUsedThisEmojiAsReaction.length }}</template>
 
@@ -93,6 +94,8 @@ import { customEmojiCategories } from '@/custom-emojis.js';
 import MkSwitch from '@/components/MkSwitch.vue';
 import { selectFile } from '@/utility/drive.js';
 import MkRolePreview from '@/components/MkRolePreview.vue';
+import MoonEmojiLicenseTips from '@/components/MoonEmojiLicenseTips.vue';
+import { $i } from '@/i.js';
 
 const props = defineProps<{
 	emoji?: Misskey.entities.EmojiDetailed,
@@ -113,8 +116,10 @@ const localOnly = ref(props.emoji ? props.emoji.localOnly : false);
 const roleIdsThatCanBeUsedThisEmojiAsReaction = ref(props.emoji ? props.emoji.roleIdsThatCanBeUsedThisEmojiAsReaction : []);
 const rolesThatCanBeUsedThisEmojiAsReaction = ref<Misskey.entities.Role[]>([]);
 const file = ref<Misskey.entities.DriveFile>();
+const canEditReactionRoles = computed(() => Boolean($i && ($i.isAdmin || $i.policies.canManageCustomEmojis)));
 
 watch(roleIdsThatCanBeUsedThisEmojiAsReaction, async () => {
+	if (!canEditReactionRoles.value) return;
 	rolesThatCanBeUsedThisEmojiAsReaction.value = (await Promise.all(roleIdsThatCanBeUsedThisEmojiAsReaction.value.map((id) => misskeyApi('admin/roles/show', { roleId: id }).catch(() => null)))).filter(x => x != null);
 }, { immediate: true });
 
@@ -148,6 +153,10 @@ async function removeRole(role: Misskey.entities.RoleLite) {
 }
 
 async function done() {
+	if (!license.value.trim() || license.value.length > 1024) {
+		await os.alert({ type: 'error', text: i18n.ts._moonEmojiManagement.licenseRequired });
+		return;
+	}
 	const params = {
 		name: name.value,
 		category: category.value === '' ? null : category.value,
@@ -155,7 +164,9 @@ async function done() {
 		license: license.value === '' ? null : license.value,
 		isSensitive: isSensitive.value,
 		localOnly: localOnly.value,
-		roleIdsThatCanBeUsedThisEmojiAsReaction: rolesThatCanBeUsedThisEmojiAsReaction.value.map(x => x.id),
+		roleIdsThatCanBeUsedThisEmojiAsReaction: canEditReactionRoles.value
+			? rolesThatCanBeUsedThisEmojiAsReaction.value.map(x => x.id)
+			: roleIdsThatCanBeUsedThisEmojiAsReaction.value,
 		fileId: file.value ? file.value.id : undefined,
 	} satisfies Misskey.entities.AdminEmojiUpdateRequest;
 

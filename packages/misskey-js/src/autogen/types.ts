@@ -5363,6 +5363,7 @@ export type components = {
             inviteLimitCycle: number;
             inviteExpirationTime: number;
             canManageCustomEmojis: boolean;
+            moonCanManageOwnCustomEmojis: boolean;
             canManageAvatarDecorations: boolean;
             canSearchNotes: boolean;
             canSearchUsers: boolean;
@@ -8312,6 +8313,8 @@ export interface operations {
                     untilId?: string;
                     sinceDate?: number;
                     untilDate?: number;
+                    /** @default false */
+                    moonOwnOnly?: boolean;
                 };
             };
         };

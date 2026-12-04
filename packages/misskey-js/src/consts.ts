@@ -202,6 +202,7 @@ export const rolePolicies = [
 	'inviteLimitCycle',
 	'inviteExpirationTime',
 	'canManageCustomEmojis',
+	'moonCanManageOwnCustomEmojis',
 	'canManageAvatarDecorations',
 	'canSearchNotes',
 	'canSearchUsers',

@@ -12,6 +12,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<template #prefix><i class="ti ti-search"></i></template>
 					<template #label>{{ i18n.ts.search }}</template>
 				</MkInput>
+				<MkSwitch v-model="moonOwnOnly" style="margin: 8px 0;">
+					<template #label>{{ i18n.ts._moonEmojiManagement.ownOnly }}</template>
+				</MkSwitch>
 				<MkSwitch v-model="selectMode" style="margin: 8px 0;">
 					<template #label>Select mode</template>
 				</MkSwitch>
@@ -72,7 +75,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import * as Misskey from 'misskey-js';
-import { computed, markRaw, ref } from 'vue';
+import { computed, markRaw, ref, watch } from 'vue';
 import MkButton from '@/components/MkButton.vue';
 import MkInput from '@/components/MkInput.vue';
 import MkPagination from '@/components/MkPagination.vue';
@@ -84,7 +87,7 @@ import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { getProxiedImageUrl } from '@/utility/media-proxy.js';
 import { i18n } from '@/i18n.js';
-import { iAmAdmin } from '@/i.js';
+import { $i, iAmAdmin } from '@/i.js';
 import { definePage } from '@/page.js';
 import { Paginator } from '@/utility/paginator.js';
 
@@ -94,6 +97,9 @@ const queryRemote = ref<string | null>(null);
 const host = ref<string | null>(null);
 const selectMode = ref(false);
 const selectedEmojis = ref<string[]>([]);
+// MisskeyMoon独自: 限定管理権限では本人分のみを初期表示し、切替時に一括選択をクリアする。
+const moonOwnOnly = ref(!($i?.isAdmin || $i?.policies.canManageCustomEmojis));
+watch(moonOwnOnly, () => { selectedEmojis.value = []; });
 
 type RemoteEmoji = Misskey.entities.AdminEmojiListRemoteResponse[number] & { host: string };
 
@@ -101,6 +107,7 @@ const paginator = markRaw(new Paginator('admin/emoji/list', {
 	limit: 30,
 	computedParams: computed(() => ({
 		query: (query.value && query.value !== '') ? query.value : null,
+		moonOwnOnly: moonOwnOnly.value,
 	})),
 }));
 

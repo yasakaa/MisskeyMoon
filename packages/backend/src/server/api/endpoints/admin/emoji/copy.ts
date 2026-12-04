@@ -11,6 +11,7 @@ import { DI } from '@/di-symbols.js';
 import { DriveService } from '@/core/DriveService.js';
 import { CustomEmojiService } from '@/core/CustomEmojiService.js';
 import { EmojiEntityService } from '@/core/entities/EmojiEntityService.js';
+import { moonRequireEmojiLicense } from '@/misc/moon-emoji-license.js';
 import { ApiError } from '../../../error.js';
 
 export const meta = {
@@ -70,6 +71,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			if (emoji == null) {
 				throw new ApiError(meta.errors.noSuchEmoji);
 			}
+			// MisskeyMoon独自: ファイル取得前にライセンス記載を確認する。
+			moonRequireEmojiLicense(emoji.license);
 
 			let driveFile: MiDriveFile;
 

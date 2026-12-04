@@ -10,6 +10,7 @@ import { DI } from '@/di-symbols.js';
 import type { EmojisRepository, DriveFilesRepository } from '@/models/_.js';
 import type Logger from '@/logger.js';
 import { CustomEmojiService } from '@/core/CustomEmojiService.js';
+import { moonRequireEmojiLicense } from '@/misc/moon-emoji-license.js';
 import { createTempDir } from '@/misc/create-temp.js';
 import { ZipFile } from '@/misc/zip.js';
 import { DriveService } from '@/core/DriveService.js';
@@ -162,7 +163,7 @@ export class ImportCustomEmojisProcessorService {
 
 					try {
 						for (const record of records) {
-							await this.importEmoji(record, emojiPath);
+							await this.importEmoji(record, emojiPath, job.data.user.id);
 						}
 					} finally {
 						// ドライブへ取り込み済みなので、都度削除する
@@ -190,9 +191,12 @@ export class ImportCustomEmojisProcessorService {
 	}
 
 	@bindThis
-	private async importEmoji(record: EmojiRecord, emojiPath: string): Promise<void> {
+	private async importEmoji(record: EmojiRecord, emojiPath: string, ownerId: string): Promise<void> {
 		const emojiInfo = record.emoji;
 		try {
+			// MisskeyMoon独自: 既存絵文字の削除やファイル保存の前にライセンス記載を確認する。
+			moonRequireEmojiLicense(emojiInfo.license);
+
 			await this.emojisRepository.delete({
 				name: emojiInfo.name,
 				host: IsNull(),
@@ -216,7 +220,7 @@ export class ImportCustomEmojisProcessorService {
 				isSensitive: emojiInfo.isSensitive,
 				localOnly: emojiInfo.localOnly,
 				roleIdsThatCanBeUsedThisEmojiAsReaction: [],
-			});
+			}, undefined, { ownerId });
 		} catch (e) {
 			if (e instanceof Error || typeof e === 'string') {
 				this.logger.error(`couldn't import ${emojiPath} for ${emojiInfo.name}: ${e}`);

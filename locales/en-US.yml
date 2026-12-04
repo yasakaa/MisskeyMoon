@@ -2117,6 +2117,7 @@ _role:
     inviteLimitCycle: "Invite limit cooldown"
     inviteExpirationTime: "Invite expiration interval"
     canManageCustomEmojis: "Can manage custom emojis"
+    moonCanManageOwnCustomEmojis: "Manage own custom emojis (upload, edit & delete own)"
     canManageAvatarDecorations: "Manage avatar decorations"
     driveCapacity: "Drive capacity"
     maxFileSize: "Upload-able max file size"
@@ -3495,3 +3496,13 @@ _qr:
   scanFile: "Scan image from device"
   raw: "Text"
   mfm: "MFM"
+
+_moonEmojiManagement:
+  ownOnly: "Show only emojis I registered"
+  tipsTitle: "How to describe the license (required)"
+  licenseRequired: "A license description is required. Empty or whitespace-only values are not accepted. Use at most 1024 characters."
+  tipsIntroduction: "Include the creator, source, and permitted usage so others can verify rights."
+  tipsCc: "Creative Commons: e.g. 'CC BY 4.0 / Author / Source URL'"
+  tipsPd: "Public domain / CC0: e.g. 'CC0 1.0 / Original work'"
+  tipsCustom: "Custom terms (e.g. emoji use only): state the permitted scope and contact information."
+  tipsExample: "Example: Author: Name / Source: https://example.com/art / Permitted only as custom emoji on this server."

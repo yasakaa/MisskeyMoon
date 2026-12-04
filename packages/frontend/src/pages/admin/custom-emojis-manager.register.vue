@@ -32,6 +32,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<XRegisterLogs :logs="requestLogs"/>
 		</MkFolder>
 
+		<MoonEmojiLicenseTips/>
+
 		<div class="_buttonsCenter">
 			<MkButton primary rounded @click="onFileSelectClicked">{{ i18n.ts.upload }}</MkButton>
 			<MkButton primary rounded @click="onDriveSelectClicked">{{ i18n.ts.fromDrive }}</MkButton>
@@ -72,6 +74,7 @@ import {
 	roleIdsParser,
 } from '@/pages/admin/custom-emojis-manager.impl.js';
 import MkGrid from '@/components/grid/MkGrid.vue';
+import MoonEmojiLicenseTips from '@/components/MoonEmojiLicenseTips.vue';
 import { i18n } from '@/i18n.js';
 import MkSelect from '@/components/MkSelect.vue';
 import MkSwitch from '@/components/MkSwitch.vue';
@@ -161,7 +164,7 @@ function setupGrid(rowClass: { violationRow: string }): GridSetting {
 			},
 			{ bindTo: 'category', title: 'category', type: 'text', editable: true, width: 140 },
 			{ bindTo: 'aliases', title: 'aliases', type: 'text', editable: true, width: 140 },
-			{ bindTo: 'license', title: 'license', type: 'text', editable: true, width: 140 },
+			{ bindTo: 'license', title: 'license', type: 'text', editable: true, width: 140, validators: [required, validators.regex(/\S/u)] },
 			{ bindTo: 'isSensitive', title: 'sensitive', type: 'boolean', editable: true, width: 90 },
 			{ bindTo: 'localOnly', title: 'localOnly', type: 'boolean', editable: true, width: 90 },
 			{
@@ -237,6 +240,10 @@ const requestLogs = ref<RequestLogItem[]>([]);
 const isDragOver = ref<boolean>(false);
 
 async function onRegistryClicked() {
+	if (gridItems.value.some(item => !item.license.trim() || item.license.length > 1024)) {
+		await os.alert({ type: 'error', text: i18n.ts._moonEmojiManagement.licenseRequired });
+		return;
+	}
 	const dialogSelection = await os.confirm({
 		type: 'info',
 		text: i18n.tsx._customEmojisManager._local._register.confirmRegisterEmojisDescription({ count: MAXIMUM_EMOJI_REGISTER_COUNT }),

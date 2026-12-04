@@ -25,6 +25,7 @@ import { AchievementService } from './AchievementService.js';
 import { AvatarDecorationService } from './AvatarDecorationService.js';
 import { CaptchaService } from './CaptchaService.js';
 import { CustomEmojiService } from './CustomEmojiService.js';
+import { MoonEmojiPermissionService } from './MoonEmojiPermissionService.js';
 import { DeleteAccountService } from './DeleteAccountService.js';
 import { DownloadService } from './DownloadService.js';
 import { DriveService } from './DriveService.js';
@@ -324,6 +325,7 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		AvatarDecorationService,
 		CaptchaService,
 		CustomEmojiService,
+		MoonEmojiPermissionService,
 		DeleteAccountService,
 		DownloadService,
 		DriveService,
@@ -626,6 +628,7 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		AvatarDecorationService,
 		CaptchaService,
 		CustomEmojiService,
+		MoonEmojiPermissionService,
 		DeleteAccountService,
 		DownloadService,
 		DriveService,

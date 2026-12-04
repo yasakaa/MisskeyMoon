@@ -6,12 +6,13 @@
 import { Injectable } from '@nestjs/common';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { CustomEmojiService } from '@/core/CustomEmojiService.js';
+import { MoonEmojiPermissionService } from '@/core/MoonEmojiPermissionService.js';
 
 export const meta = {
 	tags: ['admin'],
 
 	requireCredential: true,
-	requiredRolePolicy: 'canManageCustomEmojis',
+	// MisskeyMoon独自: 従来の全件管理権限と限定管理権限を専用サービスで検証する。
 	kind: 'write:admin:emoji',
 
 	errors: {
@@ -35,8 +36,10 @@ export const paramDef = {
 export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-disable-line import/no-default-export
 	constructor(
 		private customEmojiService: CustomEmojiService,
+		private moonEmojiPermissionService: MoonEmojiPermissionService,
 	) {
 		super(meta, paramDef, async (ps, me) => {
+			await this.moonEmojiPermissionService.requireOwnedEmoji(me, { id: ps.id });
 			await this.customEmojiService.delete(ps.id, me);
 		});
 	}

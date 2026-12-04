@@ -10,13 +10,14 @@ import type { MiEmoji } from '@/models/Emoji.js';
 import { QueryService } from '@/core/QueryService.js';
 import { DI } from '@/di-symbols.js';
 import { EmojiEntityService } from '@/core/entities/EmojiEntityService.js';
+import { MoonEmojiPermissionService } from '@/core/MoonEmojiPermissionService.js';
 //import { sqlLikeEscape } from '@/misc/sql-like-escape.js';
 
 export const meta = {
 	tags: ['admin'],
 
 	requireCredential: true,
-	requiredRolePolicy: 'canManageCustomEmojis',
+	// MisskeyMoon独自: 従来の全件管理権限と限定管理権限を専用サービスで検証する。
 	kind: 'read:admin:emoji',
 
 	res: {
@@ -38,6 +39,7 @@ export const paramDef = {
 		untilId: { type: 'string', format: 'misskey:id' },
 		sinceDate: { type: 'integer' },
 		untilDate: { type: 'integer' },
+		moonOwnOnly: { type: 'boolean', default: false },
 	},
 	required: [],
 } as const;
@@ -50,10 +52,17 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 
 		private emojiEntityService: EmojiEntityService,
 		private queryService: QueryService,
+		private moonEmojiPermissionService: MoonEmojiPermissionService,
 	) {
 		super(meta, paramDef, async (ps, me) => {
+			await this.moonEmojiPermissionService.requireAccess(me);
 			const q = this.queryService.makePaginationQuery(this.emojisRepository.createQueryBuilder('emoji'), ps.sinceId, ps.untilId, ps.sinceDate, ps.untilDate)
 				.andWhere('emoji.host IS NULL');
+
+			// MisskeyMoon独自: 本人登録分のみへ絞り込むオプション。
+			if (ps.moonOwnOnly) {
+				q.andWhere('EXISTS (SELECT 1 FROM "moon_emoji_owner" owner WHERE owner."emojiId" = emoji.id AND owner."userId" = :moonUserId)', { moonUserId: me.id });
+			}
 
 			let emojis: MiEmoji[];
 

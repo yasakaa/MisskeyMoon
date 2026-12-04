@@ -6,6 +6,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { CustomEmojiService } from '@/core/CustomEmojiService.js';
+import { MoonEmojiPermissionService } from '@/core/MoonEmojiPermissionService.js';
 import type { DriveFilesRepository, MiEmoji } from '@/models/_.js';
 import { DI } from '@/di-symbols.js';
 import { ApiError } from '../../../error.js';
@@ -14,7 +15,7 @@ export const meta = {
 	tags: ['admin'],
 
 	requireCredential: true,
-	requiredRolePolicy: 'canManageCustomEmojis',
+	// MisskeyMoon独自: 従来の全件管理権限と限定管理権限を専用サービスで検証する。
 	kind: 'write:admin:emoji',
 
 	errors: {
@@ -86,17 +87,24 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		private driveFilesRepository: DriveFilesRepository,
 
 		private customEmojiService: CustomEmojiService,
+		private moonEmojiPermissionService: MoonEmojiPermissionService,
 	) {
 		super(meta, paramDef, async (ps, me) => {
+			const fullAccess = await this.moonEmojiPermissionService.requireAccess(me);
 			let driveFile;
 			if (ps.fileId) {
 				driveFile = await this.driveFilesRepository.findOneBy({ id: ps.fileId });
 				if (driveFile == null) throw new ApiError(meta.errors.noSuchFile);
+				if (!fullAccess) this.moonEmojiPermissionService.requireOwnFile(me, driveFile);
 			}
 
-			const required = 'id' in ps
-				? { id: ps.id, name: 'name' in ps ? ps.name as string : undefined }
+			const lookupCriteria = 'id' in ps
+				? { id: ps.id }
 				: { name: ps.name };
+			const ownedCriteria = await this.moonEmojiPermissionService.requireOwnedEmoji(me, lookupCriteria);
+			const required = 'id' in ownedCriteria
+				? { id: ownedCriteria.id, name: 'name' in ps ? ps.name as string : undefined }
+				: { name: ownedCriteria.name };
 
 			const error = await this.customEmojiService.update({
 				...required,
@@ -108,7 +116,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				license: ps.license,
 				isSensitive: ps.isSensitive,
 				localOnly: ps.localOnly,
-				roleIdsThatCanBeUsedThisEmojiAsReaction: ps.roleIdsThatCanBeUsedThisEmojiAsReaction,
+				roleIdsThatCanBeUsedThisEmojiAsReaction: fullAccess ? ps.roleIdsThatCanBeUsedThisEmojiAsReaction : undefined,
 			}, me);
 
 			switch (error) {

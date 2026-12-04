@@ -8253,6 +8253,10 @@ export interface Locale extends ILocale {
              */
             "canManageCustomEmojis": string;
             /**
+             * 自分の絵文字の作成・編集・削除（限定管理）
+             */
+            "moonCanManageOwnCustomEmojis": string;
+            /**
              * アバターデコレーションの管理
              */
             "canManageAvatarDecorations": string;
@@ -13580,5 +13584,39 @@ export interface Locale extends ILocale {
          * 一致するファイルはありません
          */
         "noFilesFound": string;
+    };
+    "_moonEmojiManagement": {
+        /**
+         * 自分が登録した絵文字のみ表示
+         */
+        "ownOnly": string;
+        /**
+         * ライセンスの書き方（必須）
+         */
+        "tipsTitle": string;
+        /**
+         * ライセンスは必須です。空欄・空白のみでは登録できません。1024文字以内で記載してください。
+         */
+        "licenseRequired": string;
+        /**
+         * 作者・出典・利用条件が分かるように記載してください。
+         */
+        "tipsIntroduction": string;
+        /**
+         * クリエイティブ・コモンズの場合: 例「CC BY 4.0 / 作者名 / 出典URL」
+         */
+        "tipsCc": string;
+        /**
+         * パブリックドメイン・CC0の場合: 例「CC0 1.0 / 自作」
+         */
+        "tipsPd": string;
+        /**
+         * 絵文字用途のみ許可など独自条件の場合: 許可範囲と問い合わせ先を記載してください。
+         */
+        "tipsCustom": string;
+        /**
+         * 記載例: 作者: ○○ / 出典: https://example.com/art / このサーバーの絵文字としての利用のみ許可。改変・再配布は要問い合わせ
+         */
+        "tipsExample": string;
     };
 }

@@ -204,6 +204,10 @@ export const packedRolePoliciesSchema = {
 			type: 'boolean',
 			optional: false, nullable: false,
 		},
+		moonCanManageOwnCustomEmojis: {
+			type: 'boolean',
+			optional: false, nullable: false,
+		},
 		canManageAvatarDecorations: {
 			type: 'boolean',
 			optional: false, nullable: false,

@@ -8,6 +8,7 @@ import { Endpoint } from '@/server/api/endpoint-base.js';
 import type { DriveFilesRepository } from '@/models/_.js';
 import { DI } from '@/di-symbols.js';
 import { CustomEmojiService } from '@/core/CustomEmojiService.js';
+import { MoonEmojiPermissionService } from '@/core/MoonEmojiPermissionService.js';
 import { EmojiEntityService } from '@/core/entities/EmojiEntityService.js';
 import { FILE_TYPE_IMAGE } from '@/const.js';
 import { ApiError } from '../../../error.js';
@@ -16,7 +17,7 @@ export const meta = {
 	tags: ['admin'],
 
 	requireCredential: true,
-	requiredRolePolicy: 'canManageCustomEmojis',
+	// MisskeyMoon独自: 従来の全件管理権限と限定管理権限を専用サービスで検証する。
 	kind: 'write:admin:emoji',
 
 	errors: {
@@ -80,11 +81,14 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		@Inject(DI.driveFilesRepository)
 		private driveFilesRepository: DriveFilesRepository,
 		private customEmojiService: CustomEmojiService,
+		private moonEmojiPermissionService: MoonEmojiPermissionService,
 		private emojiEntityService: EmojiEntityService,
 	) {
 		super(meta, paramDef, async (ps, me) => {
+			const fullAccess = await this.moonEmojiPermissionService.requireAccess(me);
 			const driveFile = await this.driveFilesRepository.findOneBy({ id: ps.fileId });
 			if (driveFile == null) throw new ApiError(meta.errors.noSuchFile);
+			if (!fullAccess) this.moonEmojiPermissionService.requireOwnFile(me, driveFile);
 			const isDuplicate = await this.customEmojiService.checkDuplicate(ps.name);
 			if (isDuplicate) throw new ApiError(meta.errors.duplicateName);
 			if (!FILE_TYPE_IMAGE.includes(driveFile.type)) throw new ApiError(meta.errors.unsupportedFileType);
@@ -100,7 +104,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				license: ps.license ?? null,
 				isSensitive: ps.isSensitive ?? false,
 				localOnly: ps.localOnly ?? false,
-				roleIdsThatCanBeUsedThisEmojiAsReaction: ps.roleIdsThatCanBeUsedThisEmojiAsReaction ?? [],
+				roleIdsThatCanBeUsedThisEmojiAsReaction: fullAccess ? (ps.roleIdsThatCanBeUsedThisEmojiAsReaction ?? []) : [],
 			}, me);
 
 			return this.emojiEntityService.packDetailed(emoji);

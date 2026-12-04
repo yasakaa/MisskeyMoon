@@ -257,7 +257,7 @@ export async function addCustomEmoji(
 	const admin = await fetchAdmin(host);
 	const name = crypto.randomUUID().replaceAll('-', '');
 	const file = await uploadFile(host, admin, path);
-	return await admin.client.request('admin/emoji/add', { name, fileId: file.id, ...param });
+	return await admin.client.request('admin/emoji/add', { name, fileId: file.id, license: 'CC0 1.0', ...param });
 }
 
 export function deepStrictEqualWithExcludedFields<T>(actual: T, expected: T, excludedFields: (keyof T)[]) {

@@ -17,6 +17,8 @@ import { MemoryKVCache, RedisSingleCache } from '@/misc/cache.js';
 import { sqlLikeEscape } from '@/misc/sql-like-escape.js';
 import type { EmojisRepository, MiRole, MiUser } from '@/models/_.js';
 import type { MiEmoji } from '@/models/Emoji.js';
+import { MoonEmojiOwner } from '@/models/MoonEmojiOwner.js';
+import { moonRequireEmojiLicense } from '@/misc/moon-emoji-license.js';
 import type { Serialized } from '@/types.js';
 
 const parseEmojiStrRegexp = /^([-\w]+)(?:@([\w.-]+))?$/;
@@ -102,9 +104,13 @@ export class CustomEmojiService implements OnApplicationShutdown {
 		isSensitive: boolean;
 		localOnly: boolean;
 		roleIdsThatCanBeUsedThisEmojiAsReaction: MiRole['id'][];
-	}, moderator?: MiUser): Promise<MiEmoji> {
-		const emoji = await this.emojisRepository.insertOne({
-			id: this.idService.gen(),
+	}, moderator?: MiUser, opts?: { ownerId?: MiUser['id'] }): Promise<MiEmoji> {
+		// MisskeyMoon独自: ローカル絵文字の新規登録（取り込みを含む）すべてでライセンス記載漏れを防ぐ。
+		if (data.host == null) moonRequireEmojiLicense(data.license);
+
+		const emojiId = this.idService.gen();
+		const row = {
+			id: emojiId,
 			updatedAt: new Date(),
 			name: data.name,
 			category: data.category,
@@ -117,7 +123,17 @@ export class CustomEmojiService implements OnApplicationShutdown {
 			isSensitive: data.isSensitive,
 			localOnly: data.localOnly,
 			roleIdsThatCanBeUsedThisEmojiAsReaction: data.roleIdsThatCanBeUsedThisEmojiAsReaction,
-		});
+		};
+
+		// MisskeyMoon独自: ローカル絵文字と登録者を同一トランザクションで保存する。
+		const moonOwnerId = data.host == null ? (opts?.ownerId ?? moderator?.id) : undefined;
+		const emoji = moonOwnerId
+			? await this.emojisRepository.manager.transaction(async manager => {
+				await manager.insert(this.emojisRepository.target, row);
+				await manager.insert(MoonEmojiOwner, { emojiId, userId: moonOwnerId });
+				return await manager.findOneByOrFail(this.emojisRepository.target, { id: emojiId }) as MiEmoji;
+			})
+			: await this.emojisRepository.insertOne(row);
 
 		if (data.host == null) {
 			this.localEmojisCache.refresh();
@@ -159,6 +175,8 @@ export class CustomEmojiService implements OnApplicationShutdown {
 			? await this.getEmojiById(data.id)
 			: await this.getEmojiByName(data.name!);
 		if (emoji === null) return 'NO_SUCH_EMOJI';
+		// MisskeyMoon独自: 既存の空欄は据え置けるが、空欄への変更は拒否する。
+		if (emoji.host == null && data.license !== undefined) moonRequireEmojiLicense(data.license);
 		const id = emoji.id;
 
 		// IDと絵文字名が両方指定されている場合は絵文字名の変更を行うため重複チェックが必要
@@ -285,6 +303,8 @@ export class CustomEmojiService implements OnApplicationShutdown {
 
 	@bindThis
 	public async setLicenseBulk(ids: MiEmoji['id'][], license: string | null) {
+		// MisskeyMoon独自: 一括ライセンス更新でも空欄へ戻せない。
+		moonRequireEmojiLicense(license);
 		await this.emojisRepository.update({
 			id: In(ids),
 		}, {
