@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <PageWithHeader :actions="headerActions">
-	<div class="_spacer" style="--MI_SPACER-w: 1240px;">
+	<div class="_spacer" style="--MI_SPACER-w: 1280px;">
 		<div class="_gaps_m">
 			<div :class="$style.viewBar">
 				<div :class="$style.viewSwitch">
@@ -51,7 +51,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<MkSelect v-model="statusFilter" :items="statusFilterDef" style="min-width: 140px;">
 					<template #label>{{ i18n.ts._moonArchive.characterStatus }}</template>
 				</MkSelect>
-				<MkSelect v-model="sortOrder" :items="sortOrderDef" style="min-width: 150px;">
+				<MkSelect v-model="sortOrder" :items="sortOrderDef" style="min-width: 190px;">
 					<template #label>{{ i18n.ts._moonArchive.sortOrder }}</template>
 				</MkSelect>
 				<MkButton v-if="hasActiveFilters" inline @click="resetFilters">
@@ -85,7 +85,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				{{ i18n.ts._moonArchive.noCharacters }}
 			</div>
 
-			<!-- Card Gallery View -->
+			<!-- Big Portrait Card Gallery View -->
 			<div v-else-if="viewMode === 'gallery'" :class="$style.cardGrid">
 				<article
 					v-for="ch in characters"
@@ -94,8 +94,19 @@ SPDX-License-Identifier: AGPL-3.0-only
 					:class="$style.charCard"
 					:style="ch.themeColor ? { '--moon-char-color': ch.themeColor } : undefined"
 				>
-					<div :class="$style.cardBanner" :style="cardBannerStyle(ch)">
-						<MkA :to="`/moon/characters/${ch.id}`" :class="$style.cardBannerLink"/>
+					<div :class="$style.portraitWrap">
+						<MkA :to="`/moon/characters/${ch.id}`" :class="$style.portraitLink">
+							<img
+								v-if="ch.avatarFile"
+								:src="ch.avatarFile.thumbnailUrl ?? ch.avatarFile.url"
+								:alt="ch.name"
+								loading="lazy"
+								:class="$style.portraitImg"
+							/>
+							<div v-else :class="$style.portraitPlaceholder" :style="ch.themeColor ? { background: `linear-gradient(135deg, ${ch.themeColor}55, var(--MI_THEME-bg))` } : undefined">
+								<i class="ti ti-user"></i>
+							</div>
+						</MkA>
 						<div v-if="isOwnArchive" :class="$style.cardOverlayActions">
 							<button type="button" class="_button" :class="$style.iconActionBtn" :title="i18n.ts.edit" @click.stop="openEditor(ch)">
 								<i class="ti ti-pencil"></i>
@@ -104,24 +115,23 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</div>
 
 					<div :class="$style.cardBody">
-						<div :class="$style.cardIdentity">
-							<MkA :to="`/moon/characters/${ch.id}`" :class="$style.avatarBox">
-								<img v-if="ch.avatarFile" :src="ch.avatarFile.thumbnailUrl ?? ch.avatarFile.url" :alt="ch.name" loading="lazy" :class="$style.avatarImg"/>
-								<div v-else :class="$style.avatarFallback" :style="{ background: ch.themeColor || 'var(--MI_THEME-accent)' }">
-									<i class="ti ti-user"></i>
-								</div>
-							</MkA>
-							<div :class="$style.nameWrap">
-								<div v-if="ch.ruby" :class="$style.ruby">{{ ch.ruby }}</div>
-								<MkA :to="`/moon/characters/${ch.id}`" :class="$style.nameLink">{{ ch.name }}</MkA>
-							</div>
-						</div>
+						<div v-if="ch.ruby" :class="$style.ruby">{{ ch.ruby }}</div>
+						<MkA :to="`/moon/characters/${ch.id}`" :class="$style.nameLink">
+							<span v-if="ch.themeColor" :class="$style.colorDot" :style="{ background: ch.themeColor }"></span>
+							<span :class="$style.nameText">{{ ch.name }}</span>
+						</MkA>
 
 						<div v-if="ch.summary" :class="$style.summary">{{ ch.summary }}</div>
+
+						<div v-if="formatCardSpecs(ch)" :class="$style.specLine">
+							{{ formatCardSpecs(ch) }}
+						</div>
 
 						<div :class="$style.badges">
 							<span v-if="ch.system" :class="$style.badgeSystem">{{ ch.system }}</span>
 							<span :class="$style.badgeStatus">{{ statusLabel(ch.status) }}</span>
+							<span v-if="ch.alignment" :class="$style.badgeAlign">{{ alignmentLabel(ch.alignment) }}</span>
+							<span v-if="ch.arcana" :class="$style.badgeArcana">{{ arcanaLabel(ch) }}</span>
 							<span v-if="ch.sessionCount > 0" :class="$style.badgeCount">
 								<i class="ti ti-notebook"></i> {{ ch.sessionCount }}{{ i18n.ts._moonArchive.sessionCountUnit }}
 							</span>
@@ -137,15 +147,49 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</article>
 			</div>
 
-			<!-- Table View -->
+			<!-- Sortable Notion-style Table View -->
 			<div v-else class="_panel" :class="$style.tableWrap">
 				<table :class="$style.table">
 					<thead>
 						<tr>
-							<th>{{ i18n.ts._moonArchive.characterName }}</th>
+							<th>
+								<button type="button" class="_button" :class="$style.sortThBtn" @click="sortOrder = 'name_asc'">
+									{{ i18n.ts._moonArchive.characterName }}
+									<i v-if="sortOrder === 'name_asc'" class="ti ti-arrow-up"></i>
+								</button>
+							</th>
 							<th>{{ i18n.ts._moonArchive.system }}</th>
 							<th>{{ i18n.ts._moonArchive.characterStatus }}</th>
-							<th>{{ i18n.ts._moonArchive.characterSummary }}</th>
+							<th>
+								<button type="button" class="_button" :class="$style.sortThBtn" @click="togglePairSort('age_asc', 'age_desc')">
+									{{ i18n.ts._moonArchive.age }}
+									<i v-if="sortOrder === 'age_asc'" class="ti ti-arrow-up"></i>
+									<i v-else-if="sortOrder === 'age_desc'" class="ti ti-arrow-down"></i>
+								</button>
+							</th>
+							<th>
+								<button type="button" class="_button" :class="$style.sortThBtn" @click="togglePairSort('height_asc', 'height_desc')">
+									{{ i18n.ts._moonArchive.heightCm }}
+									<i v-if="sortOrder === 'height_asc'" class="ti ti-arrow-up"></i>
+									<i v-else-if="sortOrder === 'height_desc'" class="ti ti-arrow-down"></i>
+								</button>
+							</th>
+							<th>
+								<button type="button" class="_button" :class="$style.sortThBtn" @click="togglePairSort('weight_asc', 'weight_desc')">
+									{{ i18n.ts._moonArchive.weightKg }}
+									<i v-if="sortOrder === 'weight_asc'" class="ti ti-arrow-up"></i>
+									<i v-else-if="sortOrder === 'weight_desc'" class="ti ti-arrow-down"></i>
+								</button>
+							</th>
+							<th>
+								<button type="button" class="_button" :class="$style.sortThBtn" @click="togglePairSort('birthday_asc', 'birthday_desc')">
+									{{ i18n.ts._moonArchive.birthday }}
+									<i v-if="sortOrder === 'birthday_asc'" class="ti ti-arrow-up"></i>
+									<i v-else-if="sortOrder === 'birthday_desc'" class="ti ti-arrow-down"></i>
+								</button>
+							</th>
+							<th>{{ i18n.ts._moonArchive.alignment }}</th>
+							<th>{{ i18n.ts._moonArchive.arcana }}</th>
 							<th>{{ i18n.ts._moonArchive.sessionsTab }}</th>
 							<th>{{ i18n.ts._moonArchive.tags }}</th>
 							<th v-if="isOwnArchive"></th>
@@ -166,7 +210,22 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<td :class="$style.tdNowrap">
 								<span :class="$style.badgeStatus">{{ statusLabel(ch.status) }}</span>
 							</td>
-							<td :class="$style.tdClamp">{{ ch.summary || '' }}</td>
+							<td :class="$style.tdNowrap">{{ ch.age != null ? `${ch.age}${i18n.ts._moonArchive.ageUnit}` : '' }}</td>
+							<td :class="$style.tdNowrap">{{ ch.heightCm != null ? `${ch.heightCm} cm` : '' }}</td>
+							<td :class="$style.tdNowrap">{{ ch.weightKg != null ? `${ch.weightKg} kg` : '' }}</td>
+							<td :class="$style.tdNowrap">
+								<span v-if="formatMoonBirthday(ch.birthdayMonth, ch.birthdayDay)">
+									{{ formatMoonBirthday(ch.birthdayMonth, ch.birthdayDay) }}
+									<i v-if="ch.showBirthdayOnCalendar" class="ti ti-calendar" :title="i18n.ts._moonArchive.showBirthdayOnCalendar"></i>
+									<i v-if="ch.notifyBirthday" class="ti ti-bell" :title="i18n.ts._moonArchive.notifyBirthday"></i>
+								</span>
+							</td>
+							<td :class="$style.tdNowrap">
+								<span v-if="ch.alignment" :class="$style.badgeAlign">{{ alignmentLabel(ch.alignment) }}</span>
+							</td>
+							<td :class="$style.tdNowrap">
+								<span v-if="ch.arcana" :class="$style.badgeArcana">{{ arcanaLabel(ch) }}</span>
+							</td>
 							<td :class="$style.tdNowrap">{{ ch.sessionCount }}{{ i18n.ts._moonArchive.sessionCountUnit }}</td>
 							<td>
 								<div :class="$style.cardTags">
@@ -200,8 +259,10 @@ import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
 import { useMkSelect } from '@/composables/use-mkselect.js';
+import { formatMoonArcanaLabel, formatMoonBirthday } from './types.js';
 import type {
 	MoonArchiveVisibility,
+	MoonCharacterAlignment,
 	MoonCharacterSortOrder,
 	MoonCharacterStatus,
 	MoonPackedCharacter,
@@ -248,6 +309,14 @@ const { model: sortOrder, def: sortOrderDef } = useMkSelect({
 		{ label: i18n.ts._moonArchive.sortCharCreatedDesc, value: 'created_desc' as MoonCharacterSortOrder },
 		{ label: i18n.ts._moonArchive.sortCharUpdatedDesc, value: 'updated_desc' as MoonCharacterSortOrder },
 		{ label: i18n.ts._moonArchive.sortCharNameAsc, value: 'name_asc' as MoonCharacterSortOrder },
+		{ label: i18n.ts._moonArchive.sortAgeAsc, value: 'age_asc' as MoonCharacterSortOrder },
+		{ label: i18n.ts._moonArchive.sortAgeDesc, value: 'age_desc' as MoonCharacterSortOrder },
+		{ label: i18n.ts._moonArchive.sortHeightAsc, value: 'height_asc' as MoonCharacterSortOrder },
+		{ label: i18n.ts._moonArchive.sortHeightDesc, value: 'height_desc' as MoonCharacterSortOrder },
+		{ label: i18n.ts._moonArchive.sortWeightAsc, value: 'weight_asc' as MoonCharacterSortOrder },
+		{ label: i18n.ts._moonArchive.sortWeightDesc, value: 'weight_desc' as MoonCharacterSortOrder },
+		{ label: i18n.ts._moonArchive.sortBirthdayAsc, value: 'birthday_asc' as MoonCharacterSortOrder },
+		{ label: i18n.ts._moonArchive.sortBirthdayDesc, value: 'birthday_desc' as MoonCharacterSortOrder },
 	],
 	initialValue: 'created_desc' as MoonCharacterSortOrder,
 });
@@ -258,6 +327,10 @@ const hasActiveFilters = computed(() => Boolean(
 	|| statusFilter.value
 	|| selectedTagId.value,
 ));
+
+function togglePairSort(asc: MoonCharacterSortOrder, desc: MoonCharacterSortOrder) {
+	sortOrder.value = sortOrder.value === asc ? desc : asc;
+}
 
 function statusLabel(st: MoonCharacterStatus): string {
 	switch (st) {
@@ -277,14 +350,33 @@ function visibilityLabel(v: MoonArchiveVisibility): string {
 	}
 }
 
-function cardBannerStyle(ch: MoonPackedCharacter) {
-	if (ch.backgroundFile) {
-		return { backgroundImage: `url(${ch.backgroundFile.thumbnailUrl ?? ch.backgroundFile.url})` };
+function alignmentLabel(al: MoonCharacterAlignment): string {
+	switch (al) {
+		case 'lawful_good': return i18n.ts._moonArchive.alignLG;
+		case 'neutral_good': return i18n.ts._moonArchive.alignNG;
+		case 'chaotic_good': return i18n.ts._moonArchive.alignCG;
+		case 'lawful_neutral': return i18n.ts._moonArchive.alignLN;
+		case 'true_neutral': return i18n.ts._moonArchive.alignTN;
+		case 'chaotic_neutral': return i18n.ts._moonArchive.alignCN;
+		case 'lawful_evil': return i18n.ts._moonArchive.alignLE;
+		case 'neutral_evil': return i18n.ts._moonArchive.alignNE;
+		case 'chaotic_evil': return i18n.ts._moonArchive.alignCE;
+		default: return '';
 	}
-	if (ch.themeColor) {
-		return { background: `linear-gradient(135deg, ${ch.themeColor}, rgba(20, 20, 30, 0.85))` };
-	}
-	return {};
+}
+
+function arcanaLabel(ch: MoonPackedCharacter): string {
+	return formatMoonArcanaLabel(ch.arcana, ch.arcanaPosition, i18n.ts._moonArchive.arcanaUpright, i18n.ts._moonArchive.arcanaReversed);
+}
+
+function formatCardSpecs(ch: MoonPackedCharacter): string {
+	const parts: string[] = [];
+	if (ch.age != null) parts.push(`${ch.age}${i18n.ts._moonArchive.ageUnit}`);
+	if (ch.heightCm != null) parts.push(`${ch.heightCm}cm`);
+	if (ch.weightKg != null) parts.push(`${ch.weightKg}kg`);
+	const bday = formatMoonBirthday(ch.birthdayMonth, ch.birthdayDay);
+	if (bday) parts.push(bday);
+	return parts.join(' / ');
 }
 
 function resetFilters() {
@@ -467,8 +559,8 @@ definePage(() => ({
 
 .cardGrid {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
-	gap: 14px;
+	grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+	gap: 16px;
 }
 
 .charCard {
@@ -476,7 +568,7 @@ definePage(() => ({
 	overflow: hidden;
 	display: flex;
 	flex-direction: column;
-	border-top: 3px solid var(--moon-char-color, var(--MI_THEME-accent));
+	border-top: 4px solid var(--moon-char-color, var(--MI_THEME-accent));
 	transition: transform 0.12s ease;
 
 	&:hover {
@@ -484,34 +576,53 @@ definePage(() => ({
 	}
 }
 
-.cardBanner {
+.portraitWrap {
 	position: relative;
-	height: 92px;
-	background-size: cover;
-	background-position: center;
-	background-color: var(--MI_THEME-accentedBg);
+	aspect-ratio: 4 / 5;
+	background: var(--MI_THEME-bg);
+	overflow: hidden;
 }
 
-.cardBannerLink {
+.portraitLink {
 	display: block;
 	width: 100%;
 	height: 100%;
+	text-decoration: none;
+	color: inherit;
+}
+
+.portraitImg {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	object-position: center top;
+	display: block;
+}
+
+.portraitPlaceholder {
+	width: 100%;
+	height: 100%;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	opacity: 0.45;
+	font-size: 3em;
 }
 
 .cardOverlayActions {
 	position: absolute;
-	top: 6px;
-	right: 6px;
+	top: 8px;
+	right: 8px;
 }
 
 .iconActionBtn {
-	width: 28px;
-	height: 28px;
+	width: 30px;
+	height: 30px;
 	border-radius: 999px;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	background: rgba(0, 0, 0, 0.62);
+	background: rgba(0, 0, 0, 0.65);
 	color: #fff;
 
 	&:hover {
@@ -520,53 +631,10 @@ definePage(() => ({
 }
 
 .cardBody {
-	padding: 0 12px 13px;
+	padding: 11px 12px 13px;
 	display: flex;
 	flex-direction: column;
-	gap: 7px;
-	flex: 1;
-}
-
-.cardIdentity {
-	display: flex;
-	align-items: flex-end;
-	gap: 10px;
-	margin-top: -28px;
-	position: relative;
-}
-
-.avatarBox {
-	width: 60px;
-	height: 60px;
-	border-radius: 12px;
-	overflow: hidden;
-	border: 3px solid var(--MI_THEME-panel);
-	background: var(--MI_THEME-bg);
-	flex-shrink: 0;
-	display: block;
-	text-decoration: none;
-}
-
-.avatarImg {
-	width: 100%;
-	height: 100%;
-	object-fit: cover;
-	display: block;
-}
-
-.avatarFallback {
-	width: 100%;
-	height: 100%;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	color: #fff;
-	font-size: 1.5em;
-}
-
-.nameWrap {
-	padding-top: 30px;
-	min-width: 0;
+	gap: 5px;
 	flex: 1;
 }
 
@@ -579,17 +647,24 @@ definePage(() => ({
 }
 
 .nameLink {
-	display: block;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
 	font-weight: 700;
+	font-size: 1.04em;
 	color: inherit;
 	text-decoration: none;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
+	min-width: 0;
 
 	&:hover {
 		text-decoration: underline;
 	}
+}
+
+.nameText {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 .summary {
@@ -601,21 +676,39 @@ definePage(() => ({
 	overflow: hidden;
 }
 
+.specLine {
+	font-size: 0.78em;
+	opacity: 0.72;
+}
+
 .badges {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 5px;
+	margin-top: 2px;
 }
 
-.badgeSystem, .badgeStatus, .badgeCount, .visBadge {
-	font-size: 0.74em;
+.badgeSystem, .badgeStatus, .badgeAlign, .badgeArcana, .badgeCount, .visBadge {
+	font-size: 0.73em;
 	padding: 2px 7px;
 	border-radius: 6px;
 	background: var(--MI_THEME-accentedBg);
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .badgeSystem {
 	background: rgba(46, 160, 67, 0.22);
+}
+
+.badgeAlign {
+	background: rgba(187, 128, 9, 0.22);
+}
+
+.badgeArcana {
+	background: rgba(137, 87, 229, 0.22);
 }
 
 .badgeCount {
@@ -631,6 +724,7 @@ definePage(() => ({
 	flex-wrap: wrap;
 	gap: 4px;
 	margin-top: auto;
+	padding-top: 2px;
 }
 
 .miniTag {
@@ -661,7 +755,7 @@ definePage(() => ({
 	th {
 		font-size: 0.85em;
 		font-weight: 700;
-		opacity: 0.75;
+		opacity: 0.8;
 		white-space: nowrap;
 		background: var(--MI_THEME-bg);
 	}
@@ -671,6 +765,15 @@ definePage(() => ({
 	}
 }
 
+.sortThBtn {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	font-weight: 700;
+	color: inherit;
+	padding: 0;
+}
+
 .tdNowrap {
 	white-space: nowrap;
 }
@@ -678,13 +781,6 @@ definePage(() => ({
 .tdTitle {
 	min-width: 170px;
 	font-weight: 600;
-}
-
-.tdClamp {
-	max-width: 260px;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
 }
 
 .tableNameLink {
@@ -700,10 +796,11 @@ definePage(() => ({
 }
 
 .tableAvatar {
-	width: 30px;
-	height: 30px;
+	width: 38px;
+	height: 38px;
 	border-radius: 8px;
 	object-fit: cover;
+	object-position: center top;
 	flex-shrink: 0;
 }
 

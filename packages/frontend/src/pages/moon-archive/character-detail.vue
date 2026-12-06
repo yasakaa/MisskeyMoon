@@ -5,27 +5,25 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <PageWithHeader :actions="headerActions">
-	<div class="_spacer" style="--MI_SPACER-w: 940px;">
+	<div class="_spacer" style="--MI_SPACER-w: 960px;">
 		<div v-if="loading" :class="$style.empty">{{ i18n.ts.loading }}</div>
 		<div v-else-if="!character" :class="$style.empty" class="_panel">
 			{{ i18n.ts._moonArchive.characterNotFound }}
 		</div>
 		<div v-else class="_gaps_m">
 			<article class="_panel" :class="$style.heroCard" :style="heroStyle">
-				<div :class="$style.heroBanner" :style="bannerStyle">
-					<div :class="$style.heroOverlay"></div>
-				</div>
-				<div :class="$style.heroContent">
+				<div :class="$style.colorAccentBar"></div>
+				<div :class="$style.heroLayout">
 					<a
 						v-if="character.avatarFile"
 						:href="character.avatarFile.url"
 						target="_blank"
 						rel="noopener noreferrer"
-						:class="$style.avatarLink"
+						:class="$style.portraitLink"
 					>
-						<img :src="character.avatarFile.url" :alt="character.name" :class="$style.avatarImg"/>
+						<img :src="character.avatarFile.url" :alt="character.name" :class="$style.portraitImg"/>
 					</a>
-					<div v-else :class="$style.avatarPlaceholder" :style="{ background: character.themeColor || 'var(--MI_THEME-accent)' }">
+					<div v-else :class="$style.portraitPlaceholder" :style="character.themeColor ? { background: `linear-gradient(135deg, ${character.themeColor}55, var(--MI_THEME-bg))` } : undefined">
 						<i class="ti ti-user"></i>
 					</div>
 
@@ -35,9 +33,49 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<span :class="$style.badgeStatus">{{ statusLabel(character.status) }}</span>
 							<span :class="$style.visBadge">{{ visibilityLabel(character.visibility) }}</span>
 						</div>
+
 						<div v-if="character.ruby" :class="$style.ruby">{{ character.ruby }}</div>
 						<h2 :class="$style.name">{{ character.name }}</h2>
 						<p v-if="character.summary" :class="$style.summary">{{ character.summary }}</p>
+
+						<div v-if="character.themeColor" :class="$style.colorChipRow">
+							<span :class="$style.colorSwatch" :style="{ background: character.themeColor }"></span>
+							<span :class="$style.colorLabel">{{ i18n.ts._moonArchive.imageColor }}:</span>
+							<code :class="$style.colorCode">{{ character.themeColor }}</code>
+						</div>
+
+						<div v-if="character.alignment || character.arcana" :class="$style.traitBadges">
+							<span v-if="character.alignment" :class="$style.badgeAlign">
+								<i class="ti ti-compass"></i> {{ alignmentLabel(character.alignment) }}
+							</span>
+							<span v-if="character.arcana" :class="$style.badgeArcana">
+								<i class="ti ti-cards"></i> {{ arcanaLabel }}
+							</span>
+						</div>
+
+						<dl v-if="hasSpecs" :class="$style.specsGrid">
+							<div v-if="character.age != null" :class="$style.specBox">
+								<dt>{{ i18n.ts._moonArchive.age }}</dt>
+								<dd>{{ character.age }}{{ i18n.ts._moonArchive.ageUnit }}</dd>
+							</div>
+							<div v-if="character.heightCm != null" :class="$style.specBox">
+								<dt>{{ i18n.ts._moonArchive.heightCm }}</dt>
+								<dd>{{ character.heightCm }} cm</dd>
+							</div>
+							<div v-if="character.weightKg != null" :class="$style.specBox">
+								<dt>{{ i18n.ts._moonArchive.weightKg }}</dt>
+								<dd>{{ character.weightKg }} kg</dd>
+							</div>
+							<div v-if="birthdayText" :class="$style.specBox">
+								<dt>{{ i18n.ts._moonArchive.birthday }}</dt>
+								<dd>
+									{{ birthdayText }}
+									<i v-if="character.showBirthdayOnCalendar" class="ti ti-calendar" :title="i18n.ts._moonArchive.showBirthdayOnCalendar"></i>
+									<i v-if="character.notifyBirthday" class="ti ti-bell" :title="i18n.ts._moonArchive.notifyBirthday"></i>
+								</dd>
+							</div>
+						</dl>
+
 						<div v-if="character.owner" :class="$style.ownerLine">
 							<MkA :to="`/@${character.owner.username}/characters`" class="_link">
 								<i class="ti ti-users"></i> {{ character.owner.name || `@${character.owner.username}` }}
@@ -60,6 +98,24 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<div :class="$style.sectionTitle">{{ i18n.ts._moonArchive.bioMarkdown }}</div>
 					<!-- eslint-disable-next-line vue/no-v-html -->
 					<div :class="$style.mdBody" v-html="renderedBio"></div>
+				</div>
+
+				<!-- CW-style Spoiler Memo -->
+				<div v-if="character.spoilerBody" :class="$style.section">
+					<div :class="$style.cwBox">
+						<div :class="$style.cwHeader">
+							<div :class="$style.cwNotice">
+								<i class="ti ti-alert-triangle"></i>
+								<span>{{ character.spoilerNotice || i18n.ts._moonArchive.spoilerMemoSection }}</span>
+							</div>
+							<MkButton inline @click="spoilerOpen = !spoilerOpen">
+								<i class="ti" :class="spoilerOpen ? 'ti-eye-off' : 'ti-eye'"></i>
+								{{ spoilerOpen ? i18n.ts._moonArchive.spoilerHideBtn : i18n.ts._moonArchive.spoilerRevealBtn }}
+							</MkButton>
+						</div>
+						<!-- eslint-disable-next-line vue/no-v-html -->
+						<div v-if="spoilerOpen" :class="[$style.mdBody, $style.cwBody]" v-html="renderedSpoilerBody"></div>
+					</div>
 				</div>
 
 				<div v-if="character.detailFiles.length > 0" :class="$style.section">
@@ -171,6 +227,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { computed, onMounted, ref } from 'vue';
+import MkButton from '@/components/MkButton.vue';
 import MkFolder from '@/components/MkFolder.vue';
 import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
@@ -178,9 +235,10 @@ import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
 import { renderMoonMarkdown } from './markdown-lite.js';
-import { formatMoonSessionDateRange } from './types.js';
+import { formatMoonArcanaLabel, formatMoonBirthday, formatMoonSessionDateRange } from './types.js';
 import type {
 	MoonArchiveVisibility,
+	MoonCharacterAlignment,
 	MoonCharacterStatus,
 	MoonPackedCharacterDetail,
 	MoonPackedTag,
@@ -193,6 +251,7 @@ const props = defineProps<{
 const loading = ref(true);
 const character = ref<MoonPackedCharacterDetail | null>(null);
 const revealedFileIds = ref<Set<string>>(new Set());
+const spoilerOpen = ref(false);
 const isOwner = computed(() => $i != null && character.value != null && character.value.userId === $i.id);
 
 function revealImage(id: string) {
@@ -208,22 +267,27 @@ function hideImage(id: string) {
 }
 
 const renderedBio = computed(() => renderMoonMarkdown(character.value?.bioMarkdown));
+const renderedSpoilerBody = computed(() => renderMoonMarkdown(character.value?.spoilerBody));
+
+const birthdayText = computed(() => character.value ? formatMoonBirthday(character.value.birthdayMonth, character.value.birthdayDay) : '');
+
+const hasSpecs = computed(() => Boolean(
+	character.value && (
+		character.value.age != null
+		|| character.value.heightCm != null
+		|| character.value.weightKg != null
+		|| birthdayText.value
+	),
+));
+
+const arcanaLabel = computed(() => character.value
+	? formatMoonArcanaLabel(character.value.arcana, character.value.arcanaPosition, i18n.ts._moonArchive.arcanaUpright, i18n.ts._moonArchive.arcanaReversed)
+	: '',
+);
 
 const heroStyle = computed(() => {
 	const color = character.value?.themeColor;
 	return color ? { '--moon-char-color': color } : {};
-});
-
-const bannerStyle = computed(() => {
-	const bg = character.value?.backgroundFile?.url;
-	const color = character.value?.themeColor;
-	if (bg) {
-		return { backgroundImage: `url(${bg})` };
-	}
-	if (color) {
-		return { background: `linear-gradient(135deg, ${color}, rgba(20, 20, 30, 0.85))` };
-	}
-	return {};
 });
 
 function statusLabel(st: MoonCharacterStatus): string {
@@ -241,6 +305,21 @@ function visibilityLabel(v: MoonArchiveVisibility): string {
 		case 'public': return i18n.ts._moonArchive.visibilityPublic;
 		case 'local': return i18n.ts._moonArchive.visibilityLocal;
 		case 'private': return i18n.ts._moonArchive.visibilityPrivate;
+	}
+}
+
+function alignmentLabel(al: MoonCharacterAlignment): string {
+	switch (al) {
+		case 'lawful_good': return i18n.ts._moonArchive.alignLG;
+		case 'neutral_good': return i18n.ts._moonArchive.alignNG;
+		case 'chaotic_good': return i18n.ts._moonArchive.alignCG;
+		case 'lawful_neutral': return i18n.ts._moonArchive.alignLN;
+		case 'true_neutral': return i18n.ts._moonArchive.alignTN;
+		case 'chaotic_neutral': return i18n.ts._moonArchive.alignCN;
+		case 'lawful_evil': return i18n.ts._moonArchive.alignLE;
+		case 'neutral_evil': return i18n.ts._moonArchive.alignNE;
+		case 'chaotic_evil': return i18n.ts._moonArchive.alignCE;
+		default: return '';
 	}
 }
 
@@ -302,94 +381,154 @@ definePage(() => ({
 .heroCard {
 	border-radius: 14px;
 	overflow: hidden;
-	border-top: 4px solid var(--moon-char-color, var(--MI_THEME-accent));
 }
 
-.heroBanner {
-	position: relative;
-	height: 170px;
-	background-size: cover;
-	background-position: center;
-	background-color: var(--MI_THEME-accentedBg);
+.colorAccentBar {
+	height: 8px;
+	background: var(--moon-char-color, var(--MI_THEME-accent));
 }
 
-.heroOverlay {
-	position: absolute;
-	inset: 0;
-	background: linear-gradient(to top, rgba(0, 0, 0, 0.55), transparent 60%);
-}
-
-.heroContent {
+.heroLayout {
 	display: flex;
-	align-items: flex-end;
-	gap: 18px;
-	padding: 0 22px 16px;
-	margin-top: -54px;
-	position: relative;
+	gap: 24px;
+	padding: 22px;
+	align-items: flex-start;
 	flex-wrap: wrap;
 }
 
-.avatarLink, .avatarPlaceholder {
-	width: 112px;
-	height: 112px;
-	border-radius: 16px;
+.portraitLink, .portraitPlaceholder {
+	width: 260px;
+	max-width: 100%;
+	aspect-ratio: 4 / 5;
+	border-radius: 14px;
 	overflow: hidden;
-	border: 4px solid var(--MI_THEME-panel);
 	background: var(--MI_THEME-bg);
+	border: 2px solid var(--moon-char-color, var(--MI_THEME-divider));
 	flex-shrink: 0;
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	color: #fff;
-	font-size: 2.4em;
+	font-size: 3.5em;
+	color: inherit;
+	opacity: 1;
 }
 
-.avatarImg {
+.portraitPlaceholder {
+	opacity: 0.5;
+}
+
+.portraitImg {
 	width: 100%;
 	height: 100%;
 	object-fit: cover;
+	object-position: center top;
 	display: block;
 }
 
 .heroInfo {
 	flex: 1;
-	min-width: 220px;
-	padding-top: 58px;
+	min-width: 240px;
 	display: flex;
 	flex-direction: column;
-	gap: 4px;
+	gap: 8px;
 }
 
-.badges {
+.badges, .traitBadges {
 	display: flex;
 	gap: 6px;
 	flex-wrap: wrap;
 }
 
-.badgeSystem, .badgeStatus, .visBadge {
-	font-size: 0.76em;
-	padding: 2px 9px;
+.badgeSystem, .badgeStatus, .visBadge, .badgeAlign, .badgeArcana {
+	font-size: 0.8em;
+	padding: 3px 10px;
 	border-radius: 6px;
 	background: var(--MI_THEME-accentedBg);
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
 }
 
 .badgeSystem {
 	background: rgba(46, 160, 67, 0.22);
 }
 
+.badgeAlign {
+	background: rgba(187, 128, 9, 0.22);
+}
+
+.badgeArcana {
+	background: rgba(137, 87, 229, 0.22);
+}
+
 .ruby {
-	font-size: 0.8em;
+	font-size: 0.84em;
 	opacity: 0.72;
 }
 
 .name {
 	margin: 0;
-	font-size: 1.5em;
+	font-size: 1.65em;
 }
 
 .summary {
-	margin: 2px 0 0;
-	opacity: 0.88;
+	margin: 0;
+	opacity: 0.9;
+}
+
+.colorChipRow {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 11px;
+	border-radius: 8px;
+	background: var(--MI_THEME-bg);
+	align-self: flex-start;
+	font-size: 0.88em;
+}
+
+.colorSwatch {
+	width: 18px;
+	height: 18px;
+	border-radius: 5px;
+	border: 1px solid var(--MI_THEME-divider);
+}
+
+.colorLabel {
+	opacity: 0.78;
+}
+
+.colorCode {
+	font-family: monospace;
+	font-weight: 700;
+}
+
+.specsGrid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+	gap: 8px;
+	margin: 4px 0 0;
+}
+
+.specBox {
+	padding: 8px 10px;
+	border-radius: 8px;
+	background: var(--MI_THEME-bg);
+
+	> dt {
+		font-size: 0.75em;
+		opacity: 0.7;
+		font-weight: 700;
+	}
+
+	> dd {
+		margin: 2px 0 0;
+		font-weight: 700;
+		font-size: 0.96em;
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+	}
 }
 
 .ownerLine {
@@ -433,6 +572,36 @@ definePage(() => ({
 	margin: 2px 0 0;
 	font-size: 0.95em;
 	word-break: break-word;
+}
+
+.cwBox {
+	padding: 12px 14px;
+	border-radius: 10px;
+	background: var(--MI_THEME-bg);
+	border: 1px solid var(--MI_THEME-divider);
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.cwHeader {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 10px;
+}
+
+.cwNotice {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	font-weight: 700;
+}
+
+.cwBody {
+	padding-top: 10px;
+	border-top: 1px dashed var(--MI_THEME-divider);
 }
 
 .mdBody {

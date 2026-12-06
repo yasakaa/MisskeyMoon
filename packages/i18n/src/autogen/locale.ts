@@ -14193,7 +14193,7 @@ export interface Locale extends ILocale {
          */
         "characterStatus": string;
         /**
-         * 生還・現役
+         * 生存
          */
         "charStatusAlive": string;
         /**
@@ -14332,5 +14332,165 @@ export interface Locale extends ILocale {
          * 新規キャラクターを作成
          */
         "quickCreateCharacter": string;
+        /**
+         * アライメント
+         */
+        "alignment": string;
+        /**
+         * 秩序・善 (LG)
+         */
+        "alignLG": string;
+        /**
+         * 中立・善 (NG)
+         */
+        "alignNG": string;
+        /**
+         * 混沌・善 (CG)
+         */
+        "alignCG": string;
+        /**
+         * 秩序・中庸 (LN)
+         */
+        "alignLN": string;
+        /**
+         * 中立・中庸 (TN)
+         */
+        "alignTN": string;
+        /**
+         * 混沌・中庸 (CN)
+         */
+        "alignCN": string;
+        /**
+         * 秩序・悪 (LE)
+         */
+        "alignLE": string;
+        /**
+         * 中立・悪 (NE)
+         */
+        "alignNE": string;
+        /**
+         * 混沌・悪 (CE)
+         */
+        "alignCE": string;
+        /**
+         * イメージアルカナ
+         */
+        "arcana": string;
+        /**
+         * 正位置・逆位置
+         */
+        "arcanaPosition": string;
+        /**
+         * 正位置
+         */
+        "arcanaUpright": string;
+        /**
+         * 逆位置
+         */
+        "arcanaReversed": string;
+        /**
+         * 基本スペック（テーブル並び替え対応）
+         */
+        "specsSection": string;
+        /**
+         * 年齢
+         */
+        "age": string;
+        /**
+         * 歳
+         */
+        "ageUnit": string;
+        /**
+         * 身長 (cm)
+         */
+        "heightCm": string;
+        /**
+         * 体重 (kg)
+         */
+        "weightKg": string;
+        /**
+         * 誕生日
+         */
+        "birthday": string;
+        /**
+         * 誕生月
+         */
+        "birthdayMonth": string;
+        /**
+         * 誕生日（日）
+         */
+        "birthdayDay": string;
+        /**
+         * 誕生日をカレンダーに表示する
+         */
+        "showBirthdayOnCalendar": string;
+        /**
+         * 誕生日にSNS通知を受け取る
+         */
+        "notifyBirthday": string;
+        /**
+         * ネタバレメモ（CW形式・ワンクリック表示）
+         */
+        "spoilerMemoSection": string;
+        /**
+         * 注意書き（クリック前に表示）
+         */
+        "spoilerNoticeLabel": string;
+        /**
+         * 例: 『〇〇』通過済み限定ネタバレあり
+         */
+        "spoilerNoticePlaceholder": string;
+        /**
+         * ネタバレ本文（クリック後に表示）
+         */
+        "spoilerBodyLabel": string;
+        /**
+         * ネタバレを表示
+         */
+        "spoilerRevealBtn": string;
+        /**
+         * ネタバレを隠す
+         */
+        "spoilerHideBtn": string;
+        /**
+         * イメージカラー
+         */
+        "imageColor": string;
+        /**
+         * ※保存した項目ラベルは次回の新規作成時にも自動で引き継がれます。
+         */
+        "profileFieldsMemoryHint": string;
+        /**
+         * 年齢が若い順
+         */
+        "sortAgeAsc": string;
+        /**
+         * 年齢が高い順
+         */
+        "sortAgeDesc": string;
+        /**
+         * 身長が低い順
+         */
+        "sortHeightAsc": string;
+        /**
+         * 身長が高い順
+         */
+        "sortHeightDesc": string;
+        /**
+         * 体重が軽い順
+         */
+        "sortWeightAsc": string;
+        /**
+         * 体重が重い順
+         */
+        "sortWeightDesc": string;
+        /**
+         * 誕生日順（1月→12月）
+         */
+        "sortBirthdayAsc": string;
+        /**
+         * 誕生日順（12月→1月）
+         */
+        "sortBirthdayDesc": string;
     };
 }

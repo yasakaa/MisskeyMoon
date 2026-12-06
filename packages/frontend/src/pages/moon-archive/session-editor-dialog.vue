@@ -358,8 +358,10 @@ import {
 } from './image-compress.js';
 import {
 	DEFAULT_MOON_REPORT_TEMPLATE,
+	getSavedDefaultVisibility,
 	MOON_MAX_DETAIL_IMAGES,
 	renderMoonReportPreview,
+	saveDefaultVisibility,
 } from './types.js';
 import type {
 	MoonArchiveVisibility,
@@ -501,13 +503,15 @@ const { model: status, def: statusSelectDef } = useMkSelect({
 	initialValue: (props.session?.status ?? 'done') as MoonSessionStatus,
 });
 
+const initialSessionVisibility: MoonArchiveVisibility = props.session?.visibility ?? getSavedDefaultVisibility('session');
+
 const { model: visibility, def: visibilitySelectDef } = useMkSelect({
 	items: [
-		{ label: i18n.ts._moonArchive.visibilityLocal, value: 'local' as MoonArchiveVisibility },
 		{ label: i18n.ts._moonArchive.visibilityPublic, value: 'public' as MoonArchiveVisibility },
+		{ label: i18n.ts._moonArchive.visibilityLocal, value: 'local' as MoonArchiveVisibility },
 		{ label: i18n.ts._moonArchive.visibilityPrivate, value: 'private' as MoonArchiveVisibility },
 	],
-	initialValue: (props.session?.visibility ?? defaultTemplate?.defaultVisibility ?? 'local') as MoonArchiveVisibility,
+	initialValue: initialSessionVisibility,
 });
 
 const { model: calendarId, def: calendarSelectDef } = useMkSelect({
@@ -560,7 +564,7 @@ const { model: clipId, def: clipSelectDef } = useMkSelect({
 });
 
 const noteLocalOnly = ref(false);
-const includeSessionUrl = ref((props.session?.visibility ?? defaultTemplate?.defaultVisibility ?? 'local') !== 'private');
+const includeSessionUrl = ref(initialSessionVisibility !== 'private');
 const attachCoverFile = ref(true);
 const noteCw = ref('');
 const useCustomPostText = ref(false);
@@ -887,6 +891,7 @@ async function saveRecord(): Promise<MoonPackedSession | null> {
 		return null;
 	}
 	const payload = buildPayload();
+	saveDefaultVisibility('session', visibility.value);
 	if (props.session) {
 		return await (misskeyApi as any)('moon/archive/sessions/update', {
 			id: props.session.id,

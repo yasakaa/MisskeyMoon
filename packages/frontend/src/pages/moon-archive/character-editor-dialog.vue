@@ -6,8 +6,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <MkWindow
 	ref="windowEl"
-	:initialWidth="700"
-	:initialHeight="780"
+	:initialWidth="720"
+	:initialHeight="800"
 	:canResize="true"
 	@close="windowEl?.close()"
 	@closed="emit('closed')"
@@ -42,11 +42,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 
 			<div :class="$style.grid2">
-				<MkInput v-model="summary" placeholder="例: 私立探偵 / 24歳">
+				<MkInput v-model="summary" placeholder="例: 私立探偵">
 					<template #label>{{ i18n.ts._moonArchive.characterSummary }}</template>
 				</MkInput>
 				<div :class="$style.colorPickerField">
-					<div :class="$style.fieldLabel">{{ i18n.ts._moonArchive.themeColor }}</div>
+					<div :class="$style.fieldLabel">{{ i18n.ts._moonArchive.imageColor }}</div>
 					<div :class="$style.colorRow">
 						<input v-model="themeColorPicker" type="color" :class="$style.colorSwatch" @input="onColorSwatchInput"/>
 						<MkInput v-model="themeColor" placeholder="#66aa88" style="flex: 1;"/>
@@ -55,11 +55,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 			</div>
 
-			<div :class="$style.grid2">
-				<!-- Avatar / Portrait -->
-				<div class="_panel" :class="$style.imageBox">
-					<div :class="$style.fieldLabel"><i class="ti ti-user-circle"></i> {{ i18n.ts._moonArchive.avatarImage }}</div>
-					<div v-if="avatarFile" :class="$style.singlePreview">
+			<!-- Large Portrait / Face image -->
+			<div class="_panel" :class="$style.imageBox">
+				<div :class="$style.imageBoxHeader">
+					<div :class="$style.fieldLabel" style="margin-bottom: 0;">
+						<i class="ti ti-user-circle"></i> {{ i18n.ts._moonArchive.avatarImage }}
+					</div>
+					<span :class="$style.hint">{{ i18n.ts._moonArchive.coverImageLimitHint }}</span>
+				</div>
+				<div :class="$style.avatarEditorRow">
+					<div v-if="avatarFile" :class="$style.avatarPreviewBox">
 						<img :src="avatarFile.thumbnailUrl ?? avatarFile.url" :alt="avatarFile.name" :class="$style.avatarPreviewImg"/>
 						<div :class="$style.imgMetaRow">
 							<span>{{ Math.max(1, Math.round(avatarFile.size / 1024)) }} KB</span>
@@ -67,38 +72,65 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</div>
 					</div>
 					<div :class="$style.imgBtns">
-						<input ref="avatarInputEl" type="file" accept="image/webp,image/png,image/jpeg,image/avif" style="display: none;" @change="ev => onSingleImageInput(ev, 'avatar')"/>
+						<input ref="avatarInputEl" type="file" accept="image/webp,image/png,image/jpeg,image/avif" style="display: none;" @change="onAvatarInput"/>
 						<MkButton inline primary :disabled="uploading" @click="avatarInputEl?.click()">
-							<i class="ti ti-upload"></i> {{ i18n.ts._moonArchive.uploadCoverImage }}
+							<i class="ti ti-upload"></i> {{ uploading ? i18n.ts.loading : i18n.ts._moonArchive.uploadCoverImage }}
 						</MkButton>
-						<MkButton inline :disabled="uploading" @click="pickSingleImageFromDrive('avatar')">
-							<i class="ti ti-cloud"></i>
-						</MkButton>
-					</div>
-				</div>
-
-				<!-- Background image -->
-				<div class="_panel" :class="$style.imageBox">
-					<div :class="$style.fieldLabel"><i class="ti ti-photo"></i> {{ i18n.ts._moonArchive.backgroundImage }}</div>
-					<div v-if="backgroundFile" :class="$style.singlePreview">
-						<img :src="backgroundFile.thumbnailUrl ?? backgroundFile.url" :alt="backgroundFile.name" :class="$style.bgPreviewImg"/>
-						<div :class="$style.imgMetaRow">
-							<span>{{ Math.max(1, Math.round(backgroundFile.size / 1024)) }} KB</span>
-							<MkButton inline danger @click="backgroundFile = null"><i class="ti ti-x"></i></MkButton>
-						</div>
-					</div>
-					<div :class="$style.imgBtns">
-						<input ref="bgInputEl" type="file" accept="image/webp,image/png,image/jpeg,image/avif" style="display: none;" @change="ev => onSingleImageInput(ev, 'bg')"/>
-						<MkButton inline primary :disabled="uploading" @click="bgInputEl?.click()">
-							<i class="ti ti-upload"></i> {{ i18n.ts._moonArchive.uploadCoverImage }}
-						</MkButton>
-						<MkButton inline :disabled="uploading" @click="pickSingleImageFromDrive('bg')">
-							<i class="ti ti-cloud"></i>
+						<MkButton inline :disabled="uploading" @click="pickAvatarFromDrive">
+							<i class="ti ti-cloud"></i> {{ i18n.ts._moonArchive.pickCoverFromDrive }}
 						</MkButton>
 					</div>
 				</div>
 			</div>
 
+			<!-- Alignment & Arcana -->
+			<div :class="$style.grid3">
+				<MkSelect v-model="alignment" :items="alignmentSelectDef">
+					<template #label>{{ i18n.ts._moonArchive.alignment }}</template>
+				</MkSelect>
+				<MkSelect v-model="arcana" :items="arcanaSelectDef">
+					<template #label>{{ i18n.ts._moonArchive.arcana }}</template>
+				</MkSelect>
+				<MkSelect v-if="arcana" v-model="arcanaPosition" :items="arcanaPositionSelectDef">
+					<template #label>{{ i18n.ts._moonArchive.arcanaPosition }}</template>
+				</MkSelect>
+			</div>
+
+			<!-- Sortable Basic Specs + Birthday Calendar/Notify toggles -->
+			<MkFolder :defaultOpen="true">
+				<template #label>{{ i18n.ts._moonArchive.specsSection }}</template>
+				<div class="_gaps_s">
+					<div :class="$style.grid3">
+						<MkInput v-model="ageStr" type="text" placeholder="例: 24">
+							<template #label>{{ i18n.ts._moonArchive.age }}</template>
+						</MkInput>
+						<MkInput v-model="heightStr" type="text" placeholder="例: 175">
+							<template #label>{{ i18n.ts._moonArchive.heightCm }}</template>
+						</MkInput>
+						<MkInput v-model="weightStr" type="text" placeholder="例: 62">
+							<template #label>{{ i18n.ts._moonArchive.weightKg }}</template>
+						</MkInput>
+					</div>
+					<div :class="$style.grid2">
+						<MkSelect v-model="birthdayMonthStr" :items="monthSelectDef">
+							<template #label>{{ i18n.ts._moonArchive.birthdayMonth }}</template>
+						</MkSelect>
+						<MkSelect v-model="birthdayDayStr" :items="daySelectDef">
+							<template #label>{{ i18n.ts._moonArchive.birthdayDay }}</template>
+						</MkSelect>
+					</div>
+					<div v-if="birthdayMonthStr && birthdayDayStr" :class="$style.birthdayToggles">
+						<MkSwitch v-model="showBirthdayOnCalendar">
+							<template #label>{{ i18n.ts._moonArchive.showBirthdayOnCalendar }}</template>
+						</MkSwitch>
+						<MkSwitch v-model="notifyBirthday">
+							<template #label>{{ i18n.ts._moonArchive.notifyBirthday }}</template>
+						</MkSwitch>
+					</div>
+				</div>
+			</MkFolder>
+
+			<!-- Additional Detail Images (max 4, with blur toggle) -->
 			<MkFolder :defaultOpen="detailFiles.length > 0">
 				<template #label>{{ i18n.ts._moonArchive.detailImages }} ({{ detailFiles.length }} / {{ MOON_MAX_DETAIL_IMAGES }})</template>
 				<div class="_gaps_s">
@@ -142,9 +174,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 			</MkFolder>
 
+			<!-- Custom Profile Fields (remembers previous labels!) -->
 			<MkFolder :defaultOpen="true">
 				<template #label>{{ i18n.ts._moonArchive.profileFields }} ({{ profileFields.length }})</template>
 				<div class="_gaps_s">
+					<div :class="$style.hint">{{ i18n.ts._moonArchive.profileFieldsMemoryHint }}</div>
 					<div v-for="(pf, idx) in profileFields" :key="idx" :class="$style.row">
 						<MkInput v-model="pf.key" :placeholder="i18n.ts._moonArchive.profileFieldKeyPlaceholder" style="width: 160px;"/>
 						<MkInput v-model="pf.value" :placeholder="i18n.ts._moonArchive.profileFieldValuePlaceholder" style="flex: 1;"/>
@@ -160,6 +194,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 			</MkFolder>
 
+			<!-- Markdown Bio -->
 			<div class="_gaps_s">
 				<MkTextarea v-model="bioMarkdown" :placeholder="i18n.ts._moonArchive.bioMarkdownPlaceholder">
 					<template #label>{{ i18n.ts._moonArchive.bioMarkdown }}</template>
@@ -171,6 +206,20 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</MkFolder>
 			</div>
 
+			<!-- CW-style Spoiler Memo -->
+			<MkFolder :defaultOpen="Boolean(spoilerNotice || spoilerBody)">
+				<template #label>{{ i18n.ts._moonArchive.spoilerMemoSection }}</template>
+				<div class="_gaps_s">
+					<MkInput v-model="spoilerNotice" :placeholder="i18n.ts._moonArchive.spoilerNoticePlaceholder">
+						<template #label>{{ i18n.ts._moonArchive.spoilerNoticeLabel }}</template>
+					</MkInput>
+					<MkTextarea v-model="spoilerBody">
+						<template #label>{{ i18n.ts._moonArchive.spoilerBodyLabel }}</template>
+					</MkTextarea>
+				</div>
+			</MkFolder>
+
+			<!-- External URLs -->
 			<MkFolder :defaultOpen="externalUrls.length > 0">
 				<template #label>{{ i18n.ts._moonArchive.externalUrls }} ({{ externalUrls.length }})</template>
 				<div class="_gaps_s">
@@ -187,11 +236,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 			</MkFolder>
 
+			<!-- Private Memo (owner only) -->
 			<MkFolder>
 				<template #label>{{ i18n.ts._moonArchive.privateMemo }}</template>
 				<MkTextarea v-model="memo"/>
 			</MkFolder>
 
+			<!-- Tags -->
 			<div v-if="tags.length > 0">
 				<div :class="$style.fieldLabel">{{ i18n.ts._moonArchive.tags }}</div>
 				<div :class="$style.tagList">
@@ -237,9 +288,18 @@ import {
 	MOON_MAX_IMAGE_BYTES,
 } from './image-compress.js';
 import { renderMoonMarkdown } from './markdown-lite.js';
-import { MOON_MAX_DETAIL_IMAGES } from './types.js';
+import {
+	getSavedDefaultVisibility,
+	getSavedProfileFieldKeys,
+	MOON_MAJOR_ARCANA,
+	MOON_MAX_DETAIL_IMAGES,
+	saveDefaultVisibility,
+	saveProfileFieldKeys,
+} from './types.js';
 import type {
 	MoonArchiveVisibility,
+	MoonCharacterAlignment,
+	MoonCharacterArcanaPosition,
 	MoonCharacterProfileField,
 	MoonCharacterStatus,
 	MoonExternalUrl,
@@ -260,7 +320,6 @@ const emit = defineEmits<{
 
 const windowEl = useTemplateRef('windowEl');
 const avatarInputEl = useTemplateRef('avatarInputEl');
-const bgInputEl = useTemplateRef('bgInputEl');
 const detailInputEl = useTemplateRef('detailInputEl');
 const saving = ref(false);
 const uploading = ref(false);
@@ -272,18 +331,22 @@ const summary = ref(props.character?.summary ?? '');
 const themeColor = ref(props.character?.themeColor ?? '');
 const themeColorPicker = ref(props.character?.themeColor ?? '#66aa88');
 const avatarFile = ref<MoonPackedCoverFile | null>(props.character?.avatarFile ?? null);
-const backgroundFile = ref<MoonPackedCoverFile | null>(props.character?.backgroundFile ?? null);
 const detailFiles = ref<MoonPackedCoverFile[]>((props.character?.detailFiles ?? []).map(f => ({ ...f })));
+
+const ageStr = ref(props.character?.age != null ? String(props.character.age) : '');
+const heightStr = ref(props.character?.heightCm != null ? String(props.character.heightCm) : '');
+const weightStr = ref(props.character?.weightKg != null ? String(props.character.weightKg) : '');
+const showBirthdayOnCalendar = ref(props.character?.showBirthdayOnCalendar ?? false);
+const notifyBirthday = ref(props.character?.notifyBirthday ?? false);
+
 const profileFields = ref<MoonCharacterProfileField[]>(
-	props.character?.profileFields.length
+	props.character
 		? props.character.profileFields.map(pf => ({ ...pf }))
-		: [
-			{ key: '職業', value: '' },
-			{ key: '年齢', value: '' },
-			{ key: '身長', value: '' },
-		],
+		: getSavedProfileFieldKeys().map(key => ({ key, value: '' })),
 );
 const bioMarkdown = ref(props.character?.bioMarkdown ?? '');
+const spoilerNotice = ref(props.character?.spoilerNotice ?? '');
+const spoilerBody = ref(props.character?.spoilerBody ?? '');
 const externalUrls = ref<MoonExternalUrl[]>((props.character?.externalUrls ?? []).map(u => ({ ...u })));
 const memo = ref(props.character?.memo ?? '');
 const selectedTagIds = ref<string[]>((props.character?.tags ?? []).map(t => t.id));
@@ -303,15 +366,77 @@ const { model: status, def: statusSelectDef } = useMkSelect({
 
 const { model: visibility, def: visibilitySelectDef } = useMkSelect({
 	items: [
-		{ label: i18n.ts._moonArchive.visibilityLocal, value: 'local' as MoonArchiveVisibility },
 		{ label: i18n.ts._moonArchive.visibilityPublic, value: 'public' as MoonArchiveVisibility },
+		{ label: i18n.ts._moonArchive.visibilityLocal, value: 'local' as MoonArchiveVisibility },
 		{ label: i18n.ts._moonArchive.visibilityPrivate, value: 'private' as MoonArchiveVisibility },
 	],
-	initialValue: (props.character?.visibility ?? 'local') as MoonArchiveVisibility,
+	initialValue: (props.character?.visibility ?? getSavedDefaultVisibility('character')) as MoonArchiveVisibility,
+});
+
+const { model: alignment, def: alignmentSelectDef } = useMkSelect({
+	items: [
+		{ label: i18n.ts.none, value: '' as MoonCharacterAlignment },
+		{ label: i18n.ts._moonArchive.alignLG, value: 'lawful_good' as MoonCharacterAlignment },
+		{ label: i18n.ts._moonArchive.alignNG, value: 'neutral_good' as MoonCharacterAlignment },
+		{ label: i18n.ts._moonArchive.alignCG, value: 'chaotic_good' as MoonCharacterAlignment },
+		{ label: i18n.ts._moonArchive.alignLN, value: 'lawful_neutral' as MoonCharacterAlignment },
+		{ label: i18n.ts._moonArchive.alignTN, value: 'true_neutral' as MoonCharacterAlignment },
+		{ label: i18n.ts._moonArchive.alignCN, value: 'chaotic_neutral' as MoonCharacterAlignment },
+		{ label: i18n.ts._moonArchive.alignLE, value: 'lawful_evil' as MoonCharacterAlignment },
+		{ label: i18n.ts._moonArchive.alignNE, value: 'neutral_evil' as MoonCharacterAlignment },
+		{ label: i18n.ts._moonArchive.alignCE, value: 'chaotic_evil' as MoonCharacterAlignment },
+	],
+	initialValue: (props.character?.alignment ?? '') as MoonCharacterAlignment,
+});
+
+const { model: arcana, def: arcanaSelectDef } = useMkSelect({
+	items: [
+		{ label: i18n.ts.none, value: '' as string },
+		...MOON_MAJOR_ARCANA.map(a => ({ label: a.label, value: a.id as string })),
+	],
+	initialValue: (props.character?.arcana ?? '') as string,
+});
+
+const { model: arcanaPosition, def: arcanaPositionSelectDef } = useMkSelect({
+	items: [
+		{ label: i18n.ts._moonArchive.arcanaUpright, value: 'upright' as MoonCharacterArcanaPosition },
+		{ label: i18n.ts._moonArchive.arcanaReversed, value: 'reversed' as MoonCharacterArcanaPosition },
+	],
+	initialValue: (props.character?.arcanaPosition || 'upright') as MoonCharacterArcanaPosition,
+});
+
+const { model: birthdayMonthStr, def: monthSelectDef } = useMkSelect({
+	items: [
+		{ label: i18n.ts.none, value: '' as string },
+		...Array.from({ length: 12 }, (_v, i) => ({ label: `${i + 1}`, value: String(i + 1) })),
+	],
+	initialValue: props.character?.birthdayMonth != null ? String(props.character.birthdayMonth) : '',
+});
+
+const { model: birthdayDayStr, def: daySelectDef } = useMkSelect({
+	items: [
+		{ label: i18n.ts.none, value: '' as string },
+		...Array.from({ length: 31 }, (_v, i) => ({ label: `${i + 1}`, value: String(i + 1) })),
+	],
+	initialValue: props.character?.birthdayDay != null ? String(props.character.birthdayDay) : '',
 });
 
 function onColorSwatchInput() {
 	themeColor.value = themeColorPicker.value;
+}
+
+function parseOptionalInt(raw: string): number | null {
+	const t = raw.trim();
+	if (!t) return null;
+	const n = Number(t);
+	return Number.isFinite(n) ? Math.trunc(n) : null;
+}
+
+function parseOptionalNum(raw: string): number | null {
+	const t = raw.trim();
+	if (!t) return null;
+	const n = Number(t);
+	return Number.isFinite(n) ? n : null;
 }
 
 async function uploadCompressed(rawFile: File): Promise<MoonPackedCoverFile> {
@@ -341,16 +466,14 @@ async function handleImageError(err: any) {
 	}
 }
 
-async function onSingleImageInput(ev: Event, target: 'avatar' | 'bg') {
+async function onAvatarInput(ev: Event) {
 	const input = ev.target as HTMLInputElement;
 	const rawFile = input.files?.[0];
 	input.value = '';
 	if (!rawFile) return;
 	uploading.value = true;
 	try {
-		const packed = await uploadCompressed(rawFile);
-		if (target === 'avatar') avatarFile.value = packed;
-		else backgroundFile.value = packed;
+		avatarFile.value = await uploadCompressed(rawFile);
 	} catch (err) {
 		await handleImageError(err);
 	} finally {
@@ -358,7 +481,7 @@ async function onSingleImageInput(ev: Event, target: 'avatar' | 'bg') {
 	}
 }
 
-async function pickSingleImageFromDrive(target: 'avatar' | 'bg') {
+async function pickAvatarFromDrive() {
 	const files = await chooseDriveFile({ multiple: false });
 	const selected = files[0];
 	if (!selected) return;
@@ -370,7 +493,7 @@ async function pickSingleImageFromDrive(target: 'avatar' | 'bg') {
 		await os.alert({ type: 'error', text: i18n.ts._moonArchive.coverDriveFileTooLarge });
 		return;
 	}
-	const packed: MoonPackedCoverFile = {
+	avatarFile.value = {
 		id: selected.id,
 		url: selected.url,
 		thumbnailUrl: selected.thumbnailUrl ?? null,
@@ -380,8 +503,6 @@ async function pickSingleImageFromDrive(target: 'avatar' | 'bg') {
 		blurhash: selected.blurhash ?? null,
 		isSensitive: selected.isSensitive,
 	};
-	if (target === 'avatar') avatarFile.value = packed;
-	else backgroundFile.value = packed;
 }
 
 async function onDetailFilesInput(ev: Event) {
@@ -479,6 +600,13 @@ async function save() {
 	}
 	saving.value = true;
 	try {
+		const bMonth = parseOptionalInt(birthdayMonthStr.value);
+		const bDay = parseOptionalInt(birthdayDayStr.value);
+		const filteredProfileFields = profileFields.value.filter(pf => pf.key.trim() || pf.value.trim());
+
+		saveDefaultVisibility('character', visibility.value);
+		saveProfileFieldKeys(profileFields.value.map(pf => pf.key));
+
 		const payload = {
 			visibility: visibility.value,
 			name: name.value.trim(),
@@ -487,11 +615,23 @@ async function save() {
 			status: status.value,
 			themeColor: themeColor.value.trim() || null,
 			summary: summary.value.trim() || null,
-			profileFields: profileFields.value.filter(pf => pf.key.trim() || pf.value.trim()),
+			alignment: alignment.value,
+			arcana: arcana.value,
+			arcanaPosition: arcana.value ? arcanaPosition.value : ('' as MoonCharacterArcanaPosition),
+			age: parseOptionalInt(ageStr.value),
+			heightCm: parseOptionalNum(heightStr.value),
+			weightKg: parseOptionalNum(weightStr.value),
+			birthdayMonth: bMonth != null && bDay != null ? bMonth : null,
+			birthdayDay: bMonth != null && bDay != null ? bDay : null,
+			showBirthdayOnCalendar: bMonth != null && bDay != null ? showBirthdayOnCalendar.value : false,
+			notifyBirthday: bMonth != null && bDay != null ? notifyBirthday.value : false,
+			profileFields: filteredProfileFields,
 			bioMarkdown: bioMarkdown.value.trim() || null,
+			spoilerNotice: spoilerNotice.value.trim() || null,
+			spoilerBody: spoilerBody.value.trim() || null,
 			externalUrls: externalUrls.value.filter(u => u.url.trim().length > 0),
 			avatarFileId: avatarFile.value?.id ?? null,
-			backgroundFileId: backgroundFile.value?.id ?? null,
+			backgroundFileId: null,
 			detailFileIds: detailFiles.value.map(f => f.id),
 			memo: memo.value.trim() || null,
 			tagIds: selectedTagIds.value,
@@ -584,29 +724,45 @@ async function save() {
 	border-radius: 10px;
 	display: flex;
 	flex-direction: column;
-	gap: 8px;
+	gap: 10px;
 }
 
-.singlePreview {
+.imageBoxHeader {
 	display: flex;
-	flex-direction: column;
+	justify-content: space-between;
+	align-items: center;
+	flex-wrap: wrap;
 	gap: 6px;
 }
 
+.avatarEditorRow {
+	display: flex;
+	align-items: flex-end;
+	gap: 14px;
+	flex-wrap: wrap;
+}
+
+.avatarPreviewBox {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	width: 150px;
+}
+
 .avatarPreviewImg {
-	width: 96px;
-	height: 96px;
+	width: 150px;
+	height: 180px;
 	object-fit: cover;
+	object-position: center top;
 	border-radius: 12px;
 	background: var(--MI_THEME-bg);
 }
 
-.bgPreviewImg {
-	width: 100%;
-	aspect-ratio: 16 / 9;
-	object-fit: cover;
-	border-radius: 8px;
-	background: var(--MI_THEME-bg);
+.birthdayToggles {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding-top: 4px;
 }
 
 .imgMetaRow {

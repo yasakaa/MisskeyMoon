@@ -9,7 +9,55 @@ export type MoonSessionPlayStyle = '' | 'voice' | 'semi_text' | 'text' | 'offlin
 export type MoonSessionParticipationRole = '' | 'pl' | 'gm' | 'skp' | 'spectator';
 export type MoonSessionSortOrder = 'played_desc' | 'played_asc' | 'created_desc' | 'title_asc';
 export type MoonCharacterStatus = 'alive' | 'lost' | 'missing' | 'retired' | 'other';
-export type MoonCharacterSortOrder = 'created_desc' | 'updated_desc' | 'name_asc';
+export type MoonCharacterAlignment =
+	| ''
+	| 'lawful_good'
+	| 'neutral_good'
+	| 'chaotic_good'
+	| 'lawful_neutral'
+	| 'true_neutral'
+	| 'chaotic_neutral'
+	| 'lawful_evil'
+	| 'neutral_evil'
+	| 'chaotic_evil';
+export type MoonCharacterArcanaPosition = '' | 'upright' | 'reversed';
+export type MoonCharacterSortOrder =
+	| 'created_desc'
+	| 'updated_desc'
+	| 'name_asc'
+	| 'age_asc'
+	| 'age_desc'
+	| 'height_asc'
+	| 'height_desc'
+	| 'weight_asc'
+	| 'weight_desc'
+	| 'birthday_asc'
+	| 'birthday_desc';
+
+export const MOON_MAJOR_ARCANA = [
+	{ id: '0_fool', label: '0 愚者 (The Fool)' },
+	{ id: '1_magician', label: 'I 魔術師 (The Magician)' },
+	{ id: '2_high_priestess', label: 'II 女教皇 (The High Priestess)' },
+	{ id: '3_empress', label: 'III 女帝 (The Empress)' },
+	{ id: '4_emperor', label: 'IV 皇帝 (The Emperor)' },
+	{ id: '5_hierophant', label: 'V 教皇 (The Hierophant)' },
+	{ id: '6_lovers', label: 'VI 恋人 (The Lovers)' },
+	{ id: '7_chariot', label: 'VII 戦車 (The Chariot)' },
+	{ id: '8_strength', label: 'VIII 力 (Strength)' },
+	{ id: '9_hermit', label: 'IX 隠者 (The Hermit)' },
+	{ id: '10_wheel', label: 'X 運命の輪 (Wheel of Fortune)' },
+	{ id: '11_justice', label: 'XI 正義 (Justice)' },
+	{ id: '12_hanged_man', label: 'XII 吊された男 (The Hanged Man)' },
+	{ id: '13_death', label: 'XIII 死神 (Death)' },
+	{ id: '14_temperance', label: 'XIV 節制 (Temperance)' },
+	{ id: '15_devil', label: 'XV 悪魔 (The Devil)' },
+	{ id: '16_tower', label: 'XVI 塔 (The Tower)' },
+	{ id: '17_star', label: 'XVII 星 (The Star)' },
+	{ id: '18_moon', label: 'XVIII 月 (The Moon)' },
+	{ id: '19_sun', label: 'XIX 太陽 (The Sun)' },
+	{ id: '20_judgement', label: 'XX 審判 (Judgement)' },
+	{ id: '21_world', label: 'XXI 世界 (The World)' },
+] as const;
 
 export type MoonCharacterProfileField = {
 	key: string;
@@ -43,8 +91,20 @@ export type MoonPackedCharacter = {
 	status: MoonCharacterStatus;
 	themeColor: string | null;
 	summary: string | null;
+	alignment: MoonCharacterAlignment;
+	arcana: string;
+	arcanaPosition: MoonCharacterArcanaPosition;
+	age: number | null;
+	heightCm: number | null;
+	weightKg: number | null;
+	birthdayMonth: number | null;
+	birthdayDay: number | null;
+	showBirthdayOnCalendar: boolean;
+	notifyBirthday: boolean;
 	profileFields: MoonCharacterProfileField[];
 	bioMarkdown: string | null;
+	spoilerNotice: string | null;
+	spoilerBody: string | null;
 	externalUrls: MoonExternalUrl[];
 	avatarFileId: string | null;
 	avatarFile: MoonPackedCoverFile | null;
@@ -305,5 +365,72 @@ export function getMoonSessionPrimaryYear(session: Pick<MoonPackedSession, 'play
 	const iso = session.playedAt ?? session.schedules[0]?.startAt ?? session.createdAt;
 	const d = new Date(iso);
 	return Number.isNaN(d.getTime()) ? new Date().getFullYear() : d.getFullYear();
+}
+
+export function formatMoonArcanaLabel(arcanaId: string, position: MoonCharacterArcanaPosition, uprightLabel: string, reversedLabel: string): string {
+	if (!arcanaId) return '';
+	const found = MOON_MAJOR_ARCANA.find(a => a.id === arcanaId);
+	const base = found ? found.label : arcanaId;
+	if (position === 'reversed') return `${base}・${reversedLabel}`;
+	if (position === 'upright') return `${base}・${uprightLabel}`;
+	return base;
+}
+
+export function formatMoonBirthday(month: number | null, day: number | null): string {
+	if (month == null || day == null) return '';
+	return `${month}/${day}`;
+}
+
+const STORAGE_LAST_SESSION_VIS = 'moonArchive:lastSessionVisibility';
+const STORAGE_LAST_CHAR_VIS = 'moonArchive:lastCharacterVisibility';
+const STORAGE_LAST_PROFILE_KEYS = 'moonArchive:lastProfileFieldKeys';
+
+function isArchiveVis(v: string | null): v is MoonArchiveVisibility {
+	return v === 'public' || v === 'local' || v === 'private';
+}
+
+export function getSavedDefaultVisibility(kind: 'session' | 'character'): MoonArchiveVisibility {
+	try {
+		const raw = window.localStorage.getItem(kind === 'session' ? STORAGE_LAST_SESSION_VIS : STORAGE_LAST_CHAR_VIS);
+		if (isArchiveVis(raw)) return raw;
+	} catch {
+		// ignore storage errors
+	}
+	return 'public';
+}
+
+export function saveDefaultVisibility(kind: 'session' | 'character', vis: MoonArchiveVisibility): void {
+	try {
+		window.localStorage.setItem(kind === 'session' ? STORAGE_LAST_SESSION_VIS : STORAGE_LAST_CHAR_VIS, vis);
+	} catch {
+		// ignore storage errors
+	}
+}
+
+export function getSavedProfileFieldKeys(): string[] {
+	try {
+		const raw = window.localStorage.getItem(STORAGE_LAST_PROFILE_KEYS);
+		if (raw) {
+			const parsed = JSON.parse(raw);
+			if (Array.isArray(parsed)) {
+				const keys = parsed.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).slice(0, 30);
+				if (keys.length > 0) return keys;
+			}
+		}
+	} catch {
+		// ignore storage errors
+	}
+	return ['職業', '出身', '一人称'];
+}
+
+export function saveProfileFieldKeys(keys: string[]): void {
+	try {
+		const cleaned = keys.map(k => k.trim()).filter(Boolean).slice(0, 30);
+		if (cleaned.length > 0) {
+			window.localStorage.setItem(STORAGE_LAST_PROFILE_KEYS, JSON.stringify(cleaned));
+		}
+	} catch {
+		// ignore storage errors
+	}
 }
 

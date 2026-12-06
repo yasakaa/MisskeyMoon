@@ -12,6 +12,20 @@ import type { MoonExternalUrl } from './MoonSession.js';
 
 export type MoonCharacterStatus = 'alive' | 'lost' | 'missing' | 'retired' | 'other';
 
+export type MoonCharacterAlignment =
+	| ''
+	| 'lawful_good'
+	| 'neutral_good'
+	| 'chaotic_good'
+	| 'lawful_neutral'
+	| 'true_neutral'
+	| 'chaotic_neutral'
+	| 'lawful_evil'
+	| 'neutral_evil'
+	| 'chaotic_evil';
+
+export type MoonCharacterArcanaPosition = '' | 'upright' | 'reversed';
+
 export type MoonCharacterProfileField = {
 	key: string;
 	value: string;
@@ -51,11 +65,47 @@ export class MoonCharacter {
 	@Column('varchar', { length: 256, nullable: true })
 	public summary: string | null;
 
+	@Column('varchar', { length: 32, default: '' })
+	public alignment: MoonCharacterAlignment;
+
+	@Column('varchar', { length: 32, default: '' })
+	public arcana: string;
+
+	@Column('varchar', { length: 16, default: '' })
+	public arcanaPosition: MoonCharacterArcanaPosition;
+
+	@Column('integer', { nullable: true })
+	public age: number | null;
+
+	@Column('double precision', { nullable: true })
+	public heightCm: number | null;
+
+	@Column('double precision', { nullable: true })
+	public weightKg: number | null;
+
+	@Column('integer', { nullable: true })
+	public birthdayMonth: number | null;
+
+	@Column('integer', { nullable: true })
+	public birthdayDay: number | null;
+
+	@Column('boolean', { default: false })
+	public showBirthdayOnCalendar: boolean;
+
+	@Column('boolean', { default: false })
+	public notifyBirthday: boolean;
+
 	@Column('jsonb', { default: [] })
 	public profileFields: MoonCharacterProfileField[];
 
 	@Column('text', { nullable: true })
 	public bioMarkdown: string | null;
+
+	@Column('varchar', { length: 256, nullable: true })
+	public spoilerNotice: string | null;
+
+	@Column('text', { nullable: true })
+	public spoilerBody: string | null;
 
 	@Column('jsonb', { default: [] })
 	public externalUrls: MoonExternalUrl[];

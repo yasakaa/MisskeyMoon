@@ -33,6 +33,8 @@ import { MoonTag } from '@/models/moon-archive/MoonTag.js';
 import { MoonEntityTag } from '@/models/moon-archive/MoonEntityTag.js';
 import {
 	MoonCharacter,
+	type MoonCharacterAlignment,
+	type MoonCharacterArcanaPosition,
 	type MoonCharacterProfileField,
 	type MoonCharacterStatus,
 } from '@/models/moon-archive/MoonCharacter.js';
@@ -139,7 +141,18 @@ export type MoonPackedSessionCharacterLink = {
 	roleLabel: string | null;
 };
 
-export type MoonCharacterSortOrder = 'created_desc' | 'updated_desc' | 'name_asc';
+export type MoonCharacterSortOrder =
+	| 'created_desc'
+	| 'updated_desc'
+	| 'name_asc'
+	| 'age_asc'
+	| 'age_desc'
+	| 'height_asc'
+	| 'height_desc'
+	| 'weight_asc'
+	| 'weight_desc'
+	| 'birthday_asc'
+	| 'birthday_desc';
 
 export type MoonPackedCharacter = {
 	id: string;
@@ -152,8 +165,20 @@ export type MoonPackedCharacter = {
 	status: MoonCharacterStatus;
 	themeColor: string | null;
 	summary: string | null;
+	alignment: MoonCharacterAlignment;
+	arcana: string;
+	arcanaPosition: MoonCharacterArcanaPosition;
+	age: number | null;
+	heightCm: number | null;
+	weightKg: number | null;
+	birthdayMonth: number | null;
+	birthdayDay: number | null;
+	showBirthdayOnCalendar: boolean;
+	notifyBirthday: boolean;
 	profileFields: MoonCharacterProfileField[];
 	bioMarkdown: string | null;
+	spoilerNotice: string | null;
+	spoilerBody: string | null;
 	externalUrls: MoonExternalUrl[];
 	avatarFileId: string | null;
 	avatarFile: MoonPackedCoverFile | null;
@@ -599,7 +624,7 @@ export class MoonArchiveService {
 			defaultSystem: (input.defaultSystem ?? '').trim().slice(0, 128),
 			formatTemplate: (input.formatTemplate ?? DEFAULT_MOON_REPORT_TEMPLATE).slice(0, 8000),
 			defaultRoles: (input.defaultRoles ?? []).slice(0, 32).map(r => r.trim().slice(0, 64)).filter(Boolean),
-			defaultVisibility: input.defaultVisibility ?? 'local',
+			defaultVisibility: input.defaultVisibility ?? 'public',
 			defaultClipId: clipId,
 			isDefault: makeDefault,
 			createdAt: now,
@@ -1001,7 +1026,7 @@ export class MoonArchiveService {
 			id: sessionId,
 			userId: me.id,
 			calendarId: calendar?.id ?? null,
-			visibility: input.visibility ?? calendar?.visibility ?? 'local',
+			visibility: input.visibility ?? calendar?.visibility ?? 'public',
 			status: input.status ?? (scheduleRows.length > 0 ? 'planned' : 'done'),
 			system: (input.system ?? '').trim().slice(0, 128),
 			playStyle: input.playStyle ?? '',
@@ -1314,8 +1339,20 @@ export class MoonArchiveService {
 				status: c.status,
 				themeColor: c.themeColor,
 				summary: c.summary,
+				alignment: c.alignment ?? '',
+				arcana: c.arcana ?? '',
+				arcanaPosition: c.arcanaPosition ?? '',
+				age: c.age ?? null,
+				heightCm: c.heightCm ?? null,
+				weightKg: c.weightKg ?? null,
+				birthdayMonth: c.birthdayMonth ?? null,
+				birthdayDay: c.birthdayDay ?? null,
+				showBirthdayOnCalendar: Boolean(c.showBirthdayOnCalendar),
+				notifyBirthday: Boolean(c.notifyBirthday),
 				profileFields: c.profileFields ?? [],
 				bioMarkdown: c.bioMarkdown,
+				spoilerNotice: c.spoilerNotice ?? null,
+				spoilerBody: c.spoilerBody ?? null,
 				externalUrls: c.externalUrls ?? [],
 				avatarFileId: c.avatarFileId,
 				avatarFile: c.avatarFileId ? (fileMap.get(c.avatarFileId) ?? null) : null,
@@ -1357,6 +1394,34 @@ export class MoonArchiveService {
 				break;
 			case 'name_asc':
 				qb.orderBy('COALESCE(c.ruby, c.name)', 'ASC').addOrderBy('c.name', 'ASC');
+				break;
+			case 'age_asc':
+				qb.orderBy('c.age', 'ASC', 'NULLS LAST').addOrderBy('c.name', 'ASC');
+				break;
+			case 'age_desc':
+				qb.orderBy('c.age', 'DESC', 'NULLS LAST').addOrderBy('c.name', 'ASC');
+				break;
+			case 'height_asc':
+				qb.orderBy('c."heightCm"', 'ASC', 'NULLS LAST').addOrderBy('c.name', 'ASC');
+				break;
+			case 'height_desc':
+				qb.orderBy('c."heightCm"', 'DESC', 'NULLS LAST').addOrderBy('c.name', 'ASC');
+				break;
+			case 'weight_asc':
+				qb.orderBy('c."weightKg"', 'ASC', 'NULLS LAST').addOrderBy('c.name', 'ASC');
+				break;
+			case 'weight_desc':
+				qb.orderBy('c."weightKg"', 'DESC', 'NULLS LAST').addOrderBy('c.name', 'ASC');
+				break;
+			case 'birthday_asc':
+				qb.orderBy('c."birthdayMonth"', 'ASC', 'NULLS LAST')
+					.addOrderBy('c."birthdayDay"', 'ASC', 'NULLS LAST')
+					.addOrderBy('c.name', 'ASC');
+				break;
+			case 'birthday_desc':
+				qb.orderBy('c."birthdayMonth"', 'DESC', 'NULLS LAST')
+					.addOrderBy('c."birthdayDay"', 'DESC', 'NULLS LAST')
+					.addOrderBy('c.name', 'ASC');
 				break;
 			case 'created_desc':
 			default:
@@ -1412,7 +1477,7 @@ export class MoonArchiveService {
 		const ch = await this.characterRepo.findOneBy({ id: characterId });
 		if (!ch || ch.visibility !== 'public') return null;
 
-		const imageFileId = ch.backgroundFileId ?? ch.avatarFileId;
+		const imageFileId = ch.avatarFileId ?? ch.backgroundFileId;
 		const [owner, profile, imageFile] = await Promise.all([
 			this.db.getRepository(MiUser).findOne({
 				where: { id: ch.userId },
@@ -1447,6 +1512,16 @@ export class MoonArchiveService {
 		};
 	}
 
+	private normalizeBirthday(month: number | null | undefined, day: number | null | undefined): { month: number | null; day: number | null } {
+		if (month == null || day == null) return { month: null, day: null };
+		const m = Math.trunc(month);
+		const d = Math.trunc(day);
+		if (m < 1 || m > 12 || d < 1 || d > 31) {
+			this.fail('INVALID_BIRTHDAY', 'Invalid birthday month or day.', '4a2379a9-2f61-4d4a-b110-1b2c7c8d3001');
+		}
+		return { month: m, day: d };
+	}
+
 	public async createCharacter(me: MiLocalUser, input: {
 		visibility?: MoonArchiveVisibility;
 		name: string;
@@ -1455,8 +1530,20 @@ export class MoonArchiveService {
 		status?: MoonCharacterStatus;
 		themeColor?: string | null;
 		summary?: string | null;
+		alignment?: MoonCharacterAlignment;
+		arcana?: string;
+		arcanaPosition?: MoonCharacterArcanaPosition;
+		age?: number | null;
+		heightCm?: number | null;
+		weightKg?: number | null;
+		birthdayMonth?: number | null;
+		birthdayDay?: number | null;
+		showBirthdayOnCalendar?: boolean;
+		notifyBirthday?: boolean;
 		profileFields?: MoonCharacterProfileField[];
 		bioMarkdown?: string | null;
+		spoilerNotice?: string | null;
+		spoilerBody?: string | null;
 		externalUrls?: MoonExternalUrl[];
 		avatarFileId?: string | null;
 		backgroundFileId?: string | null;
@@ -1479,20 +1566,34 @@ export class MoonArchiveService {
 			this.assertOwnedTagIds(me.id, input.tagIds),
 		]);
 
+		const bday = this.normalizeBirthday(input.birthdayMonth, input.birthdayDay);
+		const arcana = (input.arcana ?? '').trim().slice(0, 32);
 		const now = new Date();
 		const charId = this.idService.gen();
 		const ch = Object.assign(new MoonCharacter(), {
 			id: charId,
 			userId: me.id,
-			visibility: input.visibility ?? 'local',
+			visibility: input.visibility ?? 'public',
 			name,
 			ruby: input.ruby?.trim().slice(0, 128) || null,
 			system: (input.system ?? '').trim().slice(0, 128),
 			status: input.status ?? 'alive',
 			themeColor: sanitizeHexColor(input.themeColor),
 			summary: input.summary?.trim().slice(0, 256) || null,
+			alignment: input.alignment ?? '',
+			arcana,
+			arcanaPosition: arcana ? (input.arcanaPosition || 'upright') : '',
+			age: input.age != null && Number.isFinite(input.age) ? Math.trunc(input.age) : null,
+			heightCm: input.heightCm != null && Number.isFinite(input.heightCm) ? Math.round(input.heightCm * 10) / 10 : null,
+			weightKg: input.weightKg != null && Number.isFinite(input.weightKg) ? Math.round(input.weightKg * 10) / 10 : null,
+			birthdayMonth: bday.month,
+			birthdayDay: bday.day,
+			showBirthdayOnCalendar: bday.month != null ? Boolean(input.showBirthdayOnCalendar) : false,
+			notifyBirthday: bday.month != null ? Boolean(input.notifyBirthday) : false,
 			profileFields: sanitizeProfileFields(input.profileFields),
 			bioMarkdown: input.bioMarkdown?.trim().slice(0, 20000) || null,
+			spoilerNotice: input.spoilerNotice?.trim().slice(0, 256) || null,
+			spoilerBody: input.spoilerBody?.trim().slice(0, 20000) || null,
 			externalUrls: sanitizeExternalUrls(input.externalUrls),
 			avatarFileId,
 			backgroundFileId,
@@ -1525,8 +1626,20 @@ export class MoonArchiveService {
 		status?: MoonCharacterStatus;
 		themeColor?: string | null;
 		summary?: string | null;
+		alignment?: MoonCharacterAlignment;
+		arcana?: string;
+		arcanaPosition?: MoonCharacterArcanaPosition;
+		age?: number | null;
+		heightCm?: number | null;
+		weightKg?: number | null;
+		birthdayMonth?: number | null;
+		birthdayDay?: number | null;
+		showBirthdayOnCalendar?: boolean;
+		notifyBirthday?: boolean;
 		profileFields?: MoonCharacterProfileField[];
 		bioMarkdown?: string | null;
+		spoilerNotice?: string | null;
+		spoilerBody?: string | null;
 		externalUrls?: MoonExternalUrl[];
 		avatarFileId?: string | null;
 		backgroundFileId?: string | null;
@@ -1548,8 +1661,35 @@ export class MoonArchiveService {
 		if (input.status !== undefined) ch.status = input.status;
 		if (input.themeColor !== undefined) ch.themeColor = sanitizeHexColor(input.themeColor);
 		if (input.summary !== undefined) ch.summary = input.summary?.trim().slice(0, 256) || null;
+		if (input.alignment !== undefined) ch.alignment = input.alignment;
+		if (input.arcana !== undefined) {
+			ch.arcana = input.arcana.trim().slice(0, 32);
+			if (!ch.arcana) ch.arcanaPosition = '';
+		}
+		if (input.arcanaPosition !== undefined) {
+			ch.arcanaPosition = ch.arcana ? (input.arcanaPosition || 'upright') : '';
+		}
+		if (input.age !== undefined) ch.age = input.age != null && Number.isFinite(input.age) ? Math.trunc(input.age) : null;
+		if (input.heightCm !== undefined) ch.heightCm = input.heightCm != null && Number.isFinite(input.heightCm) ? Math.round(input.heightCm * 10) / 10 : null;
+		if (input.weightKg !== undefined) ch.weightKg = input.weightKg != null && Number.isFinite(input.weightKg) ? Math.round(input.weightKg * 10) / 10 : null;
+		if (input.birthdayMonth !== undefined || input.birthdayDay !== undefined) {
+			const bday = this.normalizeBirthday(
+				input.birthdayMonth !== undefined ? input.birthdayMonth : ch.birthdayMonth,
+				input.birthdayDay !== undefined ? input.birthdayDay : ch.birthdayDay,
+			);
+			ch.birthdayMonth = bday.month;
+			ch.birthdayDay = bday.day;
+		}
+		if (input.showBirthdayOnCalendar !== undefined) ch.showBirthdayOnCalendar = ch.birthdayMonth != null ? Boolean(input.showBirthdayOnCalendar) : false;
+		if (input.notifyBirthday !== undefined) ch.notifyBirthday = ch.birthdayMonth != null ? Boolean(input.notifyBirthday) : false;
+		if (ch.birthdayMonth == null) {
+			ch.showBirthdayOnCalendar = false;
+			ch.notifyBirthday = false;
+		}
 		if (input.profileFields !== undefined) ch.profileFields = sanitizeProfileFields(input.profileFields);
 		if (input.bioMarkdown !== undefined) ch.bioMarkdown = input.bioMarkdown?.trim().slice(0, 20000) || null;
+		if (input.spoilerNotice !== undefined) ch.spoilerNotice = input.spoilerNotice?.trim().slice(0, 256) || null;
+		if (input.spoilerBody !== undefined) ch.spoilerBody = input.spoilerBody?.trim().slice(0, 20000) || null;
 		if (input.externalUrls !== undefined) ch.externalUrls = sanitizeExternalUrls(input.externalUrls);
 		if (input.avatarFileId !== undefined) ch.avatarFileId = await this.assertOwnedDriveFile(me.id, input.avatarFileId);
 		if (input.backgroundFileId !== undefined) ch.backgroundFileId = await this.assertOwnedDriveFile(me.id, input.backgroundFileId);
