@@ -64,7 +64,7 @@ export class MoonSession {
 	@Column('varchar', { length: 256, nullable: true })
 	public skp: string | null;
 
-	@Column('jsonb', { default: () => "'[]'::jsonb" })
+	@Column('jsonb', { default: [] })
 	public participants: MoonSessionParticipant[];
 
 	@Column('varchar', { length: 512, nullable: true })
@@ -82,7 +82,7 @@ export class MoonSession {
 	@Column('text', { nullable: true })
 	public memo: string | null;
 
-	@Column('jsonb', { default: () => "'[]'::jsonb" })
+	@Column('jsonb', { default: [] })
 	public externalUrls: MoonExternalUrl[];
 
 	@Column({ ...id(), nullable: true })

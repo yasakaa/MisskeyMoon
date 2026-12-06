@@ -31,7 +31,7 @@ export class MoonReportTemplate {
 	@Column('text')
 	public formatTemplate: string;
 
-	@Column('jsonb', { default: () => "'[]'::jsonb" })
+	@Column('jsonb', { default: [] })
 	public defaultRoles: string[];
 
 	@Column('varchar', { length: 16, default: 'local' })

@@ -42,9 +42,9 @@ export class MoonSessionSchedule {
 	@Column('boolean', { default: false })
 	public allDay: boolean;
 
-	@Column('integer', { array: true, default: () => "'{}'::integer[]" })
+	@Column('integer', { array: true, default: [] })
 	public remindMinutesBefore: number[];
 
-	@Column('integer', { array: true, default: () => "'{}'::integer[]" })
+	@Column('integer', { array: true, default: [] })
 	public remindedOffsets: number[];
 }
