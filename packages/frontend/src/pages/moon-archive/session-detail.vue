@@ -1,0 +1,308 @@
+<!--
+SPDX-FileCopyrightText: MisskeyMoon contributors
+SPDX-License-Identifier: AGPL-3.0-only
+-->
+
+<template>
+<PageWithHeader :actions="headerActions">
+	<div class="_spacer" style="--MI_SPACER-w: 820px;">
+		<div v-if="loading" :class="$style.empty">{{ i18n.ts.loading }}</div>
+		<div v-else-if="!session" :class="$style.empty" class="_panel">
+			{{ i18n.ts._moonArchive.sessionNotFound }}
+		</div>
+		<article v-else class="_panel" :class="$style.card">
+			<div :class="$style.badges">
+				<span v-if="session.system" :class="$style.badge">{{ session.system }}</span>
+				<span :class="$style.badge">{{ statusLabel(session.status) }}</span>
+				<span :class="$style.visBadge">{{ visibilityLabel(session.effectiveVisibility) }}</span>
+			</div>
+
+			<h2 :class="$style.title">「{{ session.scenarioTitle }}」</h2>
+
+			<div v-if="session.schedules.length > 0" :class="$style.metaLine">
+				<i class="ti ti-calendar"></i>
+				<span v-for="sc in session.schedules" :key="sc.id" :class="$style.scheduleChip">
+					{{ sc.label ? `${sc.label}: ` : '' }}{{ formatSchedule(sc) }}
+				</span>
+			</div>
+
+			<div v-if="session.kp || session.skp" :class="$style.metaLine">
+				<span v-if="session.kp">KP：{{ session.kp }}</span>
+				<span v-if="session.skp">SKP：{{ session.skp }}</span>
+			</div>
+
+			<div v-if="session.participants.length > 0" :class="$style.participants">
+				<div :class="$style.sectionTitle">PC / PL</div>
+				<div v-for="(p, i) in session.participants" :key="i">
+					{{ p.role ? `${p.role}：` : '' }}{{ [p.pcName, p.plName].filter(Boolean).join('/') }}
+				</div>
+			</div>
+
+			<div v-if="session.outcome" :class="$style.outcome">{{ session.outcome }}</div>
+			<div v-if="session.quote" :class="$style.highlight">{{ session.quote }}</div>
+			<p v-if="session.comment" :class="$style.comment">{{ session.comment }}</p>
+
+			<MkFolder v-if="session.spoilerComment">
+				<template #label>{{ i18n.ts._moonArchive.spoilerComment }}</template>
+				<p :class="$style.comment">{{ session.spoilerComment }}</p>
+			</MkFolder>
+
+			<MkFolder v-if="session.memo && isOwner">
+				<template #label>{{ i18n.ts._moonArchive.privateMemo }}</template>
+				<p :class="$style.comment">{{ session.memo }}</p>
+			</MkFolder>
+
+			<div v-if="session.externalUrls.length > 0" :class="$style.links">
+				<a v-for="(u, i) in session.externalUrls" :key="i" :href="u.url" target="_blank" rel="noopener noreferrer" class="_link">
+					<i class="ti ti-external-link"></i> {{ u.label || u.url }}
+				</a>
+			</div>
+
+			<div :class="$style.footer">
+				<div :class="$style.tagBar">
+					<span v-for="t in session.tags" :key="t.id" :class="$style.tagChip">#{{ t.name }}</span>
+				</div>
+				<div :class="$style.footerLinks">
+					<MkA v-if="session.noteId" :to="`/notes/${session.noteId}`" class="_link">
+						<i class="ti ti-note"></i> {{ i18n.ts._moonArchive.openLinkedNote }}
+					</MkA>
+					<MkA to="/moon/sessions" class="_link">
+						<i class="ti ti-arrow-left"></i> {{ i18n.ts._moonArchive.backToList }}
+					</MkA>
+				</div>
+			</div>
+		</article>
+	</div>
+</PageWithHeader>
+</template>
+
+<script lang="ts" setup>
+import { computed, onMounted, ref } from 'vue';
+import type * as Misskey from 'misskey-js';
+import MkFolder from '@/components/MkFolder.vue';
+import * as os from '@/os.js';
+import { misskeyApi } from '@/utility/misskey-api.js';
+import { i18n } from '@/i18n.js';
+import { $i } from '@/i.js';
+import { definePage } from '@/page.js';
+import type {
+	MoonArchiveVisibility,
+	MoonPackedCalendar,
+	MoonPackedSchedule,
+	MoonPackedSession,
+	MoonPackedTag,
+	MoonPackedTemplate,
+	MoonSessionStatus,
+} from './types.js';
+
+const props = defineProps<{
+	sessionId: string;
+}>();
+
+const loading = ref(true);
+const session = ref<MoonPackedSession | null>(null);
+const isOwner = computed(() => $i != null && session.value != null && session.value.userId === $i.id);
+
+function statusLabel(st: MoonSessionStatus): string {
+	switch (st) {
+		case 'done': return i18n.ts._moonArchive.statusDone;
+		case 'planned': return i18n.ts._moonArchive.statusPlanned;
+		case 'ongoing': return i18n.ts._moonArchive.statusOngoing;
+		case 'want': return i18n.ts._moonArchive.statusWant;
+		case 'canceled': return i18n.ts._moonArchive.statusCanceled;
+	}
+}
+
+function visibilityLabel(v: MoonArchiveVisibility): string {
+	switch (v) {
+		case 'public': return i18n.ts._moonArchive.visibilityPublic;
+		case 'local': return i18n.ts._moonArchive.visibilityLocal;
+		case 'private': return i18n.ts._moonArchive.visibilityPrivate;
+	}
+}
+
+function formatSchedule(sc: MoonPackedSchedule): string {
+	const start = new Date(sc.startAt);
+	const dateFmt = new Intl.DateTimeFormat(undefined, sc.allDay
+		? { year: 'numeric', month: '2-digit', day: '2-digit' }
+		: { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+	if (!sc.endAt) return dateFmt.format(start);
+	const end = new Date(sc.endAt);
+	const endFmt = new Intl.DateTimeFormat(undefined, sc.allDay
+		? { year: 'numeric', month: '2-digit', day: '2-digit' }
+		: { hour: '2-digit', minute: '2-digit' });
+	return `${dateFmt.format(start)}〜${endFmt.format(end)}`;
+}
+
+async function fetchSession() {
+	loading.value = true;
+	try {
+		session.value = await (misskeyApi as any)('moon/archive/sessions/show', { id: props.sessionId }) as MoonPackedSession;
+	} catch {
+		session.value = null;
+	} finally {
+		loading.value = false;
+	}
+}
+
+async function openEdit() {
+	if (!session.value || !isOwner.value) return;
+	const [tags, calendars, templates, clips] = await Promise.all([
+		(misskeyApi as any)('moon/archive/tags/list', {}) as Promise<MoonPackedTag[]>,
+		(misskeyApi as any)('moon/archive/calendars/list', {}) as Promise<MoonPackedCalendar[]>,
+		(misskeyApi as any)('moon/archive/templates/list', {}) as Promise<MoonPackedTemplate[]>,
+		misskeyApi('clips/list', {}) as Promise<Misskey.entities.Clip[]>,
+	]);
+	const { dispose } = await os.popupAsyncWithDialog(import('./session-editor-dialog.vue').then(x => x.default), {
+		session: session.value,
+		tags,
+		calendars,
+		templates,
+		clips,
+	}, {
+		saved: (updated: MoonPackedSession) => {
+			session.value = updated;
+		},
+		closed: () => dispose(),
+	});
+}
+
+onMounted(() => {
+	fetchSession();
+});
+
+const headerActions = computed(() => isOwner.value ? [{
+	icon: 'ti ti-pencil',
+	text: i18n.ts.edit,
+	handler: openEdit,
+}] : []);
+
+definePage(() => ({
+	title: session.value ? `「${session.value.scenarioTitle}」` : i18n.ts._moonArchive.title,
+	icon: 'ti ti-notebook',
+}));
+</script>
+
+<style lang="scss" module>
+.empty {
+	padding: 32px;
+	text-align: center;
+	opacity: 0.75;
+	border-radius: 12px;
+}
+
+.card {
+	padding: 20px;
+	border-radius: 12px;
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+
+.badges {
+	display: flex;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+.badge, .visBadge {
+	font-size: 0.8em;
+	padding: 2px 10px;
+	border-radius: 999px;
+	background: var(--MI_THEME-accentedBg);
+}
+
+.visBadge {
+	opacity: 0.8;
+}
+
+.title {
+	margin: 0;
+	font-size: 1.3em;
+}
+
+.metaLine {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	font-size: 0.95em;
+	opacity: 0.88;
+}
+
+.scheduleChip {
+	padding: 2px 8px;
+	border-radius: 6px;
+	background: var(--MI_THEME-bg);
+}
+
+.sectionTitle {
+	font-size: 0.82em;
+	font-weight: 700;
+	opacity: 0.75;
+	margin-bottom: 4px;
+}
+
+.participants {
+	padding: 10px 14px;
+	border-radius: 8px;
+	background: var(--MI_THEME-bg);
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+}
+
+.outcome {
+	font-weight: 600;
+}
+
+.highlight {
+	padding: 10px 14px;
+	border-left: 4px solid var(--MI_THEME-accent);
+	background: var(--MI_THEME-bg);
+	border-radius: 0 8px 8px 0;
+	font-weight: 700;
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+
+.comment {
+	margin: 0;
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+
+.links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+}
+
+.footer {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 10px;
+	padding-top: 10px;
+	border-top: 1px solid var(--MI_THEME-divider);
+}
+
+.tagBar {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.tagChip {
+	padding: 3px 10px;
+	border-radius: 999px;
+	border: 1px solid var(--MI_THEME-divider);
+	font-size: 0.85em;
+}
+
+.footerLinks {
+	display: flex;
+	gap: 14px;
+	align-items: center;
+}
+</style>

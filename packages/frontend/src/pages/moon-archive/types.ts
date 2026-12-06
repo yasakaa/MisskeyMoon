@@ -81,9 +81,12 @@ export type MoonPackedTemplate = {
 	defaultRoles: string[];
 	defaultVisibility: MoonArchiveVisibility;
 	defaultClipId: string | null;
+	isDefault: boolean;
 	createdAt: string;
 	updatedAt: string;
 };
+
+export const MOON_MAX_TEMPLATES = 5;
 
 export const DEFAULT_MOON_REPORT_TEMPLATE = [
 	'{{system}}',
@@ -95,7 +98,24 @@ export const DEFAULT_MOON_REPORT_TEMPLATE = [
 	'{{quoteBlock}}',
 	'{{comment}}',
 	'{{urlsBlock}}',
+	'{{sessionUrl}}',
 ].join('\n');
+
+export const MOON_TEMPLATE_VARIABLES = [
+	{ token: '{{system}}', key: 'varSystem' },
+	{ token: '{{scenarioTitle}}', key: 'varScenarioTitle' },
+	{ token: '{{kpBlock}}', key: 'varKpBlock' },
+	{ token: '{{kp}}', key: 'varKp' },
+	{ token: '{{skp}}', key: 'varSkp' },
+	{ token: '{{participantsBlock}}', key: 'varParticipantsBlock' },
+	{ token: '{{participants}}', key: 'varParticipants' },
+	{ token: '{{outcome}}', key: 'varOutcome' },
+	{ token: '{{quoteBlock}}', key: 'varQuoteBlock' },
+	{ token: '{{quote}}', key: 'varQuote' },
+	{ token: '{{comment}}', key: 'varComment' },
+	{ token: '{{urlsBlock}}', key: 'varUrlsBlock' },
+	{ token: '{{sessionUrl}}', key: 'varSessionUrl' },
+] as const;
 
 export function renderMoonReportPreview(
 	input: {
@@ -108,6 +128,7 @@ export function renderMoonReportPreview(
 		quote?: string | null;
 		comment?: string | null;
 		externalUrls?: MoonExternalUrl[];
+		sessionUrl?: string | null;
 	},
 	template: string = DEFAULT_MOON_REPORT_TEMPLATE,
 ): string {
@@ -128,13 +149,15 @@ export function renderMoonReportPreview(
 
 	const quoteTrimmed = input.quote?.trim() ?? '';
 	const quoteBlock = quoteTrimmed
-		? (quoteTrimmed.startsWith('「') && quoteTrimmed.endsWith('」') ? quoteTrimmed : `「${quoteTrimmed}」`)
+		? (quoteTrimmed.startsWith('**') && quoteTrimmed.endsWith('**') ? quoteTrimmed : `**${quoteTrimmed}**`)
 		: '';
 
 	const urlsBlock = (input.externalUrls ?? [])
 		.filter(u => u.url.trim().length > 0)
 		.map(u => (u.label.trim() ? `${u.label.trim()} ${u.url.trim()}` : u.url.trim()))
 		.join('\n');
+
+	const sessionUrl = input.sessionUrl?.trim() ?? '';
 
 	const map: Record<string, string> = {
 		system: input.system.trim(),
@@ -150,13 +173,19 @@ export function renderMoonReportPreview(
 		comment: input.comment?.trim() ?? '',
 		urls: urlsBlock,
 		urlsBlock,
+		sessionUrl,
 	};
 
-	return template
+	let rendered = template
 		.replace(/\{\{(\w+)\}\}/g, (_m, key: string) => map[key] ?? '')
 		.split('\n')
 		.map(line => line.trimEnd())
 		.join('\n')
 		.replace(/\n{3,}/g, '\n\n')
 		.trim();
+
+	if (sessionUrl && !rendered.includes(sessionUrl)) {
+		rendered = rendered ? `${rendered}\n\n${sessionUrl}` : sessionUrl;
+	}
+	return rendered;
 }

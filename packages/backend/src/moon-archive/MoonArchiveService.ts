@@ -7,6 +7,7 @@ import * as crypto from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { DataSource, In } from 'typeorm';
 import { DI } from '@/di-symbols.js';
+import type { Config } from '@/config.js';
 import { IdService } from '@/core/IdService.js';
 import { NoteCreateService } from '@/core/NoteCreateService.js';
 import { ClipService } from '@/core/ClipService.js';
@@ -108,6 +109,7 @@ export type MoonPackedTemplate = {
 	defaultRoles: string[];
 	defaultVisibility: MoonArchiveVisibility;
 	defaultClipId: string | null;
+	isDefault: boolean;
 	createdAt: string;
 	updatedAt: string;
 };
@@ -115,6 +117,7 @@ export type MoonPackedTemplate = {
 @Injectable()
 export class MoonArchiveService {
 	constructor(
+		@Inject(DI.config) private config: Config,
 		@Inject(DI.db) private db: DataSource,
 		private idService: IdService,
 		private noteCreateService: NoteCreateService,
@@ -165,6 +168,7 @@ export class MoonArchiveService {
 			defaultRoles: tpl.defaultRoles ?? [],
 			defaultVisibility: tpl.defaultVisibility,
 			defaultClipId: tpl.defaultClipId,
+			isDefault: Boolean(tpl.isDefault),
 			createdAt: tpl.createdAt.toISOString(),
 			updatedAt: tpl.updatedAt.toISOString(),
 		};
@@ -378,7 +382,7 @@ export class MoonArchiveService {
 	public async listTemplates(me: MiLocalUser): Promise<MoonPackedTemplate[]> {
 		const templates = await this.templateRepo.find({
 			where: { userId: me.id },
-			order: { updatedAt: 'DESC' },
+			order: { isDefault: 'DESC', updatedAt: 'DESC' },
 		});
 		return templates.map(t => this.packTemplate(t));
 	}
@@ -390,16 +394,18 @@ export class MoonArchiveService {
 		defaultRoles?: string[];
 		defaultVisibility?: MoonArchiveVisibility;
 		defaultClipId?: string | null;
+		isDefault?: boolean;
 	}): Promise<MoonPackedTemplate> {
 		const name = input.name.trim().slice(0, 128);
 		if (!name) this.fail('INVALID_TEMPLATE_NAME', 'Template name must not be empty.', 'b2304ef0-0b44-4d04-8b10-578fa6981313');
 
 		const count = await this.templateRepo.countBy({ userId: me.id });
 		if (count >= MOON_ARCHIVE_LIMITS.maxTemplatesPerUser) {
-			this.fail('TEMPLATE_LIMIT_EXCEEDED', 'Template limit exceeded.', '4fc3971b-d1f7-4fd3-b83c-96f9d261a214');
+			this.fail('TEMPLATE_LIMIT_EXCEEDED', `You can create up to ${MOON_ARCHIVE_LIMITS.maxTemplatesPerUser} templates.`, '4fc3971b-d1f7-4fd3-b83c-96f9d261a214');
 		}
 		const clipId = await this.assertOwnedClip(me.id, input.defaultClipId);
 		const now = new Date();
+		const makeDefault = Boolean(input.isDefault);
 		const tpl = Object.assign(new MoonReportTemplate(), {
 			id: this.idService.gen(),
 			userId: me.id,
@@ -409,10 +415,18 @@ export class MoonArchiveService {
 			defaultRoles: (input.defaultRoles ?? []).slice(0, 32).map(r => r.trim().slice(0, 64)).filter(Boolean),
 			defaultVisibility: input.defaultVisibility ?? 'local',
 			defaultClipId: clipId,
+			isDefault: makeDefault,
 			createdAt: now,
 			updatedAt: now,
 		});
-		await this.templateRepo.insert(tpl);
+		if (makeDefault) {
+			await this.db.transaction(async manager => {
+				await manager.update(MoonReportTemplate, { userId: me.id }, { isDefault: false });
+				await manager.insert(MoonReportTemplate, tpl);
+			});
+		} else {
+			await this.templateRepo.insert(tpl);
+		}
 		return this.packTemplate(tpl);
 	}
 
@@ -424,6 +438,7 @@ export class MoonArchiveService {
 		defaultRoles?: string[];
 		defaultVisibility?: MoonArchiveVisibility;
 		defaultClipId?: string | null;
+		isDefault?: boolean;
 	}): Promise<MoonPackedTemplate> {
 		const tpl = await this.templateRepo.findOneBy({ id: input.id, userId: me.id });
 		if (!tpl) this.fail('NO_SUCH_TEMPLATE', 'No such template.', '73ab8071-14ea-437a-b071-c4e4376bb715');
@@ -440,9 +455,17 @@ export class MoonArchiveService {
 		}
 		if (input.defaultVisibility !== undefined) tpl.defaultVisibility = input.defaultVisibility;
 		if (input.defaultClipId !== undefined) tpl.defaultClipId = await this.assertOwnedClip(me.id, input.defaultClipId);
+		if (input.isDefault !== undefined) tpl.isDefault = input.isDefault;
 		tpl.updatedAt = new Date();
 
-		await this.templateRepo.save(tpl);
+		if (input.isDefault === true) {
+			await this.db.transaction(async manager => {
+				await manager.update(MoonReportTemplate, { userId: me.id }, { isDefault: false });
+				await manager.save(MoonReportTemplate, tpl);
+			});
+		} else {
+			await this.templateRepo.save(tpl);
+		}
 		return this.packTemplate(tpl);
 	}
 
@@ -751,6 +774,7 @@ export class MoonArchiveService {
 		localOnly?: boolean;
 		clipId?: string | null;
 		attachCoverFile?: boolean;
+		includeSessionUrl?: boolean;
 	}): Promise<{ noteId: string; session: MoonPackedSession }> {
 		const session = await this.sessionRepo.findOneBy({ id: input.sessionId, userId: me.id });
 		if (!session) this.fail('NO_SUCH_SESSION', 'No such session.', '1cf4589d-b472-46c1-80f5-830dc2094d16');
@@ -762,9 +786,16 @@ export class MoonArchiveService {
 			templateStr = tpl.formatTemplate;
 		}
 
-		const text = input.customText?.trim()
+		const baseUrl = this.config.url.replace(/\/$/, '');
+		const sessionUrl = input.includeSessionUrl ? `${baseUrl}/moon/sessions/${session.id}` : null;
+
+		let text = input.customText?.trim()
 			? input.customText.trim()
-			: renderMoonSessionReportText(session, templateStr);
+			: renderMoonSessionReportText({ ...session, sessionUrl }, templateStr);
+
+		if (sessionUrl && !text.includes(sessionUrl)) {
+			text = text ? `${text}\n\n${sessionUrl}` : sessionUrl;
+		}
 
 		if (!text) this.fail('EMPTY_REPORT_TEXT', 'Report text cannot be empty.', '0d822fd4-e65b-42a2-bc78-9d25f3db0a19');
 
@@ -775,8 +806,8 @@ export class MoonArchiveService {
 			createdAt: new Date(),
 			text,
 			cw: input.cw?.trim() || null,
-			visibility: input.visibility ?? 'home',
-			localOnly: input.localOnly ?? true,
+			visibility: input.visibility ?? 'public',
+			localOnly: input.localOnly ?? false,
 			fileIds,
 			replyId: null,
 			renoteId: null,

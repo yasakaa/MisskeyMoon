@@ -25,6 +25,7 @@ export const paramDef = {
 		localOnly: { type: 'boolean' },
 		clipId: { type: 'string', format: 'misskey:id', nullable: true },
 		attachCoverFile: { type: 'boolean' },
+		includeSessionUrl: { type: 'boolean' },
 	},
 	required: ['sessionId'],
 } as const;

@@ -7,7 +7,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <MkWindow
 	ref="windowEl"
 	:initialWidth="680"
-	:initialHeight="740"
+	:initialHeight="760"
 	:canResize="true"
 	@close="windowEl?.close()"
 	@closed="emit('closed')"
@@ -16,11 +16,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 	<div :class="$style.root">
 		<div :class="$style.body" class="_gaps_m">
-			<div v-if="templates.length > 0" :class="$style.row">
+			<div :class="$style.row">
 				<MkSelect v-model="selectedTemplateId" :items="templateSelectDef" style="flex: 1;">
 					<template #label>{{ i18n.ts._moonArchive.applyTemplate }}</template>
 				</MkSelect>
-				<MkButton inline style="align-self: flex-end;" @click="applySelectedTemplate">{{ i18n.ts._moonArchive.loadTemplate }}</MkButton>
 			</div>
 
 			<div :class="$style.grid2">
@@ -104,8 +103,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<template #label>{{ i18n.ts._moonArchive.outcome }}</template>
 			</MkInput>
 
-			<MkInput v-model="quote" placeholder="印象的なセリフ">
-				<template #label>{{ i18n.ts._moonArchive.quote }}</template>
+			<MkInput v-model="quote" :placeholder="i18n.ts._moonArchive.highlightPlaceholder">
+				<template #label>{{ i18n.ts._moonArchive.highlightText }}</template>
 			</MkInput>
 
 			<MkTextarea v-model="comment">
@@ -154,20 +153,25 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 			</div>
 
-			<MkFolder :defaultOpen="!props.session?.noteId">
+			<MkFolder :defaultOpen="true">
 				<template #label>{{ i18n.ts._moonArchive.notePublishSection }}</template>
 				<div class="_gaps_s">
-					<div :class="$style.grid3">
+					<div :class="$style.grid2">
 						<MkSelect v-model="noteVisibility" :items="noteVisibilitySelectDef">
 							<template #label>{{ i18n.ts._moonArchive.noteVisibility }}</template>
 						</MkSelect>
 						<MkSelect v-model="clipId" :items="clipSelectDef">
 							<template #label>{{ i18n.ts._moonArchive.autoClip }}</template>
 						</MkSelect>
-						<MkSwitch v-model="noteLocalOnly" style="align-self: flex-end;">
-							<template #label>{{ i18n.ts.localOnly }}</template>
-						</MkSwitch>
 					</div>
+					<MkSwitch v-model="noteLocalOnly">
+						<template #label>{{ i18n.ts._moonArchive.noteLocalOnlyLabel }}</template>
+						<template #caption>{{ i18n.ts._moonArchive.noteLocalOnlyCaption }}</template>
+					</MkSwitch>
+					<MkSwitch v-model="includeSessionUrl">
+						<template #label>{{ i18n.ts._moonArchive.includeSessionUrlLabel }}</template>
+						<template v-if="visibility === 'private'" #caption>{{ i18n.ts._moonArchive.includeSessionUrlPrivateHint }}</template>
+					</MkSwitch>
 					<MkInput v-model="noteCw" placeholder="任意">
 						<template #label>CW</template>
 					</MkInput>
@@ -191,7 +195,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, ref, useTemplateRef } from 'vue';
+import { computed, ref, useTemplateRef, watch } from 'vue';
 import type * as Misskey from 'misskey-js';
 import MkWindow from '@/components/MkWindow.vue';
 import MkButton from '@/components/MkButton.vue';
@@ -252,14 +256,18 @@ function fromLocalInput(val: string, allDay: boolean): string | null {
 	return d.toISOString();
 }
 
-const system = ref(props.session?.system ?? 'CoC6');
+const defaultTemplate = !props.session ? props.templates.find(t => t.isDefault) ?? null : null;
+
+const system = ref(props.session?.system ?? defaultTemplate?.defaultSystem ?? 'CoC6');
 const scenarioTitle = ref(props.session?.scenarioTitle ?? '');
 const kp = ref(props.session?.kp ?? '');
 const skp = ref(props.session?.skp ?? '');
 const participants = ref<MoonSessionParticipant[]>(
 	props.session?.participants.length
 		? props.session.participants.map(p => ({ ...p }))
-		: [{ role: 'HO1', pcName: '', plName: '' }],
+		: defaultTemplate?.defaultRoles.length
+			? defaultTemplate.defaultRoles.map(role => ({ role, pcName: '', plName: '' }))
+			: [{ role: 'HO1', pcName: '', plName: '' }],
 );
 const schedules = ref(
 	(props.session?.schedules ?? []).map(sc => ({
@@ -278,14 +286,17 @@ const externalUrls = ref<MoonExternalUrl[]>(
 	(props.session?.externalUrls ?? []).map(u => ({ ...u })),
 );
 const selectedTagIds = ref<string[]>((props.session?.tags ?? []).map(t => t.id));
-const activeFormatTemplate = ref(DEFAULT_MOON_REPORT_TEMPLATE);
+const activeFormatTemplate = ref(defaultTemplate?.formatTemplate || DEFAULT_MOON_REPORT_TEMPLATE);
 
 const { model: selectedTemplateId, def: templateSelectDef } = useMkSelect({
 	items: computed(() => [
 		{ label: i18n.ts._moonArchive.defaultTemplate, value: '' },
-		...props.templates.map(t => ({ label: t.name, value: t.id })),
+		...props.templates.map(t => ({
+			label: t.isDefault ? `${t.name} (${i18n.ts.default})` : t.name,
+			value: t.id,
+		})),
 	]),
-	initialValue: '' as string,
+	initialValue: (defaultTemplate?.id ?? '') as string,
 });
 
 const { model: status, def: statusSelectDef } = useMkSelect({
@@ -305,7 +316,7 @@ const { model: visibility, def: visibilitySelectDef } = useMkSelect({
 		{ label: i18n.ts._moonArchive.visibilityPublic, value: 'public' as MoonArchiveVisibility },
 		{ label: i18n.ts._moonArchive.visibilityPrivate, value: 'private' as MoonArchiveVisibility },
 	],
-	initialValue: (props.session?.visibility ?? 'local') as MoonArchiveVisibility,
+	initialValue: (props.session?.visibility ?? defaultTemplate?.defaultVisibility ?? 'local') as MoonArchiveVisibility,
 });
 
 const { model: calendarId, def: calendarSelectDef } = useMkSelect({
@@ -318,12 +329,12 @@ const { model: calendarId, def: calendarSelectDef } = useMkSelect({
 
 const { model: noteVisibility, def: noteVisibilitySelectDef } = useMkSelect({
 	items: [
-		{ label: i18n.ts._visibility.home, value: 'home' as const },
-		{ label: i18n.ts._visibility.public, value: 'public' as const },
-		{ label: i18n.ts._visibility.followers, value: 'followers' as const },
-		{ label: i18n.ts._visibility.specified, value: 'specified' as const },
+		{ label: i18n.ts._visibility.public, value: 'public' as 'public' | 'home' | 'followers' | 'specified' },
+		{ label: i18n.ts._visibility.home, value: 'home' as 'public' | 'home' | 'followers' | 'specified' },
+		{ label: i18n.ts._visibility.followers, value: 'followers' as 'public' | 'home' | 'followers' | 'specified' },
+		{ label: i18n.ts._visibility.specified, value: 'specified' as 'public' | 'home' | 'followers' | 'specified' },
 	],
-	initialValue: 'home' as 'public' | 'home' | 'followers' | 'specified',
+	initialValue: 'public' as 'public' | 'home' | 'followers' | 'specified',
 });
 
 const { model: clipId, def: clipSelectDef } = useMkSelect({
@@ -331,13 +342,20 @@ const { model: clipId, def: clipSelectDef } = useMkSelect({
 		{ label: i18n.ts.none, value: '' },
 		...props.clips.map(c => ({ label: c.name, value: c.id })),
 	]),
-	initialValue: props.session?.clipId ?? '',
+	initialValue: props.session?.clipId ?? defaultTemplate?.defaultClipId ?? '',
 });
 
-const noteLocalOnly = ref(true);
+const noteLocalOnly = ref(false);
+const includeSessionUrl = ref((props.session?.visibility ?? defaultTemplate?.defaultVisibility ?? 'local') !== 'private');
 const noteCw = ref('');
 const useCustomPostText = ref(false);
 const customPostText = ref('');
+
+const previewSessionUrl = computed(() => {
+	if (!includeSessionUrl.value) return null;
+	const idPart = props.session?.id ?? '<ID>';
+	return `${window.location.origin}/moon/sessions/${idPart}`;
+});
 
 const renderedPreview = computed(() => renderMoonReportPreview({
 	system: system.value,
@@ -349,14 +367,15 @@ const renderedPreview = computed(() => renderMoonReportPreview({
 	quote: quote.value,
 	comment: comment.value,
 	externalUrls: externalUrls.value,
+	sessionUrl: previewSessionUrl.value,
 }, activeFormatTemplate.value));
 
-function applySelectedTemplate() {
-	if (!selectedTemplateId.value) {
+watch(selectedTemplateId, (newId) => {
+	if (!newId) {
 		activeFormatTemplate.value = DEFAULT_MOON_REPORT_TEMPLATE;
 		return;
 	}
-	const tpl = props.templates.find(t => t.id === selectedTemplateId.value);
+	const tpl = props.templates.find(t => t.id === newId);
 	if (!tpl) return;
 	if (tpl.defaultSystem) system.value = tpl.defaultSystem;
 	activeFormatTemplate.value = tpl.formatTemplate || DEFAULT_MOON_REPORT_TEMPLATE;
@@ -365,7 +384,13 @@ function applySelectedTemplate() {
 	if (tpl.defaultRoles.length > 0 && participants.value.every(p => !p.pcName && !p.plName)) {
 		participants.value = tpl.defaultRoles.map(role => ({ role, pcName: '', plName: '' }));
 	}
-}
+});
+
+watch(useCustomPostText, (enabled) => {
+	if (enabled && !customPostText.value.trim()) {
+		customPostText.value = renderedPreview.value;
+	}
+});
 
 function addParticipant() {
 	participants.value.push({ role: `HO${participants.value.length + 1}`, pcName: '', plName: '' });
@@ -467,11 +492,12 @@ async function saveAndPost() {
 		const postRes = await (misskeyApi as any)('moon/archive/sessions/post-note', {
 			sessionId: saved.id,
 			templateId: selectedTemplateId.value || null,
-			customText: useCustomPostText.value ? customPostText.value : renderedPreview.value,
+			customText: useCustomPostText.value ? customPostText.value : null,
 			cw: noteCw.value.trim() || null,
 			visibility: noteVisibility.value,
 			localOnly: noteLocalOnly.value,
 			clipId: clipId.value || null,
+			includeSessionUrl: includeSessionUrl.value,
 		}) as { noteId: string; session: MoonPackedSession };
 		emit('saved', postRes.session);
 		os.success();

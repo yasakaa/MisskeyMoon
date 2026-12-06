@@ -24,6 +24,7 @@ export const paramDef = {
 		defaultRoles: { type: 'array', maxItems: 32, items: { type: 'string', maxLength: 64 } },
 		defaultVisibility: { type: 'string', enum: ['public', 'local', 'private'] },
 		defaultClipId: { type: 'string', format: 'misskey:id', nullable: true },
+		isDefault: { type: 'boolean' },
 	},
 	required: ['id'],
 } as const;

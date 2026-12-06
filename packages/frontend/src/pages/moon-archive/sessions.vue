@@ -53,7 +53,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<span v-if="s.system" :class="$style.badge">{{ s.system }}</span>
 							<span :class="$style.statusBadge">{{ statusLabel(s.status) }}</span>
 							<span :class="$style.visBadge">{{ visibilityLabel(s.effectiveVisibility) }}</span>
-							<h3 :class="$style.title">「{{ s.scenarioTitle }}」</h3>
+							<MkA :to="`/moon/sessions/${s.id}`" :class="$style.titleLink">
+								<h3 :class="$style.title">「{{ s.scenarioTitle }}」</h3>
+							</MkA>
 						</div>
 						<div v-if="isOwnArchive" :class="$style.cardActions">
 							<MkButton inline @click="openEditor(s)"><i class="ti ti-pencil"></i> {{ i18n.ts.edit }}</MkButton>
@@ -80,7 +82,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</div>
 
 					<div v-if="s.outcome" :class="$style.outcome">{{ s.outcome }}</div>
-					<blockquote v-if="s.quote" :class="$style.quote">{{ s.quote }}</blockquote>
+					<div v-if="s.quote" :class="$style.highlight">{{ s.quote }}</div>
 					<p v-if="s.comment" :class="$style.comment">{{ s.comment }}</p>
 
 					<MkFolder v-if="s.spoilerComment">
@@ -98,9 +100,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<div :class="$style.tagBar">
 							<span v-for="t in s.tags" :key="t.id" :class="$style.tagChip">#{{ t.name }}</span>
 						</div>
-						<MkA v-if="s.noteId" :to="`/notes/${s.noteId}`" class="_link">
-							<i class="ti ti-note"></i> {{ i18n.ts._moonArchive.openLinkedNote }}
-						</MkA>
+						<div :class="$style.footerLinks">
+							<MkA :to="`/moon/sessions/${s.id}`" class="_link">
+								<i class="ti ti-file-text"></i> {{ i18n.ts._moonArchive.openDetailPage }}
+							</MkA>
+							<MkA v-if="s.noteId" :to="`/notes/${s.noteId}`" class="_link">
+								<i class="ti ti-note"></i> {{ i18n.ts._moonArchive.openLinkedNote }}
+							</MkA>
+						</div>
 					</div>
 				</article>
 			</div>
@@ -108,10 +115,19 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 		<div v-else-if="tab === 'templates' && isOwnArchive" class="_gaps_m">
 			<div class="_panel" :class="$style.card">
-				<h4>{{ i18n.ts._moonArchive.createTemplate }}</h4>
-				<div class="_gaps_s">
+				<div :class="$style.cardHeader">
+					<h4 style="margin: 0;">
+						{{ editingTemplateId ? i18n.ts._moonArchive.editTemplate : i18n.ts._moonArchive.createTemplate }}
+						({{ templates.length }} / {{ MOON_MAX_TEMPLATES }})
+					</h4>
+					<MkButton v-if="editingTemplateId" inline @click="resetTemplateForm">{{ i18n.ts.cancel }}</MkButton>
+				</div>
+				<div v-if="!editingTemplateId && templates.length >= MOON_MAX_TEMPLATES" :class="$style.limitNote">
+					{{ i18n.ts._moonArchive.templateLimitReached }}
+				</div>
+				<div v-else class="_gaps_s">
 					<div :class="$style.grid2">
-						<MkInput v-model="newTemplateName" placeholder="CoC6 秘匿HOあり">
+						<MkInput v-model="newTemplateName" placeholder="例: CoC6 秘匿HOあり">
 							<template #label>{{ i18n.ts.name }}</template>
 						</MkInput>
 						<MkInput v-model="newTemplateSystem" placeholder="CoC6">
@@ -121,23 +137,46 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<MkInput v-model="newTemplateRoles" placeholder="HO1, HO2, HO3, HO4">
 						<template #label>{{ i18n.ts._moonArchive.defaultRoles }}</template>
 					</MkInput>
+					<MkSwitch v-model="newTemplateIsDefault">
+						<template #label>{{ i18n.ts._moonArchive.setAsDefaultTemplate }}</template>
+					</MkSwitch>
 					<MkTextarea v-model="newTemplateFormat">
 						<template #label>{{ i18n.ts._moonArchive.formatTemplate }}</template>
-						<template #caption>{{ i18n.ts._moonArchive.templateVariablesHint }}</template>
 					</MkTextarea>
+					<MkFolder :defaultOpen="true">
+						<template #label>{{ i18n.ts._moonArchive.templateVariablesTitle }}</template>
+						<div :class="$style.varGuide">
+							<div v-for="v in MOON_TEMPLATE_VARIABLES" :key="v.token" :class="$style.varRow">
+								<button type="button" class="_button" :class="$style.varToken" @click="insertVariable(v.token)">
+									{{ v.token }}
+								</button>
+								<span :class="$style.varDesc">{{ i18n.ts._moonArchive[v.key] }}</span>
+							</div>
+						</div>
+					</MkFolder>
 					<div>
-						<MkButton primary @click="createTemplate"><i class="ti ti-plus"></i> {{ i18n.ts.create }}</MkButton>
+						<MkButton primary :disabled="templateSaving" @click="saveTemplate">
+							<i class="ti" :class="editingTemplateId ? 'ti-check' : 'ti-plus'"></i>
+							{{ editingTemplateId ? i18n.ts.update : i18n.ts.create }}
+						</MkButton>
 					</div>
 				</div>
 			</div>
 
 			<div v-for="tpl in templates" :key="tpl.id" class="_panel" :class="$style.card">
 				<div :class="$style.cardHeader">
-					<div>
+					<div :class="$style.cardTitleWrap">
 						<strong>{{ tpl.name }}</strong>
-						<span v-if="tpl.defaultSystem" :class="$style.badge" style="margin-left: 8px;">{{ tpl.defaultSystem }}</span>
+						<span v-if="tpl.defaultSystem" :class="$style.badge">{{ tpl.defaultSystem }}</span>
+						<span v-if="tpl.isDefault" :class="$style.defaultBadge">{{ i18n.ts.default }}</span>
 					</div>
-					<MkButton inline danger @click="deleteTemplate(tpl.id)"><i class="ti ti-trash"></i></MkButton>
+					<div :class="$style.cardActions">
+						<MkSwitch :modelValue="tpl.isDefault" @update:modelValue="val => toggleDefaultTemplate(tpl, Boolean(val))">
+							<template #label>{{ i18n.ts._moonArchive.defaultToggleLabel }}</template>
+						</MkSwitch>
+						<MkButton inline @click="startEditTemplate(tpl)"><i class="ti ti-pencil"></i> {{ i18n.ts.edit }}</MkButton>
+						<MkButton inline danger @click="deleteTemplate(tpl.id)"><i class="ti ti-trash"></i></MkButton>
+					</div>
 				</div>
 				<pre :class="$style.preview">{{ tpl.formatTemplate }}</pre>
 			</div>
@@ -192,6 +231,7 @@ import MkButton from '@/components/MkButton.vue';
 import MkInput from '@/components/MkInput.vue';
 import MkTextarea from '@/components/MkTextarea.vue';
 import MkSelect from '@/components/MkSelect.vue';
+import MkSwitch from '@/components/MkSwitch.vue';
 import MkFolder from '@/components/MkFolder.vue';
 import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
@@ -199,7 +239,11 @@ import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
 import { useMkSelect } from '@/composables/use-mkselect.js';
-import { DEFAULT_MOON_REPORT_TEMPLATE } from './types.js';
+import {
+	DEFAULT_MOON_REPORT_TEMPLATE,
+	MOON_MAX_TEMPLATES,
+	MOON_TEMPLATE_VARIABLES,
+} from './types.js';
 import type {
 	MoonArchiveVisibility,
 	MoonPackedCalendar,
@@ -248,10 +292,13 @@ const { model: calendarFilter, def: calendarFilterDef } = useMkSelect({
 });
 
 // Template / Tag / Calendar forms
+const editingTemplateId = ref<string | null>(null);
+const templateSaving = ref(false);
 const newTemplateName = ref('');
 const newTemplateSystem = ref('CoC6');
 const newTemplateRoles = ref('HO1, HO2');
 const newTemplateFormat = ref(DEFAULT_MOON_REPORT_TEMPLATE);
+const newTemplateIsDefault = ref(false);
 
 const newTagName = ref('');
 const newCalendarName = ref('');
@@ -310,6 +357,11 @@ async function fetchSessions() {
 	}
 }
 
+async function fetchTemplates() {
+	if (!isOwnArchive.value) return;
+	templates.value = await (misskeyApi as any)('moon/archive/templates/list', {}) as MoonPackedTemplate[];
+}
+
 async function fetchMeta() {
 	const target = props.username ? { username: props.username } : {};
 	calendars.value = await (misskeyApi as any)('moon/archive/calendars/list', target) as MoonPackedCalendar[];
@@ -317,7 +369,7 @@ async function fetchMeta() {
 		tags.value = await (misskeyApi as any)('moon/archive/tags/list', {}) as MoonPackedTag[];
 	}
 	if (isOwnArchive.value) {
-		templates.value = await (misskeyApi as any)('moon/archive/templates/list', {}) as MoonPackedTemplate[];
+		await fetchTemplates();
 		clips.value = await misskeyApi('clips/list', {});
 	}
 }
@@ -356,55 +408,140 @@ async function removeSession(session: MoonPackedSession) {
 	sessions.value = sessions.value.filter(s => s.id !== session.id);
 }
 
-async function createTemplate() {
-	if (!newTemplateName.value.trim()) return;
-	const roles = newTemplateRoles.value.split(',').map(x => x.trim()).filter(Boolean);
-	const created = await (misskeyApi as any)('moon/archive/templates/create', {
-		name: newTemplateName.value.trim(),
-		defaultSystem: newTemplateSystem.value.trim(),
-		defaultRoles: roles,
-		formatTemplate: newTemplateFormat.value,
-	}) as MoonPackedTemplate;
-	templates.value = [created, ...templates.value];
+function insertVariable(token: string) {
+	newTemplateFormat.value = newTemplateFormat.value
+		? `${newTemplateFormat.value}${newTemplateFormat.value.endsWith('\n') ? '' : '\n'}${token}`
+		: token;
+}
+
+function resetTemplateForm() {
+	editingTemplateId.value = null;
 	newTemplateName.value = '';
-	os.success();
+	newTemplateSystem.value = 'CoC6';
+	newTemplateRoles.value = 'HO1, HO2';
+	newTemplateFormat.value = DEFAULT_MOON_REPORT_TEMPLATE;
+	newTemplateIsDefault.value = false;
+}
+
+function startEditTemplate(tpl: MoonPackedTemplate) {
+	editingTemplateId.value = tpl.id;
+	newTemplateName.value = tpl.name;
+	newTemplateSystem.value = tpl.defaultSystem;
+	newTemplateRoles.value = tpl.defaultRoles.join(', ');
+	newTemplateFormat.value = tpl.formatTemplate;
+	newTemplateIsDefault.value = tpl.isDefault;
+}
+
+async function saveTemplate() {
+	if (!newTemplateName.value.trim()) {
+		await os.alert({ type: 'error', text: i18n.ts._moonArchive.templateNameRequired });
+		return;
+	}
+	templateSaving.value = true;
+	try {
+		const roles = newTemplateRoles.value.split(',').map(x => x.trim()).filter(Boolean);
+		if (editingTemplateId.value) {
+			await (misskeyApi as any)('moon/archive/templates/update', {
+				id: editingTemplateId.value,
+				name: newTemplateName.value.trim(),
+				defaultSystem: newTemplateSystem.value.trim(),
+				defaultRoles: roles,
+				formatTemplate: newTemplateFormat.value,
+				isDefault: newTemplateIsDefault.value,
+			});
+		} else {
+			await (misskeyApi as any)('moon/archive/templates/create', {
+				name: newTemplateName.value.trim(),
+				defaultSystem: newTemplateSystem.value.trim(),
+				defaultRoles: roles,
+				formatTemplate: newTemplateFormat.value,
+				isDefault: newTemplateIsDefault.value,
+			});
+		}
+		await fetchTemplates();
+		resetTemplateForm();
+		os.success();
+	} catch (err: any) {
+		await os.alert({ type: 'error', text: err?.message ?? String(err) });
+	} finally {
+		templateSaving.value = false;
+	}
+}
+
+async function toggleDefaultTemplate(tpl: MoonPackedTemplate, nextDefault: boolean) {
+	try {
+		await (misskeyApi as any)('moon/archive/templates/update', {
+			id: tpl.id,
+			isDefault: nextDefault,
+		});
+		await fetchTemplates();
+	} catch (err: any) {
+		await os.alert({ type: 'error', text: err?.message ?? String(err) });
+	}
 }
 
 async function deleteTemplate(id: string) {
-	await (misskeyApi as any)('moon/archive/templates/delete', { id });
-	templates.value = templates.value.filter(t => t.id !== id);
+	try {
+		await (misskeyApi as any)('moon/archive/templates/delete', { id });
+		templates.value = templates.value.filter(t => t.id !== id);
+		if (editingTemplateId.value === id) resetTemplateForm();
+	} catch (err: any) {
+		await os.alert({ type: 'error', text: err?.message ?? String(err) });
+	}
 }
 
 async function createCalendar() {
-	if (!newCalendarName.value.trim()) return;
-	const created = await (misskeyApi as any)('moon/archive/calendars/create', {
-		name: newCalendarName.value.trim(),
-		visibility: newCalendarVisibility.value,
-	}) as MoonPackedCalendar;
-	calendars.value = [...calendars.value, created];
-	newCalendarName.value = '';
-	os.success();
+	if (!newCalendarName.value.trim()) {
+		await os.alert({ type: 'error', text: i18n.ts._moonArchive.calendarNameRequired });
+		return;
+	}
+	try {
+		const created = await (misskeyApi as any)('moon/archive/calendars/create', {
+			name: newCalendarName.value.trim(),
+			visibility: newCalendarVisibility.value,
+		}) as MoonPackedCalendar;
+		calendars.value = [...calendars.value, created];
+		newCalendarName.value = '';
+		os.success();
+	} catch (err: any) {
+		await os.alert({ type: 'error', text: err?.message ?? String(err) });
+	}
 }
 
 async function deleteCalendar(id: string) {
-	await (misskeyApi as any)('moon/archive/calendars/delete', { id });
-	calendars.value = calendars.value.filter(c => c.id !== id);
-	if (calendarFilter.value === id) calendarFilter.value = '';
+	try {
+		await (misskeyApi as any)('moon/archive/calendars/delete', { id });
+		calendars.value = calendars.value.filter(c => c.id !== id);
+		if (calendarFilter.value === id) calendarFilter.value = '';
+	} catch (err: any) {
+		await os.alert({ type: 'error', text: err?.message ?? String(err) });
+	}
 }
 
 async function createTag() {
-	if (!newTagName.value.trim()) return;
-	const created = await (misskeyApi as any)('moon/archive/tags/create', {
-		name: newTagName.value.trim(),
-	}) as MoonPackedTag;
-	tags.value = [...tags.value, created];
-	newTagName.value = '';
+	if (!newTagName.value.trim()) {
+		await os.alert({ type: 'error', text: i18n.ts._moonArchive.tagNameRequired });
+		return;
+	}
+	try {
+		const created = await (misskeyApi as any)('moon/archive/tags/create', {
+			name: newTagName.value.trim(),
+		}) as MoonPackedTag;
+		tags.value = [...tags.value, created];
+		newTagName.value = '';
+	} catch (err: any) {
+		await os.alert({ type: 'error', text: err?.message ?? String(err) });
+	}
 }
 
 async function deleteTag(id: string) {
-	await (misskeyApi as any)('moon/archive/tags/delete', { id });
-	tags.value = tags.value.filter(t => t.id !== id);
-	if (selectedTagId.value === id) selectedTagId.value = '';
+	try {
+		await (misskeyApi as any)('moon/archive/tags/delete', { id });
+		tags.value = tags.value.filter(t => t.id !== id);
+		if (selectedTagId.value === id) selectedTagId.value = '';
+	} catch (err: any) {
+		await os.alert({ type: 'error', text: err?.message ?? String(err) });
+	}
 }
 
 const headerActions = computed(() => isOwnArchive.value ? [{
@@ -489,7 +626,7 @@ definePage(() => ({
 .cardHeader {
 	display: flex;
 	justify-content: space-between;
-	align-items: flex-start;
+	align-items: center;
 	gap: 10px;
 	flex-wrap: wrap;
 }
@@ -501,16 +638,30 @@ definePage(() => ({
 	flex-wrap: wrap;
 }
 
+.titleLink {
+	color: inherit;
+	text-decoration: none;
+
+	&:hover {
+		text-decoration: underline;
+	}
+}
+
 .title {
 	margin: 0;
 	font-size: 1.05em;
 }
 
-.badge, .statusBadge, .visBadge {
+.badge, .statusBadge, .visBadge, .defaultBadge {
 	font-size: 0.75em;
 	padding: 2px 8px;
 	border-radius: 999px;
 	background: var(--MI_THEME-accentedBg);
+}
+
+.defaultBadge {
+	background: var(--MI_THEME-accent);
+	color: var(--MI_THEME-fgOnAccent);
 }
 
 .visBadge {
@@ -519,7 +670,9 @@ definePage(() => ({
 
 .cardActions {
 	display: flex;
-	gap: 6px;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
 }
 
 .metaLine {
@@ -550,11 +703,14 @@ definePage(() => ({
 	font-weight: 600;
 }
 
-.quote {
-	margin: 0;
-	padding-left: 10px;
-	border-left: 3px solid var(--MI_THEME-accent);
-	font-style: italic;
+.highlight {
+	padding: 8px 12px;
+	border-left: 4px solid var(--MI_THEME-accent);
+	background: var(--MI_THEME-bg);
+	border-radius: 0 8px 8px 0;
+	font-weight: 700;
+	white-space: pre-wrap;
+	word-break: break-word;
 }
 
 .comment {
@@ -580,6 +736,12 @@ definePage(() => ({
 	border-top: 1px solid var(--MI_THEME-divider);
 }
 
+.footerLinks {
+	display: flex;
+	gap: 14px;
+	align-items: center;
+}
+
 .manageRow {
 	display: flex;
 	justify-content: space-between;
@@ -598,5 +760,37 @@ definePage(() => ({
 	font-family: inherit;
 	font-size: 0.85em;
 	margin: 0;
+}
+
+.varGuide {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.varRow {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-wrap: wrap;
+}
+
+.varToken {
+	font-family: monospace;
+	font-size: 0.85em;
+	padding: 2px 8px;
+	border-radius: 6px;
+	background: var(--MI_THEME-bg);
+	border: 1px solid var(--MI_THEME-divider);
+}
+
+.varDesc {
+	font-size: 0.85em;
+	opacity: 0.88;
+}
+
+.limitNote {
+	font-size: 0.9em;
+	opacity: 0.8;
 }
 </style>

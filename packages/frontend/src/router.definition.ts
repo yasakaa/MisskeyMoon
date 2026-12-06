@@ -364,6 +364,9 @@ export const ROUTE_DEF = [{
 	path: '/custom-emojis-manager',
 	component: page(() => import('@/pages/custom-emojis-manager.vue')),
 }, {
+	path: '/moon/sessions/:sessionId',
+	component: page(() => import('@/pages/moon-archive/session-detail.vue')),
+}, {
 	path: '/moon/sessions',
 	component: page(() => import('@/pages/moon-archive/sessions.vue')),
 }, {

@@ -42,18 +42,18 @@ describe('moon-archive-formatter', () => {
 		expect(text).toContain('KP：桜楼\nSKP：cornix');
 		expect(text).toContain('PC/PL：\nHO壱：三日夜 望貴/さんめえとる\nHO伍：天原晃/夜坂');
 		expect(text).toContain('8生還、4ロスト、4消息不明');
-		expect(text).toContain('「だから、今一度――僕に信じさせてくれ」');
+		expect(text).toContain('**だから、今一度――僕に信じさせてくれ**');
 		expect(text).toContain('いやめっちゃ楽しかった～！');
 		expect(text).toContain('https://example.com/log');
 	});
 
-	test('does not double-wrap quotes and collapses blank lines when optional fields are omitted', () => {
+	test('does not double-wrap bold emphasis and collapses blank lines when optional fields are omitted', () => {
 		const text = renderMoonSessionReportText({
 			system: 'エモクロア',
 			scenarioTitle: 'テスト',
-			quote: '「すでに括弧付き」',
+			quote: '**すでに強調済み**',
 		});
-		expect(text).toBe('エモクロア\n「テスト」\n\n「すでに括弧付き」');
+		expect(text).toBe('エモクロア\n「テスト」\n\n**すでに強調済み**');
 	});
 
 	test('enforces strict visibility clamping and viewer checks', () => {
@@ -144,6 +144,7 @@ describe('MoonArchiveService', () => {
 			addNote: vi.fn().mockResolvedValue(undefined),
 		};
 		const service = new MoonArchiveService(
+			{ url: 'https://minazukey.uk' } as any,
 			db as any,
 			{ gen: () => 'gen-id-1' } as any,
 			noteCreateService as any,
@@ -222,13 +223,16 @@ describe('MoonArchiveService', () => {
 		const { service, noteCreateService, clipService, sessionRepo } = createService({ session, clipExists: true });
 		const res = await service.postSessionNote({ id: 'owner' } as any, {
 			sessionId: 's1',
-			visibility: 'home',
-			localOnly: true,
 			clipId: 'clip-1',
+			includeSessionUrl: true,
 		});
 
 		expect(res.noteId).toBe('note-1');
 		expect(noteCreateService.fetchAndCreate).toHaveBeenCalledTimes(1);
+		const noteArgs = noteCreateService.fetchAndCreate.mock.calls[0][1];
+		expect(noteArgs.visibility).toBe('public');
+		expect(noteArgs.localOnly).toBe(false);
+		expect(noteArgs.text).toContain('https://minazukey.uk/moon/sessions/s1');
 		expect(clipService.addNote).toHaveBeenCalledWith({ id: 'owner' }, 'clip-1', 'note-1');
 		expect(sessionRepo.save).toHaveBeenCalled();
 	});

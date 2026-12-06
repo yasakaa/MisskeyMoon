@@ -13749,9 +13749,13 @@ export interface Locale extends ILocale {
          */
         "outcome": string;
         /**
-         * 印象的なセリフ
+         * 強調表示（一言・引用など）
          */
-        "quote": string;
+        "highlightText": string;
+        /**
+         * 例: 「だから、今一度――僕に信じさせてくれ」
+         */
+        "highlightPlaceholder": string;
         /**
          * 感想
          */
@@ -13785,7 +13789,15 @@ export interface Locale extends ILocale {
          */
         "newTagName": string;
         /**
-         * テンプレート
+         * タグ名を入力してください。
+         */
+        "tagNameRequired": string;
+        /**
+         * カレンダー名を入力してください。
+         */
+        "calendarNameRequired": string;
+        /**
+         * 使用するテンプレート
          */
         "applyTemplate": string;
         /**
@@ -13793,13 +13805,29 @@ export interface Locale extends ILocale {
          */
         "defaultTemplate": string;
         /**
-         * 反映
-         */
-        "loadTemplate": string;
-        /**
          * テンプレートを作成
          */
         "createTemplate": string;
+        /**
+         * テンプレートを編集
+         */
+        "editTemplate": string;
+        /**
+         * テンプレート名を入力してください。
+         */
+        "templateNameRequired": string;
+        /**
+         * テンプレートは最大5件まで登録できます。不要なテンプレートを削除するか、既存のテンプレートを編集してください。
+         */
+        "templateLimitReached": string;
+        /**
+         * 新規作成時のデフォルトテンプレートにする
+         */
+        "setAsDefaultTemplate": string;
+        /**
+         * デフォルト
+         */
+        "defaultToggleLabel": string;
         /**
          * 初期HO/役割（カンマ区切り）
          */
@@ -13809,9 +13837,61 @@ export interface Locale extends ILocale {
          */
         "formatTemplate": string;
         /**
-         * 使用可能変数: {{system}}, {{scenarioTitle}}, {{kpBlock}}, {{participantsBlock}}, {{outcome}}, {{quoteBlock}}, {{comment}}, {{urlsBlock}}
+         * 使用可能な変数一覧（クリックで書式へ挿入）
          */
-        "templateVariablesHint": ParameterizedString<"system" | "scenarioTitle" | "kpBlock" | "participantsBlock" | "outcome" | "quoteBlock" | "comment" | "urlsBlock">;
+        "templateVariablesTitle": string;
+        /**
+         * システム名（例: CoC6）
+         */
+        "varSystem": string;
+        /**
+         * シナリオ名（例: 諸刃の誉）
+         */
+        "varScenarioTitle": string;
+        /**
+         * KP・SKP行（入力がある場合のみ KP：〇〇 / SKP：〇〇 を出力）
+         */
+        "varKpBlock": string;
+        /**
+         * KP名のみ
+         */
+        "varKp": string;
+        /**
+         * SKP名のみ
+         */
+        "varSkp": string;
+        /**
+         * PC/PL：の見出し付き参加者一覧
+         */
+        "varParticipantsBlock": string;
+        /**
+         * 参加者一覧のみ（見出しなし）
+         */
+        "varParticipants": string;
+        /**
+         * 結果（例: 8生還、4ロスト、4消息不明）
+         */
+        "varOutcome": string;
+        /**
+         * 強調テキストを太字（**...**）で出力
+         */
+        "varQuoteBlock": string;
+        /**
+         * 強調テキストをそのまま出力
+         */
+        "varQuote": string;
+        /**
+         * 感想本文
+         */
+        "varComment": string;
+        /**
+         * 関連URL一覧
+         */
+        "varUrlsBlock": string;
+        /**
+         * 卓記録詳細ページへのURL（詳細URL記載がONのとき出力）
+         */
+        "varSessionUrl": string;
         /**
          * Misskeyノート投稿・クリップ連動
          */
@@ -13820,6 +13900,22 @@ export interface Locale extends ILocale {
          * ノートの公開範囲
          */
         "noteVisibility": string;
+        /**
+         * ローカルのみ（他サーバーへ連合しない）
+         */
+        "noteLocalOnlyLabel": string;
+        /**
+         * オフにすると通常のノートと同様に連合されます。
+         */
+        "noteLocalOnlyCaption": string;
+        /**
+         * 投稿に卓記録詳細ページのURLを記載する
+         */
+        "includeSessionUrlLabel": string;
+        /**
+         * ※この卓記録は「非公開」のため、詳細URLを開けるのは本人のみです。
+         */
+        "includeSessionUrlPrivateHint": string;
         /**
          * クリップへ自動追加
          */
@@ -13844,5 +13940,17 @@ export interface Locale extends ILocale {
          * 関連ノートを開く
          */
         "openLinkedNote": string;
+        /**
+         * 詳細ページ
+         */
+        "openDetailPage": string;
+        /**
+         * 一覧へ戻る
+         */
+        "backToList": string;
+        /**
+         * 卓記録が見つからないか、閲覧権限がありません。
+         */
+        "sessionNotFound": string;
     };
 }

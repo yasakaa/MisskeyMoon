@@ -9,7 +9,7 @@ import type { MoonExternalUrl, MoonSessionParticipant } from '@/models/moon-arch
 export const MOON_ARCHIVE_LIMITS = {
 	maxCalendarsPerUser: 2,
 	maxTagsPerUser: 500,
-	maxTemplatesPerUser: 50,
+	maxTemplatesPerUser: 5,
 	maxSessionsPerUser: 2000,
 	maxParticipantsPerSession: 100,
 	maxSchedulesPerSession: 100,
@@ -29,6 +29,7 @@ export const DEFAULT_MOON_REPORT_TEMPLATE = [
 	'{{quoteBlock}}',
 	'{{comment}}',
 	'{{urlsBlock}}',
+	'{{sessionUrl}}',
 ].join('\n');
 
 const VISIBILITY_RANK: Record<MoonArchiveVisibility, number> = {
@@ -106,6 +107,7 @@ export type MoonReportRenderInput = {
 	quote?: string | null;
 	comment?: string | null;
 	externalUrls?: MoonExternalUrl[];
+	sessionUrl?: string | null;
 };
 
 export function formatParticipantLine(p: MoonSessionParticipant): string {
@@ -133,12 +135,14 @@ export function renderMoonSessionReportText(
 
 	const quoteTrimmed = input.quote?.trim() ?? '';
 	const quoteBlock = quoteTrimmed
-		? (quoteTrimmed.startsWith('「') && quoteTrimmed.endsWith('」') ? quoteTrimmed : `「${quoteTrimmed}」`)
+		? (quoteTrimmed.startsWith('**') && quoteTrimmed.endsWith('**') ? quoteTrimmed : `**${quoteTrimmed}**`)
 		: '';
 
 	const urlsBlock = (input.externalUrls ?? [])
 		.map(u => (u.label.trim() ? `${u.label.trim()} ${u.url}` : u.url))
 		.join('\n');
+
+	const sessionUrl = input.sessionUrl?.trim() ?? '';
 
 	const replacements: Record<string, string> = {
 		system: input.system.trim(),
@@ -154,6 +158,7 @@ export function renderMoonSessionReportText(
 		comment: input.comment?.trim() ?? '',
 		urls: urlsBlock,
 		urlsBlock,
+		sessionUrl,
 	};
 
 	const raw = template.replace(/\{\{(\w+)\}\}/g, (_m, key: string) => replacements[key] ?? '');

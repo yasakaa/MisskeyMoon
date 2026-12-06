@@ -44,6 +44,9 @@ export class MoonReportTemplate {
 	@JoinColumn({ name: 'defaultClipId', foreignKeyConstraintName: 'FK_moon_report_template_clip' })
 	public defaultClip: MiClip | null;
 
+	@Column('boolean', { default: false })
+	public isDefault: boolean;
+
 	@Column('timestamp with time zone')
 	public createdAt: Date;
 
