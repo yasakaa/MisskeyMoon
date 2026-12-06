@@ -4,6 +4,7 @@
  */
 
 import type { MoonArchiveVisibility } from '@/models/moon-archive/MoonCalendar.js';
+import type { MoonCharacterProfileField } from '@/models/moon-archive/MoonCharacter.js';
 import type { MoonExternalUrl, MoonSessionParticipant } from '@/models/moon-archive/MoonSession.js';
 
 export const MOON_ARCHIVE_LIMITS = {
@@ -11,6 +12,11 @@ export const MOON_ARCHIVE_LIMITS = {
 	maxTagsPerUser: 500,
 	maxTemplatesPerUser: 5,
 	maxSessionsPerUser: 2000,
+	maxCharactersPerUser: 500,
+	maxCharactersPerSession: 20,
+	maxProfileFieldsPerCharacter: 30,
+	maxDetailImagesPerSession: 4,
+	maxDetailImagesPerCharacter: 4,
 	maxParticipantsPerSession: 100,
 	maxSchedulesPerSession: 100,
 	maxUrlsPerSession: 20,
@@ -95,6 +101,24 @@ export function sanitizeExternalUrls(items: MoonExternalUrl[] | undefined): Moon
 		});
 	}
 	return result;
+}
+
+export function sanitizeProfileFields(items: MoonCharacterProfileField[] | undefined): MoonCharacterProfileField[] {
+	if (!items) return [];
+	return items
+		.slice(0, MOON_ARCHIVE_LIMITS.maxProfileFieldsPerCharacter)
+		.map(item => ({
+			key: (item.key ?? '').trim().slice(0, 64),
+			value: (item.value ?? '').trim().slice(0, 256),
+		}))
+		.filter(item => item.key.length > 0 || item.value.length > 0);
+}
+
+export function sanitizeHexColor(raw: string | null | undefined): string | null {
+	if (!raw) return null;
+	const trimmed = raw.trim();
+	if (/^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/.test(trimmed)) return trimmed;
+	return null;
 }
 
 export type MoonReportRenderInput = {

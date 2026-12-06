@@ -8,6 +8,68 @@ export type MoonSessionStatus = 'want' | 'planned' | 'ongoing' | 'done' | 'cance
 export type MoonSessionPlayStyle = '' | 'voice' | 'semi_text' | 'text' | 'offline' | 'other';
 export type MoonSessionParticipationRole = '' | 'pl' | 'gm' | 'skp' | 'spectator';
 export type MoonSessionSortOrder = 'played_desc' | 'played_asc' | 'created_desc' | 'title_asc';
+export type MoonCharacterStatus = 'alive' | 'lost' | 'missing' | 'retired' | 'other';
+export type MoonCharacterSortOrder = 'created_desc' | 'updated_desc' | 'name_asc';
+
+export type MoonCharacterProfileField = {
+	key: string;
+	value: string;
+};
+
+export type MoonSessionCharacterInput = {
+	characterId: string;
+	roleLabel?: string | null;
+};
+
+export type MoonPackedSessionCharacterLink = {
+	characterId: string;
+	name: string;
+	ruby: string | null;
+	system: string;
+	status: MoonCharacterStatus;
+	themeColor: string | null;
+	avatarUrl: string | null;
+	roleLabel: string | null;
+};
+
+export type MoonPackedCharacter = {
+	id: string;
+	userId: string;
+	owner: MoonPackedSessionOwner | null;
+	visibility: MoonArchiveVisibility;
+	name: string;
+	ruby: string | null;
+	system: string;
+	status: MoonCharacterStatus;
+	themeColor: string | null;
+	summary: string | null;
+	profileFields: MoonCharacterProfileField[];
+	bioMarkdown: string | null;
+	externalUrls: MoonExternalUrl[];
+	avatarFileId: string | null;
+	avatarFile: MoonPackedCoverFile | null;
+	backgroundFileId: string | null;
+	backgroundFile: MoonPackedCoverFile | null;
+	detailFileIds: string[];
+	detailFiles: MoonPackedCoverFile[];
+	memo: string | null;
+	tags: MoonPackedTag[];
+	sessionCount: number;
+	createdAt: string;
+	updatedAt: string;
+};
+
+export type MoonPackedCharacterDetail = MoonPackedCharacter & {
+	sessions: MoonPackedSession[];
+};
+
+export type MoonTagHubResult = {
+	tag: MoonPackedTag | null;
+	sessions: MoonPackedSession[];
+	characters: MoonPackedCharacter[];
+};
+
+export const MOON_MAX_DETAIL_IMAGES = 4;
 
 export type MoonPackedCoverFile = {
 	id: string;
@@ -83,6 +145,7 @@ export type MoonPackedSession = {
 	kp: string | null;
 	skp: string | null;
 	participants: MoonSessionParticipant[];
+	characters: MoonPackedSessionCharacterLink[];
 	outcome: string | null;
 	quote: string | null;
 	comment: string | null;
@@ -91,6 +154,8 @@ export type MoonPackedSession = {
 	externalUrls: MoonExternalUrl[];
 	coverFileId: string | null;
 	coverFile: MoonPackedCoverFile | null;
+	detailFileIds: string[];
+	detailFiles: MoonPackedCoverFile[];
 	noteId: string | null;
 	clipId: string | null;
 	tags: MoonPackedTag[];

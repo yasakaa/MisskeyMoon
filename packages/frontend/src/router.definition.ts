@@ -35,6 +35,12 @@ export const ROUTE_DEF = [{
 	path: '/@:username/sessions',
 	component: page(() => import('@/pages/moon-archive/sessions.vue')),
 }, {
+	path: '/@:username/characters',
+	component: page(() => import('@/pages/moon-archive/characters.vue')),
+}, {
+	path: '/@:username/archive-tags',
+	component: page(() => import('@/pages/moon-archive/tag-hub.vue')),
+}, {
 	path: '/@:acct/following',
 	component: page(() => import('@/pages/user/following.vue')),
 }, {
@@ -369,6 +375,15 @@ export const ROUTE_DEF = [{
 }, {
 	path: '/moon/sessions',
 	component: page(() => import('@/pages/moon-archive/sessions.vue')),
+}, {
+	path: '/moon/characters/:characterId',
+	component: page(() => import('@/pages/moon-archive/character-detail.vue')),
+}, {
+	path: '/moon/characters',
+	component: page(() => import('@/pages/moon-archive/characters.vue')),
+}, {
+	path: '/moon/tags',
+	component: page(() => import('@/pages/moon-archive/tag-hub.vue')),
 }, {
 	path: '/avatar-decorations',
 	name: 'avatarDecorations',

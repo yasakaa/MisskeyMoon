@@ -55,6 +55,7 @@ import { ClipPage } from './views/clip.js';
 import { FlashPage } from './views/flash.js';
 import { GalleryPostPage } from './views/gallery-post.js';
 import { MoonSessionPage } from './views/moon-session.js';
+import { MoonCharacterPage } from './views/moon-character.js';
 import { ChannelPage } from './views/channel.js';
 import { ReversiGamePage } from './views/reversi-game.js';
 import { AnnouncementPage } from './views/announcement.js';
@@ -749,6 +750,27 @@ export class ClientServerService {
 				}
 				return await HtmlTemplateService.replyHtml(reply, MoonSessionPage({
 					session,
+					...(await this.htmlTemplateService.getCommonData()),
+				}));
+			} else {
+				return await renderBase(reply);
+			}
+		});
+
+		// MoonArchive public character detail (OGP only for public visibility)
+		fastify.get<{ Params: { characterId: string; } }>('/moon/characters/:characterId', async (request, reply) => {
+			const character = this.moonArchiveService
+				? await this.moonArchiveService.getPublicCharacterOgpData(request.params.characterId)
+				: null;
+
+			if (character) {
+				reply.header('Cache-Control', 'public, max-age=15');
+				if (character.profile?.preventAiLearning) {
+					reply.header('X-Robots-Tag', 'noimageai');
+					reply.header('X-Robots-Tag', 'noai');
+				}
+				return await HtmlTemplateService.replyHtml(reply, MoonCharacterPage({
+					character,
 					...(await this.htmlTemplateService.getCommonData()),
 				}));
 			} else {

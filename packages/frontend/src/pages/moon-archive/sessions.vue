@@ -56,8 +56,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</button>
 				</div>
 
-				<div v-if="isOwnArchive && $i" :class="$style.shareActions">
-					<MkButton inline @click="copyPublicArchiveUrl">
+				<div :class="$style.shareActions">
+					<MkA :to="props.username ? `/@${props.username}/characters` : '/moon/characters'" class="_link" :class="$style.navChip">
+						<i class="ti ti-users"></i> {{ i18n.ts._moonArchive.openCharacterEncyclopedia }}
+					</MkA>
+					<MkA :to="props.username ? `/@${props.username}/archive-tags` : '/moon/tags'" class="_link" :class="$style.navChip">
+						<i class="ti ti-hash"></i> {{ i18n.ts._moonArchive.openTagHub }}
+					</MkA>
+					<MkButton v-if="isOwnArchive && $i" inline @click="copyPublicArchiveUrl">
 						<i class="ti ti-link"></i> {{ i18n.ts._moonArchive.copyPublicArchiveUrl }}
 					</MkButton>
 				</div>
@@ -79,6 +85,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</MkSelect>
 				<MkSelect v-model="roleFilter" :items="roleFilterDef" style="min-width: 130px;">
 					<template #label>{{ i18n.ts._moonArchive.participationRole }}</template>
+				</MkSelect>
+				<MkSelect v-if="characters.length > 0" v-model="characterFilter" :items="characterFilterDef" style="min-width: 150px;">
+					<template #label>{{ i18n.ts._moonArchive.characterFilter }}</template>
 				</MkSelect>
 				<MkSelect v-model="sortOrder" :items="sortOrderDef" style="min-width: 170px;">
 					<template #label>{{ i18n.ts._moonArchive.sortOrder }}</template>
@@ -178,7 +187,19 @@ SPDX-License-Identifier: AGPL-3.0-only
 							</span>
 						</div>
 
-						<div v-if="s.participants.length > 0" :class="$style.galleryPcLine" :title="formatParticipantsCompact(s.participants)">
+						<div v-if="s.characters.length > 0" :class="$style.galleryCharRow">
+							<MkA
+								v-for="ch in s.characters"
+								:key="ch.characterId"
+								:to="`/moon/characters/${ch.characterId}`"
+								:class="$style.galleryCharChip"
+							>
+								<span :class="$style.charColorDot" :style="{ background: ch.themeColor || 'var(--MI_THEME-accent)' }"></span>
+								<span>{{ ch.name }}</span>
+							</MkA>
+						</div>
+
+						<div v-else-if="s.participants.length > 0" :class="$style.galleryPcLine" :title="formatParticipantsCompact(s.participants)">
 							<i class="ti ti-users"></i> {{ formatParticipantsCompact(s.participants) }}
 						</div>
 
@@ -199,6 +220,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<th>{{ i18n.ts._moonArchive.system }}</th>
 							<th>{{ i18n.ts._moonArchive.playStyle }}</th>
 							<th>{{ i18n.ts._moonArchive.participationRole }}</th>
+							<th>{{ i18n.ts._moonArchive.characterFilter }}</th>
 							<th>{{ i18n.ts._moonArchive.tableResult }}</th>
 							<th>GM / KP</th>
 							<th>PC / PL</th>
@@ -229,6 +251,19 @@ SPDX-License-Identifier: AGPL-3.0-only
 							</td>
 							<td :class="$style.tdNowrap">
 								<span v-if="s.participationRole" :class="$style.badgeRole">{{ participationRoleLabel(s.participationRole) }}</span>
+							</td>
+							<td :class="$style.tdNowrap">
+								<div v-if="s.characters.length > 0" :class="$style.tableCharList">
+									<MkA
+										v-for="ch in s.characters"
+										:key="ch.characterId"
+										:to="`/moon/characters/${ch.characterId}`"
+										:class="$style.galleryCharChip"
+									>
+										<span :class="$style.charColorDot" :style="{ background: ch.themeColor || 'var(--MI_THEME-accent)' }"></span>
+										<span>{{ ch.name }}</span>
+									</MkA>
+								</div>
 							</td>
 							<td :class="$style.tdClamp">
 								<span v-if="s.outcome" :class="$style.badgeOutcome">{{ s.outcome }}</span>
@@ -478,6 +513,7 @@ import {
 import type {
 	MoonArchiveVisibility,
 	MoonPackedCalendar,
+	MoonPackedCharacter,
 	MoonPackedSchedule,
 	MoonPackedSession,
 	MoonPackedTag,
@@ -503,6 +539,7 @@ const knownYears = ref<number[]>([]);
 const knownSystems = ref<string[]>([]);
 const tags = ref<MoonPackedTag[]>([]);
 const calendars = ref<MoonPackedCalendar[]>([]);
+const characters = ref<MoonPackedCharacter[]>([]);
 const templates = ref<MoonPackedTemplate[]>([]);
 const clips = ref<Misskey.entities.Clip[]>([]);
 
@@ -574,12 +611,21 @@ const { model: calendarFilter, def: calendarFilterDef } = useMkSelect({
 	initialValue: '' as string,
 });
 
+const { model: characterFilter, def: characterFilterDef } = useMkSelect({
+	items: computed(() => [
+		{ label: i18n.ts.all, value: '' },
+		...characters.value.map(c => ({ label: c.name, value: c.id })),
+	]),
+	initialValue: '' as string,
+});
+
 const hasActiveFilters = computed(() => Boolean(
 	searchQuery.value.trim()
 	|| systemFilter.value
 	|| statusFilter.value
 	|| playStyleFilter.value
 	|| roleFilter.value
+	|| characterFilter.value
 	|| calendarFilter.value
 	|| selectedTagId.value
 	|| selectedYear.value !== null
@@ -670,6 +716,7 @@ function resetFilters() {
 	statusFilter.value = '';
 	playStyleFilter.value = '';
 	roleFilter.value = '';
+	characterFilter.value = '';
 	calendarFilter.value = '';
 	selectedTagId.value = '';
 	selectedYear.value = null;
@@ -719,6 +766,7 @@ async function fetchSessions() {
 		if (statusFilter.value) params.status = statusFilter.value;
 		if (playStyleFilter.value) params.playStyle = playStyleFilter.value;
 		if (roleFilter.value) params.participationRole = roleFilter.value;
+		if (characterFilter.value) params.characterId = characterFilter.value;
 		if (calendarFilter.value) params.calendarId = calendarFilter.value;
 		if (selectedTagId.value) params.tagId = selectedTagId.value;
 		if (searchQuery.value.trim()) params.query = searchQuery.value.trim();
@@ -752,10 +800,14 @@ async function fetchTemplates() {
 
 async function fetchMeta() {
 	const target = props.username ? { username: props.username } : {};
-	calendars.value = await (misskeyApi as any)('moon/archive/calendars/list', target) as MoonPackedCalendar[];
-	if ($i) {
-		tags.value = await (misskeyApi as any)('moon/archive/tags/list', target) as MoonPackedTag[];
-	}
+	const [cals, chars, tagList] = await Promise.all([
+		(misskeyApi as any)('moon/archive/calendars/list', target) as Promise<MoonPackedCalendar[]>,
+		(misskeyApi as any)('moon/archive/characters/list', { ...target, limit: 200 }) as Promise<MoonPackedCharacter[]>,
+		(misskeyApi as any)('moon/archive/tags/list', target) as Promise<MoonPackedTag[]>,
+	]);
+	calendars.value = cals;
+	characters.value = chars;
+	tags.value = tagList;
 	if (isOwnArchive.value) {
 		await fetchTemplates();
 		clips.value = await misskeyApi('clips/list', {});
@@ -767,6 +819,7 @@ watch([
 	statusFilter,
 	playStyleFilter,
 	roleFilter,
+	characterFilter,
 	calendarFilter,
 	selectedTagId,
 	selectedYear,
@@ -790,6 +843,7 @@ async function openEditor(session?: MoonPackedSession) {
 		calendars: calendars.value,
 		templates: templates.value,
 		clips: clips.value,
+		characters: characters.value,
 	}, {
 		saved: () => {
 			fetchSessions();
@@ -1026,6 +1080,53 @@ definePage(() => ({
 
 .shareActions {
 	margin-left: auto;
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.navChip {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 5px 10px;
+	border-radius: 8px;
+	background: var(--MI_THEME-panel);
+	border: 1px solid var(--MI_THEME-divider);
+	font-size: 0.85em;
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.galleryCharRow, .tableCharList {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 5px;
+}
+
+.galleryCharChip {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	font-size: 0.8em;
+	font-weight: 600;
+	color: inherit;
+	text-decoration: none;
+	padding: 1px 6px;
+	border-radius: 6px;
+	background: var(--MI_THEME-bg);
+
+	&:hover {
+		text-decoration: underline;
+	}
+}
+
+.charColorDot {
+	width: 8px;
+	height: 8px;
+	border-radius: 999px;
+	flex-shrink: 0;
 }
 
 .filters {

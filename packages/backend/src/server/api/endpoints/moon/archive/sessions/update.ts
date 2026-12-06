@@ -60,6 +60,19 @@ export const paramDef = {
 			},
 		},
 		coverFileId: { type: 'string', format: 'misskey:id', nullable: true },
+		detailFileIds: { type: 'array', maxItems: 4, items: { type: 'string', format: 'misskey:id' } },
+		characterLinks: {
+			type: 'array',
+			maxItems: 20,
+			items: {
+				type: 'object',
+				properties: {
+					characterId: { type: 'string', format: 'misskey:id' },
+					roleLabel: { type: 'string', maxLength: 64, nullable: true },
+				},
+				required: ['characterId'],
+			},
+		},
 		noteId: { type: 'string', format: 'misskey:id', nullable: true },
 		clipId: { type: 'string', format: 'misskey:id', nullable: true },
 		tagIds: { type: 'array', maxItems: 30, items: { type: 'string', format: 'misskey:id' } },

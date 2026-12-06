@@ -50,6 +50,25 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<span v-if="session.skp">SKP：{{ session.skp }}</span>
 			</div>
 
+			<div v-if="session.characters.length > 0" :class="$style.linkedCharsSection">
+				<div :class="$style.sectionTitle">{{ i18n.ts._moonArchive.linkedCharacters }}</div>
+				<div :class="$style.linkedCharsRow">
+					<MkA
+						v-for="ch in session.characters"
+						:key="ch.characterId"
+						:to="`/moon/characters/${ch.characterId}`"
+						:class="$style.linkedCharCard"
+					>
+						<img v-if="ch.avatarUrl" :src="ch.avatarUrl" :alt="ch.name" :class="$style.linkedCharAvatar"/>
+						<span v-else :class="$style.linkedCharDot" :style="{ background: ch.themeColor || 'var(--MI_THEME-accent)' }"></span>
+						<span :class="$style.linkedCharName">
+							<span v-if="ch.roleLabel" :class="$style.linkedCharRole">{{ ch.roleLabel }}</span>
+							{{ ch.name }}
+						</span>
+					</MkA>
+				</div>
+			</div>
+
 			<div v-if="session.participants.length > 0" :class="$style.participants">
 				<div :class="$style.sectionTitle">PC / PL</div>
 				<div v-for="(p, i) in session.participants" :key="i">
@@ -60,6 +79,22 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div v-if="session.outcome" :class="$style.outcome">{{ session.outcome }}</div>
 			<div v-if="session.quote" :class="$style.highlight">{{ session.quote }}</div>
 			<p v-if="session.comment" :class="$style.comment">{{ session.comment }}</p>
+
+			<div v-if="session.detailFiles.length > 0" :class="$style.detailGallerySection">
+				<div :class="$style.sectionTitle">{{ i18n.ts._moonArchive.detailImages }}</div>
+				<div :class="$style.detailGalleryGrid">
+					<a
+						v-for="df in session.detailFiles"
+						:key="df.id"
+						:href="df.url"
+						target="_blank"
+						rel="noopener noreferrer"
+						:class="$style.detailGalleryItem"
+					>
+						<img :src="df.thumbnailUrl ?? df.url" :alt="df.name" loading="lazy" :class="$style.detailGalleryImg"/>
+					</a>
+				</div>
+			</div>
 
 			<MkFolder v-if="session.spoilerComment">
 				<template #label>{{ i18n.ts._moonArchive.spoilerComment }}</template>
@@ -111,6 +146,7 @@ import { formatMoonSessionDateRange } from './types.js';
 import type {
 	MoonArchiveVisibility,
 	MoonPackedCalendar,
+	MoonPackedCharacter,
 	MoonPackedSchedule,
 	MoonPackedSession,
 	MoonPackedTag,
@@ -193,11 +229,12 @@ async function fetchSession() {
 
 async function openEdit() {
 	if (!session.value || !isOwner.value) return;
-	const [tags, calendars, templates, clips] = await Promise.all([
+	const [tags, calendars, templates, clips, characters] = await Promise.all([
 		(misskeyApi as any)('moon/archive/tags/list', {}) as Promise<MoonPackedTag[]>,
 		(misskeyApi as any)('moon/archive/calendars/list', {}) as Promise<MoonPackedCalendar[]>,
 		(misskeyApi as any)('moon/archive/templates/list', {}) as Promise<MoonPackedTemplate[]>,
 		misskeyApi('clips/list', {}) as Promise<Misskey.entities.Clip[]>,
+		(misskeyApi as any)('moon/archive/characters/list', { limit: 200 }) as Promise<MoonPackedCharacter[]>,
 	]);
 	const { dispose } = await os.popupAsyncWithDialog(import('./session-editor-dialog.vue').then(x => x.default), {
 		session: session.value,
@@ -205,6 +242,7 @@ async function openEdit() {
 		calendars,
 		templates,
 		clips,
+		characters,
 	}, {
 		saved: (updated: MoonPackedSession) => {
 			session.value = updated;
@@ -321,6 +359,86 @@ definePage(() => ({
 	display: flex;
 	flex-direction: column;
 	gap: 3px;
+}
+
+.linkedCharsSection {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.linkedCharsRow {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.linkedCharCard {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 12px;
+	border-radius: 999px;
+	background: var(--MI_THEME-bg);
+	border: 1px solid var(--MI_THEME-divider);
+	color: inherit;
+	text-decoration: none;
+	font-weight: 600;
+	font-size: 0.92em;
+
+	&:hover {
+		border-color: var(--MI_THEME-accent);
+	}
+}
+
+.linkedCharAvatar {
+	width: 24px;
+	height: 24px;
+	border-radius: 999px;
+	object-fit: cover;
+}
+
+.linkedCharDot {
+	width: 10px;
+	height: 10px;
+	border-radius: 999px;
+}
+
+.linkedCharName {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.linkedCharRole {
+	font-size: 0.8em;
+	opacity: 0.75;
+}
+
+.detailGallerySection {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.detailGalleryGrid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+	gap: 10px;
+}
+
+.detailGalleryItem {
+	display: block;
+	overflow: hidden;
+	border-radius: 8px;
+	background: var(--MI_THEME-bg);
+}
+
+.detailGalleryImg {
+	width: 100%;
+	aspect-ratio: 16 / 10;
+	object-fit: cover;
+	display: block;
 }
 
 .outcome {

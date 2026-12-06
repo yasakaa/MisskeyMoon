@@ -11,7 +11,9 @@ import {
 	renderMoonSessionReportText,
 	resolveEffectiveVisibility,
 	sanitizeExternalUrls,
+	sanitizeHexColor,
 	sanitizeParticipants,
+	sanitizeProfileFields,
 } from '@/moon-archive/moon-archive-formatter.js';
 import { MoonArchiveService } from '@/moon-archive/MoonArchiveService.js';
 import { MoonCalendar } from '@/models/moon-archive/MoonCalendar.js';
@@ -19,6 +21,8 @@ import { MoonSession } from '@/models/moon-archive/MoonSession.js';
 import { MoonSessionSchedule } from '@/models/moon-archive/MoonSessionSchedule.js';
 import { MoonEntityTag } from '@/models/moon-archive/MoonEntityTag.js';
 import { MoonTag } from '@/models/moon-archive/MoonTag.js';
+import { MoonCharacter } from '@/models/moon-archive/MoonCharacter.js';
+import { MoonSessionCharacter } from '@/models/moon-archive/MoonSessionCharacter.js';
 import { MiClip } from '@/models/Clip.js';
 import { MiDriveFile } from '@/models/DriveFile.js';
 import { MiUser } from '@/models/User.js';
@@ -97,6 +101,15 @@ describe('moon-archive-formatter', () => {
 			{ role: '  ', pcName: '', plName: '' },
 			{ role: 'HO1', pcName: 'A', plName: 'B' },
 		])).toEqual([{ role: 'HO1', pcName: 'A', plName: 'B' }]);
+
+		expect(sanitizeProfileFields([
+			{ key: '  ', value: '' },
+			{ key: '職業', value: '探偵' },
+		])).toEqual([{ key: '職業', value: '探偵' }]);
+
+		expect(sanitizeHexColor('#ff66aa')).toBe('#ff66aa');
+		expect(sanitizeHexColor('red')).toBeNull();
+		expect(sanitizeHexColor('url(javascript:alert(1))')).toBeNull();
 	});
 });
 
@@ -104,6 +117,7 @@ describe('MoonArchiveService', () => {
 	function createService(overrides?: {
 		calendarCount?: number;
 		session?: MoonSession | null;
+		character?: MoonCharacter | null;
 		calendar?: MoonCalendar | null;
 		clipExists?: boolean;
 		driveFile?: Partial<MiDriveFile> | null;
@@ -129,6 +143,13 @@ describe('MoonArchiveService', () => {
 		const tagRepo = {
 			findBy: vi.fn().mockResolvedValue([]),
 		};
+		const characterRepo = {
+			findBy: vi.fn().mockResolvedValue(overrides?.character ? [overrides.character] : []),
+			findOneBy: vi.fn().mockResolvedValue(overrides?.character ?? null),
+		};
+		const sessionCharacterRepo = {
+			find: vi.fn().mockResolvedValue([]),
+		};
 		const clipRepo = {
 			existsBy: vi.fn().mockResolvedValue(overrides?.clipExists ?? true),
 		};
@@ -150,6 +171,8 @@ describe('MoonArchiveService', () => {
 				if (entity === MoonSessionSchedule) return scheduleRepo;
 				if (entity === MoonEntityTag) return entityTagRepo;
 				if (entity === MoonTag) return tagRepo;
+				if (entity === MoonCharacter) return characterRepo;
+				if (entity === MoonSessionCharacter) return sessionCharacterRepo;
 				if (entity === MiClip) return clipRepo;
 				if (entity === MiDriveFile) return driveFileRepo;
 				if (entity === MiUser) return userRepo;
@@ -317,5 +340,44 @@ describe('MoonArchiveService', () => {
 			session: Object.assign(new MoonSession(), { ...baseSession, visibility: 'private' }),
 		});
 		expect(await privateSvc.service.getPublicSessionOgpData('s-ogp')).toBeNull();
+	});
+
+	test('returns character OGP data only for public characters', async () => {
+		const now = new Date();
+		const baseChar = {
+			id: 'ch-1',
+			userId: 'owner',
+			name: '灰谷 尋',
+			ruby: 'はいたに ひろ',
+			system: 'CoC6',
+			status: 'alive' as const,
+			themeColor: '#66aa88',
+			summary: '探偵',
+			profileFields: [],
+			externalUrls: [],
+			avatarFileId: 'file-avatar-1',
+			backgroundFileId: null,
+			detailFileIds: [],
+			createdAt: now,
+			updatedAt: now,
+		};
+
+		const publicSvc = createService({
+			character: Object.assign(new MoonCharacter(), { ...baseChar, visibility: 'public' }),
+			driveFile: {
+				id: 'file-avatar-1',
+				url: 'https://cdn.example/pc.webp',
+				isSensitive: false,
+			},
+		});
+		const ogp = await publicSvc.service.getPublicCharacterOgpData('ch-1');
+		expect(ogp).not.toBeNull();
+		expect(ogp?.name).toBe('灰谷 尋');
+		expect(ogp?.imageUrl).toBe('https://cdn.example/pc.webp');
+
+		const privateSvc = createService({
+			character: Object.assign(new MoonCharacter(), { ...baseChar, visibility: 'private' }),
+		});
+		expect(await privateSvc.service.getPublicCharacterOgpData('ch-1')).toBeNull();
 	});
 });

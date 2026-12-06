@@ -14112,5 +14112,205 @@ export interface Locale extends ILocale {
          * リンク
          */
         "tableLinks": string;
+        /**
+         * 詳細画面追加画像
+         */
+        "detailImages": string;
+        /**
+         * 最大4枚・静止画のみ・各400KB以下へ自動WebP圧縮
+         */
+        "detailImagesLimitHint": string;
+        /**
+         * 詳細画面追加画像は最大4枚まで登録できます。
+         */
+        "detailImagesLimitReached": string;
+        /**
+         * 画像を追加（自動圧縮）
+         */
+        "addDetailImage": string;
+        /**
+         * 参加PC（自キャラ図鑑から紐づけ）
+         */
+        "linkedCharacters": string;
+        /**
+         * 自分のキャラクター図鑑に登録したPCを紐づけると、卓報告とキャラ詳細ページが相互にリンクされます。
+         */
+        "linkedCharactersHint": string;
+        /**
+         * 自PCを紐づけ
+         */
+        "addCharacterLink": string;
+        /**
+         * キャラクターを選択
+         */
+        "selectCharacter": string;
+        /**
+         * HO1 / KPC 等（任意）
+         */
+        "characterRolePlaceholder": string;
+        /**
+         * 参加PC
+         */
+        "characterFilter": string;
+        /**
+         * キャラクター図鑑にまだPCが登録されていません。
+         */
+        "noCharactersRegistered": string;
+        /**
+         * キャラクター図鑑
+         */
+        "charactersTitle": string;
+        /**
+         * 新規キャラクター登録
+         */
+        "newCharacter": string;
+        /**
+         * キャラクターを編集
+         */
+        "editCharacter": string;
+        /**
+         * 条件に一致するキャラクターはいません
+         */
+        "noCharacters": string;
+        /**
+         * キャラクター名
+         */
+        "characterName": string;
+        /**
+         * キャラクター名を入力してください。
+         */
+        "characterNameRequired": string;
+        /**
+         * よみがな
+         */
+        "characterRuby": string;
+        /**
+         * 一言紹介・肩書（職業など）
+         */
+        "characterSummary": string;
+        /**
+         * 状態
+         */
+        "characterStatus": string;
+        /**
+         * 生還・現役
+         */
+        "charStatusAlive": string;
+        /**
+         * ロスト
+         */
+        "charStatusLost": string;
+        /**
+         * 消息不明
+         */
+        "charStatusMissing": string;
+        /**
+         * 引退・休止
+         */
+        "charStatusRetired": string;
+        /**
+         * その他
+         */
+        "charStatusOther": string;
+        /**
+         * テーマカラー
+         */
+        "themeColor": string;
+        /**
+         * 立ち絵・アイコン画像
+         */
+        "avatarImage": string;
+        /**
+         * カード背景画像
+         */
+        "backgroundImage": string;
+        /**
+         * プロフィール項目（自由編集）
+         */
+        "profileFields": string;
+        /**
+         * 項目名（例: 職業・年齢・身長）
+         */
+        "profileFieldKeyPlaceholder": string;
+        /**
+         * 内容（例: 探偵・24歳・175cm）
+         */
+        "profileFieldValuePlaceholder": string;
+        /**
+         * プロフィール項目を追加
+         */
+        "addProfileField": string;
+        /**
+         * 詳細プロフィール・設定（Markdown / 表形式対応）
+         */
+        "bioMarkdown": string;
+        /**
+         * 例:
+         * | 項目 | 内容 |
+         * | --- | --- |
+         * | 出身 | 東京 |
+         * | 特徴 | ...
+         */
+        "bioMarkdownPlaceholder": string;
+        /**
+         * 参加した卓記録一覧
+         */
+        "characterSessionsTitle": string;
+        /**
+         * このキャラクターに紐づく卓記録はまだありません。
+         */
+        "noLinkedSessions": string;
+        /**
+         * キャラクターが見つからないか、閲覧権限がありません。
+         */
+        "characterNotFound": string;
+        /**
+         * ※キャラクター図鑑にはご自身のオリジナルキャラクター・探索者のみ登録してください。
+         */
+        "characterRightsNotice": string;
+        /**
+         * 図鑑の公開URLをコピー
+         */
+        "copyPublicCharactersUrl": string;
+        /**
+         * このユーザーのキャラ図鑑を見る
+         */
+        "viewUserCharacters": string;
+        /**
+         * キャラクター図鑑
+         */
+        "openCharacterEncyclopedia": string;
+        /**
+         * タグまとめ
+         */
+        "openTagHub": string;
+        /**
+         * タグまとめ（卓記録・キャラクター横断）
+         */
+        "tagHubTitle": string;
+        /**
+         * タグを選ぶと、そのタグが付いた卓記録とキャラクターをまとめて閲覧できます。
+         */
+        "tagHubHint": string;
+        /**
+         * このタグに紐づく卓記録・キャラクターはまだありません。
+         */
+        "tagHubEmpty": string;
+        /**
+         * 登録が新しい順
+         */
+        "sortCharCreatedDesc": string;
+        /**
+         * 更新が新しい順
+         */
+        "sortCharUpdatedDesc": string;
+        /**
+         * 名前順
+         */
+        "sortCharNameAsc": string;
+        /**
+         * 卓
+         */
+        "sessionCountUnit": string;
     };
 }

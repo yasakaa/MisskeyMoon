@@ -109,6 +109,9 @@ export class MoonSession {
 	@JoinColumn({ name: 'coverFileId', foreignKeyConstraintName: 'FK_moon_session_coverFile' })
 	public coverFile: MiDriveFile | null;
 
+	@Column('jsonb', { default: [] })
+	public detailFileIds: string[];
+
 	@Column({ ...id(), nullable: true })
 	public noteId: MiNote['id'] | null;
 

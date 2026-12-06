@@ -453,6 +453,7 @@ export * as 'moon/archive/tags/list' from './endpoints/moon/archive/tags/list.js
 export * as 'moon/archive/tags/create' from './endpoints/moon/archive/tags/create.js';
 export * as 'moon/archive/tags/update' from './endpoints/moon/archive/tags/update.js';
 export * as 'moon/archive/tags/delete' from './endpoints/moon/archive/tags/delete.js';
+export * as 'moon/archive/tags/hub' from './endpoints/moon/archive/tags/hub.js';
 export * as 'moon/archive/calendars/list' from './endpoints/moon/archive/calendars/list.js';
 export * as 'moon/archive/calendars/create' from './endpoints/moon/archive/calendars/create.js';
 export * as 'moon/archive/calendars/update' from './endpoints/moon/archive/calendars/update.js';
@@ -467,3 +468,8 @@ export * as 'moon/archive/sessions/create' from './endpoints/moon/archive/sessio
 export * as 'moon/archive/sessions/update' from './endpoints/moon/archive/sessions/update.js';
 export * as 'moon/archive/sessions/delete' from './endpoints/moon/archive/sessions/delete.js';
 export * as 'moon/archive/sessions/post-note' from './endpoints/moon/archive/sessions/post-note.js';
+export * as 'moon/archive/characters/list' from './endpoints/moon/archive/characters/list.js';
+export * as 'moon/archive/characters/show' from './endpoints/moon/archive/characters/show.js';
+export * as 'moon/archive/characters/create' from './endpoints/moon/archive/characters/create.js';
+export * as 'moon/archive/characters/update' from './endpoints/moon/archive/characters/update.js';
+export * as 'moon/archive/characters/delete' from './endpoints/moon/archive/characters/delete.js';

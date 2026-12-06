@@ -94,6 +94,74 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 			</div>
 
+			<MkFolder :defaultOpen="detailFiles.length > 0">
+				<template #label>{{ i18n.ts._moonArchive.detailImages }} ({{ detailFiles.length }} / {{ MOON_MAX_DETAIL_IMAGES }})</template>
+				<div class="_gaps_s">
+					<div :class="$style.coverHint">{{ i18n.ts._moonArchive.detailImagesLimitHint }}</div>
+					<div v-if="detailFiles.length > 0" :class="$style.detailImagesGrid">
+						<div v-for="(df, idx) in detailFiles" :key="df.id" :class="$style.detailImageItem" class="_panel">
+							<img :src="df.thumbnailUrl ?? df.url" :alt="df.name" :class="$style.detailImageThumb"/>
+							<div :class="$style.detailImageMeta">
+								<span>{{ Math.max(1, Math.round(df.size / 1024)) }} KB</span>
+								<div :class="$style.detailImageBtns">
+									<MkButton inline :disabled="idx === 0" @click="moveDetailImage(idx, -1)"><i class="ti ti-arrow-left"></i></MkButton>
+									<MkButton inline :disabled="idx === detailFiles.length - 1" @click="moveDetailImage(idx, 1)"><i class="ti ti-arrow-right"></i></MkButton>
+									<MkButton inline danger @click="removeDetailImage(idx)"><i class="ti ti-trash"></i></MkButton>
+								</div>
+							</div>
+						</div>
+					</div>
+					<div v-if="detailFiles.length < MOON_MAX_DETAIL_IMAGES" :class="$style.coverActions">
+						<input
+							ref="detailInputEl"
+							type="file"
+							accept="image/webp,image/png,image/jpeg,image/avif"
+							multiple
+							style="display: none;"
+							@change="onDetailFilesInput"
+						/>
+						<MkButton inline primary :disabled="uploadingDetail" @click="triggerDetailUpload">
+							<i class="ti ti-photo-plus"></i> {{ uploadingDetail ? i18n.ts.loading : i18n.ts._moonArchive.addDetailImage }}
+						</MkButton>
+						<MkButton inline :disabled="uploadingDetail" @click="pickDetailFromDrive">
+							<i class="ti ti-cloud"></i> {{ i18n.ts._moonArchive.pickCoverFromDrive }}
+						</MkButton>
+					</div>
+				</div>
+			</MkFolder>
+
+			<MkFolder :defaultOpen="characterLinks.length > 0">
+				<template #label>{{ i18n.ts._moonArchive.linkedCharacters }} ({{ characterLinks.length }})</template>
+				<div class="_gaps_s">
+					<div :class="$style.coverHint">{{ i18n.ts._moonArchive.linkedCharactersHint }}</div>
+					<div v-if="availableCharacters.length === 0" :class="$style.coverHint">
+						{{ i18n.ts._moonArchive.noCharactersRegistered }}
+					</div>
+					<template v-else>
+						<div v-for="(cl, idx) in characterLinks" :key="cl.characterId" :class="$style.charLinkRow">
+							<span :class="$style.charLinkBadge">
+								<span
+									v-if="findCharacter(cl.characterId)?.themeColor"
+									:class="$style.colorDot"
+									:style="{ background: findCharacter(cl.characterId)?.themeColor ?? undefined }"
+								></span>
+								{{ findCharacter(cl.characterId)?.name ?? cl.characterId }}
+							</span>
+							<MkInput v-model="cl.roleLabel" :placeholder="i18n.ts._moonArchive.characterRolePlaceholder" style="flex: 1; min-width: 140px;"/>
+							<MkButton inline danger @click="characterLinks.splice(idx, 1)"><i class="ti ti-trash"></i></MkButton>
+						</div>
+						<div v-if="unlinkedCharacters.length > 0" :class="$style.charAddRow">
+							<MkSelect v-model="characterToAddId" :items="characterAddSelectDef" style="flex: 1;">
+								<template #label>{{ i18n.ts._moonArchive.selectCharacter }}</template>
+							</MkSelect>
+							<MkButton inline primary :disabled="!characterToAddId" @click="addCharacterLink">
+								<i class="ti ti-plus"></i> {{ i18n.ts._moonArchive.addCharacterLink }}
+							</MkButton>
+						</div>
+					</template>
+				</div>
+			</MkFolder>
+
 			<div :class="$style.grid2">
 				<MkInput v-model="kp">
 					<template #label>KP / GM</template>
@@ -271,12 +339,14 @@ import {
 } from './image-compress.js';
 import {
 	DEFAULT_MOON_REPORT_TEMPLATE,
+	MOON_MAX_DETAIL_IMAGES,
 	renderMoonReportPreview,
 } from './types.js';
 import type {
 	MoonArchiveVisibility,
 	MoonExternalUrl,
 	MoonPackedCalendar,
+	MoonPackedCharacter,
 	MoonPackedCoverFile,
 	MoonPackedSession,
 	MoonPackedTag,
@@ -293,6 +363,7 @@ const props = defineProps<{
 	calendars: MoonPackedCalendar[];
 	templates: MoonPackedTemplate[];
 	clips: Misskey.entities.Clip[];
+	characters?: MoonPackedCharacter[];
 }>();
 
 const emit = defineEmits<{
@@ -302,8 +373,10 @@ const emit = defineEmits<{
 
 const windowEl = useTemplateRef('windowEl');
 const coverInputEl = useTemplateRef('coverInputEl');
+const detailInputEl = useTemplateRef('detailInputEl');
 const saving = ref(false);
 const uploadingCover = ref(false);
+const uploadingDetail = ref(false);
 
 function toLocalInput(iso: string | null, allDay: boolean): string {
 	if (!iso) return '';
@@ -330,6 +403,28 @@ const playedAtLocal = ref(toLocalInput(props.session?.playedAt ?? null, false));
 const playedEndAtLocal = ref(toLocalInput(props.session?.playedEndAt ?? null, false));
 const coverFileId = ref<string | null>(props.session?.coverFileId ?? null);
 const coverFile = ref<MoonPackedCoverFile | null>(props.session?.coverFile ?? null);
+const detailFiles = ref<MoonPackedCoverFile[]>((props.session?.detailFiles ?? []).map(f => ({ ...f })));
+const availableCharacters = computed(() => props.characters ?? []);
+const characterLinks = ref<{ characterId: string; roleLabel: string }[]>(
+	(props.session?.characters ?? []).map(c => ({
+		characterId: c.characterId,
+		roleLabel: c.roleLabel ?? '',
+	})),
+);
+const unlinkedCharacters = computed(() => {
+	const linkedIds = new Set(characterLinks.value.map(cl => cl.characterId));
+	return availableCharacters.value.filter(c => !linkedIds.has(c.id));
+});
+const { model: characterToAddId, def: characterAddSelectDef } = useMkSelect({
+	items: computed(() => [
+		{ label: i18n.ts._moonArchive.selectCharacter, value: '' },
+		...unlinkedCharacters.value.map(c => ({
+			label: c.system ? `${c.name} (${c.system})` : c.name,
+			value: c.id,
+		})),
+	]),
+	initialValue: '' as string,
+});
 const coverPreviewUrl = computed(() => coverFile.value?.thumbnailUrl ?? coverFile.value?.url ?? null);
 const coverMetaText = computed(() => {
 	if (!coverFile.value) return '';
@@ -562,6 +657,110 @@ function clearCover() {
 	coverFile.value = null;
 }
 
+function triggerDetailUpload() {
+	detailInputEl.value?.click();
+}
+
+async function onDetailFilesInput(ev: Event) {
+	const input = ev.target as HTMLInputElement;
+	const rawFiles = Array.from(input.files ?? []);
+	input.value = '';
+	if (rawFiles.length === 0) return;
+
+	const remaining = MOON_MAX_DETAIL_IMAGES - detailFiles.value.length;
+	if (remaining <= 0) {
+		await os.alert({ type: 'error', text: i18n.ts._moonArchive.detailImagesLimitReached });
+		return;
+	}
+
+	uploadingDetail.value = true;
+	try {
+		for (const rawFile of rawFiles.slice(0, remaining)) {
+			const compressed = await compressMoonArchiveImage(rawFile);
+			const { filePromise } = uploadFile(compressed, { name: compressed.name });
+			const uploaded = await filePromise;
+			if (!detailFiles.value.some(f => f.id === uploaded.id)) {
+				detailFiles.value = [...detailFiles.value, {
+					id: uploaded.id,
+					url: uploaded.url,
+					thumbnailUrl: uploaded.thumbnailUrl ?? null,
+					name: uploaded.name,
+					type: uploaded.type,
+					size: uploaded.size,
+					blurhash: uploaded.blurhash ?? null,
+					isSensitive: uploaded.isSensitive,
+				}];
+			}
+		}
+	} catch (err: any) {
+		const code = err?.message;
+		if (code === 'UNSUPPORTED_MEDIA_TYPE') {
+			await os.alert({ type: 'error', text: i18n.ts._moonArchive.coverUnsupportedType });
+		} else if (code === 'IMAGE_TOO_LARGE') {
+			await os.alert({ type: 'error', text: i18n.ts._moonArchive.coverTooLarge });
+		} else {
+			await os.alert({ type: 'error', text: err?.message ?? String(err) });
+		}
+	} finally {
+		uploadingDetail.value = false;
+	}
+}
+
+async function pickDetailFromDrive() {
+	const remaining = MOON_MAX_DETAIL_IMAGES - detailFiles.value.length;
+	if (remaining <= 0) {
+		await os.alert({ type: 'error', text: i18n.ts._moonArchive.detailImagesLimitReached });
+		return;
+	}
+	const files = await chooseDriveFile({ multiple: true });
+	for (const selected of files) {
+		if (detailFiles.value.length >= MOON_MAX_DETAIL_IMAGES) break;
+		if (!(MOON_ALLOWED_IMAGE_TYPES as readonly string[]).includes(selected.type)) {
+			await os.alert({ type: 'error', text: i18n.ts._moonArchive.coverUnsupportedType });
+			continue;
+		}
+		if (selected.size > MOON_MAX_IMAGE_BYTES) {
+			await os.alert({ type: 'error', text: i18n.ts._moonArchive.coverDriveFileTooLarge });
+			continue;
+		}
+		if (!detailFiles.value.some(f => f.id === selected.id)) {
+			detailFiles.value = [...detailFiles.value, {
+				id: selected.id,
+				url: selected.url,
+				thumbnailUrl: selected.thumbnailUrl ?? null,
+				name: selected.name,
+				type: selected.type,
+				size: selected.size,
+				blurhash: selected.blurhash ?? null,
+				isSensitive: selected.isSensitive,
+			}];
+		}
+	}
+}
+
+function moveDetailImage(idx: number, delta: number) {
+	const target = idx + delta;
+	if (target < 0 || target >= detailFiles.value.length) return;
+	const list = [...detailFiles.value];
+	[list[idx], list[target]] = [list[target], list[idx]];
+	detailFiles.value = list;
+}
+
+function removeDetailImage(idx: number) {
+	detailFiles.value.splice(idx, 1);
+}
+
+function findCharacter(id: string): MoonPackedCharacter | undefined {
+	return availableCharacters.value.find(c => c.id === id);
+}
+
+function addCharacterLink() {
+	if (!characterToAddId.value) return;
+	if (characterLinks.value.some(cl => cl.characterId === characterToAddId.value)) return;
+	characterLinks.value.push({ characterId: characterToAddId.value, roleLabel: '' });
+	characterToAddId.value = '';
+}
+
 function addParticipant() {
 	participants.value.push({ role: `HO${participants.value.length + 1}`, pcName: '', plName: '' });
 }
@@ -624,6 +823,11 @@ function buildPayload() {
 		memo: memo.value.trim() || null,
 		externalUrls: externalUrls.value.filter(u => u.url.trim().length > 0),
 		coverFileId: coverFileId.value,
+		detailFileIds: detailFiles.value.map(f => f.id),
+		characterLinks: characterLinks.value.map(cl => ({
+			characterId: cl.characterId,
+			roleLabel: cl.roleLabel.trim() || null,
+		})),
 		clipId: clipId.value || null,
 		tagIds: selectedTagIds.value,
 		schedules: parsedSchedules,
@@ -780,6 +984,74 @@ async function saveAndPost() {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 8px;
+}
+
+.detailImagesGrid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+	gap: 10px;
+}
+
+.detailImageItem {
+	overflow: hidden;
+	border-radius: 8px;
+	display: flex;
+	flex-direction: column;
+}
+
+.detailImageThumb {
+	width: 100%;
+	aspect-ratio: 16 / 10;
+	object-fit: cover;
+	display: block;
+	background: var(--MI_THEME-bg);
+}
+
+.detailImageMeta {
+	padding: 6px 8px;
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 4px;
+	font-size: 0.78em;
+}
+
+.detailImageBtns {
+	display: inline-flex;
+	gap: 3px;
+}
+
+.charLinkRow {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+.charLinkBadge {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 5px 10px;
+	border-radius: 8px;
+	background: var(--MI_THEME-bg);
+	font-weight: 600;
+	font-size: 0.9em;
+}
+
+.colorDot {
+	width: 10px;
+	height: 10px;
+	border-radius: 999px;
+	display: inline-block;
+	flex-shrink: 0;
+}
+
+.charAddRow {
+	display: flex;
+	align-items: flex-end;
+	gap: 8px;
+	flex-wrap: wrap;
 }
 
 .fieldLabel {

@@ -32,13 +32,21 @@ import { MoonReportTemplate } from '@/models/moon-archive/MoonReportTemplate.js'
 import { MoonTag } from '@/models/moon-archive/MoonTag.js';
 import { MoonEntityTag } from '@/models/moon-archive/MoonEntityTag.js';
 import {
+	MoonCharacter,
+	type MoonCharacterProfileField,
+	type MoonCharacterStatus,
+} from '@/models/moon-archive/MoonCharacter.js';
+import { MoonSessionCharacter } from '@/models/moon-archive/MoonSessionCharacter.js';
+import {
 	canViewMoonArchiveVisibility,
 	DEFAULT_MOON_REPORT_TEMPLATE,
 	MOON_ARCHIVE_LIMITS,
 	renderMoonSessionReportText,
 	resolveEffectiveVisibility,
 	sanitizeExternalUrls,
+	sanitizeHexColor,
 	sanitizeParticipants,
+	sanitizeProfileFields,
 } from './moon-archive-formatter.js';
 
 export type MoonScheduleInput = {
@@ -115,6 +123,72 @@ export type MoonPublicSessionOgpData = {
 	profile: MiUserProfile | null;
 };
 
+export type MoonSessionCharacterInput = {
+	characterId: string;
+	roleLabel?: string | null;
+};
+
+export type MoonPackedSessionCharacterLink = {
+	characterId: string;
+	name: string;
+	ruby: string | null;
+	system: string;
+	status: MoonCharacterStatus;
+	themeColor: string | null;
+	avatarUrl: string | null;
+	roleLabel: string | null;
+};
+
+export type MoonCharacterSortOrder = 'created_desc' | 'updated_desc' | 'name_asc';
+
+export type MoonPackedCharacter = {
+	id: string;
+	userId: string;
+	owner: MoonPackedSessionOwner | null;
+	visibility: MoonArchiveVisibility;
+	name: string;
+	ruby: string | null;
+	system: string;
+	status: MoonCharacterStatus;
+	themeColor: string | null;
+	summary: string | null;
+	profileFields: MoonCharacterProfileField[];
+	bioMarkdown: string | null;
+	externalUrls: MoonExternalUrl[];
+	avatarFileId: string | null;
+	avatarFile: MoonPackedCoverFile | null;
+	backgroundFileId: string | null;
+	backgroundFile: MoonPackedCoverFile | null;
+	detailFileIds: string[];
+	detailFiles: MoonPackedCoverFile[];
+	memo: string | null;
+	tags: MoonPackedTag[];
+	sessionCount: number;
+	createdAt: string;
+	updatedAt: string;
+};
+
+export type MoonPackedCharacterDetail = MoonPackedCharacter & {
+	sessions: MoonPackedSession[];
+};
+
+export type MoonPublicCharacterOgpData = {
+	id: string;
+	name: string;
+	ruby: string | null;
+	system: string;
+	summary: string | null;
+	imageUrl: string | null;
+	imageIsSensitive: boolean;
+	owner: {
+		id: string;
+		username: string;
+		name: string | null;
+		avatarUrl: string | null;
+	};
+	profile: MiUserProfile | null;
+};
+
 export type MoonPackedSession = {
 	id: string;
 	userId: string;
@@ -132,6 +206,7 @@ export type MoonPackedSession = {
 	kp: string | null;
 	skp: string | null;
 	participants: MoonSessionParticipant[];
+	characters: MoonPackedSessionCharacterLink[];
 	outcome: string | null;
 	quote: string | null;
 	comment: string | null;
@@ -140,6 +215,8 @@ export type MoonPackedSession = {
 	externalUrls: MoonExternalUrl[];
 	coverFileId: string | null;
 	coverFile: MoonPackedCoverFile | null;
+	detailFileIds: string[];
+	detailFiles: MoonPackedCoverFile[];
 	noteId: string | null;
 	clipId: string | null;
 	tags: MoonPackedTag[];
@@ -178,6 +255,8 @@ export class MoonArchiveService {
 	private get templateRepo() { return this.db.getRepository(MoonReportTemplate); }
 	private get tagRepo() { return this.db.getRepository(MoonTag); }
 	private get entityTagRepo() { return this.db.getRepository(MoonEntityTag); }
+	private get characterRepo() { return this.db.getRepository(MoonCharacter); }
+	private get sessionCharacterRepo() { return this.db.getRepository(MoonSessionCharacter); }
 
 	private fail(code: string, message: string, id: string): never {
 		throw new ApiError({ code, message, id });
@@ -240,6 +319,38 @@ export class MoonArchiveService {
 			this.fail('IMAGE_TOO_LARGE', 'Image file size must be 400KB or smaller.', '6958e5cb-24d9-4d8e-b3db-5f81d1ab8c21');
 		}
 		return fileId;
+	}
+
+	private async assertOwnedDriveFileIds(userId: string, fileIds: string[] | undefined, maxCount: number): Promise<string[]> {
+		if (!fileIds || fileIds.length === 0) return [];
+		const unique = [...new Set(fileIds.filter(Boolean))].slice(0, maxCount);
+		const verified: string[] = [];
+		for (const fid of unique) {
+			const checked = await this.assertOwnedDriveFile(userId, fid);
+			if (checked) verified.push(checked);
+		}
+		return verified;
+	}
+
+	private async assertOwnedCharacterLinks(userId: string, links: MoonSessionCharacterInput[] | undefined): Promise<{ characterId: string; roleLabel: string | null }[]> {
+		if (!links || links.length === 0) return [];
+		const seen = new Set<string>();
+		const deduped: { characterId: string; roleLabel: string | null }[] = [];
+		for (const item of links) {
+			if (!item.characterId || seen.has(item.characterId)) continue;
+			seen.add(item.characterId);
+			deduped.push({
+				characterId: item.characterId,
+				roleLabel: item.roleLabel?.trim().slice(0, 64) || null,
+			});
+			if (deduped.length >= MOON_ARCHIVE_LIMITS.maxCharactersPerSession) break;
+		}
+		if (deduped.length === 0) return [];
+		const owned = await this.characterRepo.findBy({ id: In(deduped.map(d => d.characterId)), userId });
+		if (owned.length !== deduped.length) {
+			this.fail('NO_SUCH_CHARACTER', 'One or more characters do not exist.', '65d2f1dc-b07d-4e92-8872-0c54d4029a31');
+		}
+		return deduped;
 	}
 
 	private async assertOwnedCalendar(userId: string, calendarId: string | null | undefined): Promise<MoonCalendar | null> {
@@ -311,14 +422,32 @@ export class MoonArchiveService {
 	// ---- Tags ----
 
 	public async listTags(ownerId: string, viewer: MiUser | null | undefined): Promise<MoonPackedTag[]> {
-		// 非公開タグを漏らさないため、タグ一覧は本人またはローカル閲覧者のみ（public項目があれば将来拡張可）
-		if (!viewer || (viewer.id !== ownerId && viewer.host != null)) {
-			return [];
+		const isOwnerOrLocal = viewer != null && (viewer.id === ownerId || viewer.host == null);
+		if (isOwnerOrLocal) {
+			const tags = await this.tagRepo.find({
+				where: { userId: ownerId },
+				order: { sortOrder: 'ASC', name: 'ASC' },
+			});
+			return tags.map(t => this.packTag(t));
 		}
-		const tags = await this.tagRepo.find({
-			where: { userId: ownerId },
-			order: { sortOrder: 'ASC', name: 'ASC' },
-		});
+		// ゲスト・リモート閲覧者には public な卓またはキャラに紐づくタグのみ公開する
+		const tags = await this.tagRepo.createQueryBuilder('t')
+			.where('t."userId" = :ownerId', { ownerId })
+			.andWhere(`(
+				EXISTS (
+					SELECT 1 FROM "moon_entity_tag" et
+					INNER JOIN "moon_session" s ON s.id = et."entityId"
+					WHERE et."tagId" = t.id AND et."entityType" = 'session' AND s.visibility = 'public'
+				)
+				OR EXISTS (
+					SELECT 1 FROM "moon_entity_tag" et
+					INNER JOIN "moon_character" c ON c.id = et."entityId"
+					WHERE et."tagId" = t.id AND et."entityType" = 'character' AND c.visibility = 'public'
+				)
+			)`)
+			.orderBy('t."sortOrder"', 'ASC')
+			.addOrderBy('t.name', 'ASC')
+			.getMany();
 		return tags.map(t => this.packTag(t));
 	}
 
@@ -550,25 +679,44 @@ export class MoonArchiveService {
 		if (sessions.length === 0) return [];
 		const sessionIds = sessions.map(s => s.id);
 		const calendarIds = [...new Set(sessions.map(s => s.calendarId).filter((x): x is string => x != null))];
-		const coverFileIds = [...new Set(sessions.map(s => s.coverFileId).filter((x): x is string => x != null))];
+		const sessionFileIds = new Set<string>();
+		for (const s of sessions) {
+			if (s.coverFileId) sessionFileIds.add(s.coverFileId);
+			for (const fid of s.detailFileIds ?? []) {
+				if (fid) sessionFileIds.add(fid);
+			}
+		}
 		const ownerIds = [...new Set(sessions.map(s => s.userId))];
 
-		const [calendars, schedules, entityTags, coverFiles, owners] = await Promise.all([
+		const [calendars, schedules, entityTags, sessionCharRows, owners] = await Promise.all([
 			calendarIds.length > 0 ? this.calendarRepo.findBy({ id: In(calendarIds) }) : Promise.resolve([]),
 			this.scheduleRepo.find({ where: { sessionId: In(sessionIds) }, order: { startAt: 'ASC' } }),
 			this.entityTagRepo.find({ where: { entityType: 'session', entityId: In(sessionIds) } }),
-			coverFileIds.length > 0 ? this.db.getRepository(MiDriveFile).findBy({ id: In(coverFileIds) }) : Promise.resolve([]),
+			this.sessionCharacterRepo.find({ where: { sessionId: In(sessionIds) } }),
 			ownerIds.length > 0 ? this.db.getRepository(MiUser).find({
 				where: { id: In(ownerIds) },
 				select: { id: true, username: true, name: true },
 			}) : Promise.resolve([]),
 		]);
 
+		const linkedCharIds = [...new Set(sessionCharRows.map(r => r.characterId))];
+		const linkedChars = linkedCharIds.length > 0
+			? await this.characterRepo.findBy({ id: In(linkedCharIds) })
+			: [];
+		for (const ch of linkedChars) {
+			if (ch.avatarFileId) sessionFileIds.add(ch.avatarFileId);
+		}
+
+		const allFileIds = [...sessionFileIds];
 		const tagIds = [...new Set(entityTags.map(et => et.tagId))];
-		const tags = tagIds.length > 0 ? await this.tagRepo.findBy({ id: In(tagIds) }) : [];
+		const [driveFiles, tags] = await Promise.all([
+			allFileIds.length > 0 ? this.db.getRepository(MiDriveFile).findBy({ id: In(allFileIds) }) : Promise.resolve([]),
+			tagIds.length > 0 ? this.tagRepo.findBy({ id: In(tagIds) }) : Promise.resolve([]),
+		]);
 
 		const calendarMap = new Map(calendars.map(c => [c.id, c]));
-		const coverFileMap = new Map(coverFiles.map(f => [f.id, this.packCoverFile(f)]));
+		const fileMap = new Map(driveFiles.map(f => [f.id, this.packCoverFile(f)]));
+		const charMap = new Map(linkedChars.map(c => [c.id, c]));
 		const ownerMap = new Map<string, MoonPackedSessionOwner>(owners.map(u => [u.id, {
 			id: u.id,
 			username: u.username,
@@ -596,6 +744,24 @@ export class MoonArchiveService {
 			list.push(packed);
 			tagsBySession.set(et.entityId, list);
 		}
+		const charsBySession = new Map<string, MoonPackedSessionCharacterLink[]>();
+		for (const row of sessionCharRows) {
+			const ch = charMap.get(row.characterId);
+			if (!ch || !canViewMoonArchiveVisibility(ch.visibility, ch.userId, viewer)) continue;
+			const avatarPacked = ch.avatarFileId ? fileMap.get(ch.avatarFileId) : null;
+			const list = charsBySession.get(row.sessionId) ?? [];
+			list.push({
+				characterId: ch.id,
+				name: ch.name,
+				ruby: ch.ruby,
+				system: ch.system,
+				status: ch.status,
+				themeColor: ch.themeColor,
+				avatarUrl: avatarPacked?.thumbnailUrl ?? avatarPacked?.url ?? null,
+				roleLabel: row.roleLabel,
+			});
+			charsBySession.set(row.sessionId, list);
+		}
 
 		const packed: MoonPackedSession[] = [];
 		for (const s of sessions) {
@@ -603,6 +769,10 @@ export class MoonArchiveService {
 			const effectiveVisibility = resolveEffectiveVisibility(s.visibility, cal?.visibility ?? null);
 			if (!canViewMoonArchiveVisibility(effectiveVisibility, s.userId, viewer)) continue;
 			const isOwner = viewer?.id === s.userId;
+			const detailIds = s.detailFileIds ?? [];
+			const detailFiles = detailIds
+				.map(fid => fileMap.get(fid))
+				.filter((f): f is MoonPackedCoverFile => f != null);
 			packed.push({
 				id: s.id,
 				userId: s.userId,
@@ -620,6 +790,7 @@ export class MoonArchiveService {
 				kp: s.kp,
 				skp: s.skp,
 				participants: s.participants ?? [],
+				characters: charsBySession.get(s.id) ?? [],
 				outcome: s.outcome,
 				quote: s.quote,
 				comment: s.comment,
@@ -627,7 +798,9 @@ export class MoonArchiveService {
 				memo: isOwner ? s.memo : null,
 				externalUrls: s.externalUrls ?? [],
 				coverFileId: s.coverFileId,
-				coverFile: s.coverFileId ? (coverFileMap.get(s.coverFileId) ?? null) : null,
+				coverFile: s.coverFileId ? (fileMap.get(s.coverFileId) ?? null) : null,
+				detailFileIds: detailIds,
+				detailFiles,
 				noteId: s.noteId,
 				clipId: isOwner ? s.clipId : null,
 				tags: tagsBySession.get(s.id) ?? [],
@@ -692,6 +865,7 @@ export class MoonArchiveService {
 		system?: string;
 		playStyle?: MoonSessionPlayStyle;
 		participationRole?: MoonSessionParticipationRole;
+		characterId?: string;
 		tagId?: string;
 		dateFrom?: string;
 		dateTo?: string;
@@ -752,6 +926,9 @@ export class MoonArchiveService {
 		if (opts.tagId) {
 			qb.andWhere('EXISTS (SELECT 1 FROM "moon_entity_tag" et WHERE et."entityType" = \'session\' AND et."entityId" = s.id AND et."tagId" = :tagId)', { tagId: opts.tagId });
 		}
+		if (opts.characterId) {
+			qb.andWhere('EXISTS (SELECT 1 FROM "moon_session_character" sc WHERE sc."sessionId" = s.id AND sc."characterId" = :characterId)', { characterId: opts.characterId });
+		}
 
 		const rows = await qb.getMany();
 		return this.packSessions(rows, opts.viewer);
@@ -785,6 +962,8 @@ export class MoonArchiveService {
 		memo?: string | null;
 		externalUrls?: MoonExternalUrl[];
 		coverFileId?: string | null;
+		detailFileIds?: string[];
+		characterLinks?: MoonSessionCharacterInput[];
 		noteId?: string | null;
 		clipId?: string | null;
 		tagIds?: string[];
@@ -804,9 +983,11 @@ export class MoonArchiveService {
 			this.fail('INVALID_DATE', 'Played end date must be after start date.', '1f8e76c0-53ba-4982-9a38-ef1dbba41102');
 		}
 
-		const [calendar, coverFileId, clipId, noteId, tagIds] = await Promise.all([
+		const [calendar, coverFileId, detailFileIds, characterLinks, clipId, noteId, tagIds] = await Promise.all([
 			this.assertOwnedCalendar(me.id, input.calendarId),
 			this.assertOwnedDriveFile(me.id, input.coverFileId),
+			this.assertOwnedDriveFileIds(me.id, input.detailFileIds, MOON_ARCHIVE_LIMITS.maxDetailImagesPerSession),
+			this.assertOwnedCharacterLinks(me.id, input.characterLinks),
 			this.assertOwnedClip(me.id, input.clipId),
 			this.assertNoteExists(input.noteId),
 			this.assertOwnedTagIds(me.id, input.tagIds),
@@ -838,6 +1019,7 @@ export class MoonArchiveService {
 			memo: input.memo?.trim().slice(0, 20000) || null,
 			externalUrls: sanitizeExternalUrls(input.externalUrls),
 			coverFileId,
+			detailFileIds,
 			noteId,
 			clipId,
 			createdAt: now,
@@ -847,6 +1029,13 @@ export class MoonArchiveService {
 		await this.db.transaction(async manager => {
 			await manager.insert(MoonSession, session);
 			if (scheduleRows.length > 0) await manager.insert(MoonSessionSchedule, scheduleRows);
+			if (characterLinks.length > 0) {
+				await manager.insert(MoonSessionCharacter, characterLinks.map(cl => ({
+					sessionId,
+					characterId: cl.characterId,
+					roleLabel: cl.roleLabel,
+				})));
+			}
 			if (tagIds.length > 0) {
 				await manager.insert(MoonEntityTag, tagIds.map(tagId => ({
 					tagId,
@@ -880,6 +1069,8 @@ export class MoonArchiveService {
 		memo?: string | null;
 		externalUrls?: MoonExternalUrl[];
 		coverFileId?: string | null;
+		detailFileIds?: string[];
+		characterLinks?: MoonSessionCharacterInput[];
 		noteId?: string | null;
 		clipId?: string | null;
 		tagIds?: string[];
@@ -917,9 +1108,13 @@ export class MoonArchiveService {
 		if (input.memo !== undefined) session.memo = input.memo?.trim().slice(0, 20000) || null;
 		if (input.externalUrls !== undefined) session.externalUrls = sanitizeExternalUrls(input.externalUrls);
 		if (input.coverFileId !== undefined) session.coverFileId = await this.assertOwnedDriveFile(me.id, input.coverFileId);
+		if (input.detailFileIds !== undefined) {
+			session.detailFileIds = await this.assertOwnedDriveFileIds(me.id, input.detailFileIds, MOON_ARCHIVE_LIMITS.maxDetailImagesPerSession);
+		}
 		if (input.noteId !== undefined) session.noteId = await this.assertNoteExists(input.noteId);
 		if (input.clipId !== undefined) session.clipId = await this.assertOwnedClip(me.id, input.clipId);
 
+		const characterLinks = input.characterLinks !== undefined ? await this.assertOwnedCharacterLinks(me.id, input.characterLinks) : undefined;
 		const tagIds = input.tagIds !== undefined ? await this.assertOwnedTagIds(me.id, input.tagIds) : undefined;
 		const scheduleRows = input.schedules !== undefined ? this.parseSchedules(input.schedules, me.id, session.id) : undefined;
 		session.updatedAt = new Date();
@@ -929,6 +1124,16 @@ export class MoonArchiveService {
 			if (scheduleRows !== undefined) {
 				await manager.delete(MoonSessionSchedule, { sessionId: session.id });
 				if (scheduleRows.length > 0) await manager.insert(MoonSessionSchedule, scheduleRows);
+			}
+			if (characterLinks !== undefined) {
+				await manager.delete(MoonSessionCharacter, { sessionId: session.id });
+				if (characterLinks.length > 0) {
+					await manager.insert(MoonSessionCharacter, characterLinks.map(cl => ({
+						sessionId: session.id,
+						characterId: cl.characterId,
+						roleLabel: cl.roleLabel,
+					})));
+				}
 			}
 			if (tagIds !== undefined) {
 				await manager.delete(MoonEntityTag, { entityType: 'session', entityId: session.id });
@@ -1019,6 +1224,405 @@ export class MoonArchiveService {
 		return {
 			noteId: note.id,
 			session: (await this.packSessions([session], me))[0],
+		};
+	}
+
+	// ---- Characters (Self-owned OC / Investigator Encyclopedia) ----
+
+	private async packCharacters(characters: MoonCharacter[], viewer: MiUser | null | undefined): Promise<MoonPackedCharacter[]> {
+		if (characters.length === 0) return [];
+		const visibleChars = characters.filter(c => canViewMoonArchiveVisibility(c.visibility, c.userId, viewer));
+		if (visibleChars.length === 0) return [];
+
+		const charIds = visibleChars.map(c => c.id);
+		const ownerIds = [...new Set(visibleChars.map(c => c.userId))];
+		const fileIdSet = new Set<string>();
+		for (const c of visibleChars) {
+			if (c.avatarFileId) fileIdSet.add(c.avatarFileId);
+			if (c.backgroundFileId) fileIdSet.add(c.backgroundFileId);
+			for (const fid of c.detailFileIds ?? []) {
+				if (fid) fileIdSet.add(fid);
+			}
+		}
+
+		const [entityTags, sessionLinks, driveFiles, owners] = await Promise.all([
+			this.entityTagRepo.find({ where: { entityType: 'character', entityId: In(charIds) } }),
+			this.sessionCharacterRepo.find({ where: { characterId: In(charIds) } }),
+			fileIdSet.size > 0 ? this.db.getRepository(MiDriveFile).findBy({ id: In([...fileIdSet]) }) : Promise.resolve([]),
+			ownerIds.length > 0 ? this.db.getRepository(MiUser).find({
+				where: { id: In(ownerIds) },
+				select: { id: true, username: true, name: true },
+			}) : Promise.resolve([]),
+		]);
+
+		const tagIds = [...new Set(entityTags.map(et => et.tagId))];
+		const linkedSessionIds = [...new Set(sessionLinks.map(sl => sl.sessionId))];
+		const [tags, linkedSessions] = await Promise.all([
+			tagIds.length > 0 ? this.tagRepo.findBy({ id: In(tagIds) }) : Promise.resolve([]),
+			linkedSessionIds.length > 0 ? this.sessionRepo.findBy({ id: In(linkedSessionIds) }) : Promise.resolve([]),
+		]);
+
+		const calIds = [...new Set(linkedSessions.map(s => s.calendarId).filter((x): x is string => x != null))];
+		const calendars = calIds.length > 0 ? await this.calendarRepo.findBy({ id: In(calIds) }) : [];
+		const calMap = new Map(calendars.map(c => [c.id, c]));
+		const visibleSessionIdSet = new Set(
+			linkedSessions
+				.filter(s => {
+					const cal = s.calendarId ? calMap.get(s.calendarId) : null;
+					const eff = resolveEffectiveVisibility(s.visibility, cal?.visibility ?? null);
+					return canViewMoonArchiveVisibility(eff, s.userId, viewer);
+				})
+				.map(s => s.id),
+		);
+
+		const sessionCountByChar = new Map<string, number>();
+		for (const sl of sessionLinks) {
+			if (!visibleSessionIdSet.has(sl.sessionId)) continue;
+			sessionCountByChar.set(sl.characterId, (sessionCountByChar.get(sl.characterId) ?? 0) + 1);
+		}
+
+		const fileMap = new Map(driveFiles.map(f => [f.id, this.packCoverFile(f)]));
+		const ownerMap = new Map<string, MoonPackedSessionOwner>(owners.map(u => [u.id, {
+			id: u.id,
+			username: u.username,
+			name: u.name,
+		}]));
+		const tagMap = new Map(tags.map(t => [t.id, this.packTag(t)]));
+		const tagsByChar = new Map<string, MoonPackedTag[]>();
+		for (const et of entityTags) {
+			const packed = tagMap.get(et.tagId);
+			if (!packed) continue;
+			const list = tagsByChar.get(et.entityId) ?? [];
+			list.push(packed);
+			tagsByChar.set(et.entityId, list);
+		}
+
+		return visibleChars.map(c => {
+			const isOwner = viewer?.id === c.userId;
+			const detailIds = c.detailFileIds ?? [];
+			const detailFiles = detailIds
+				.map(fid => fileMap.get(fid))
+				.filter((f): f is MoonPackedCoverFile => f != null);
+			return {
+				id: c.id,
+				userId: c.userId,
+				owner: ownerMap.get(c.userId) ?? null,
+				visibility: c.visibility,
+				name: c.name,
+				ruby: c.ruby,
+				system: c.system,
+				status: c.status,
+				themeColor: c.themeColor,
+				summary: c.summary,
+				profileFields: c.profileFields ?? [],
+				bioMarkdown: c.bioMarkdown,
+				externalUrls: c.externalUrls ?? [],
+				avatarFileId: c.avatarFileId,
+				avatarFile: c.avatarFileId ? (fileMap.get(c.avatarFileId) ?? null) : null,
+				backgroundFileId: c.backgroundFileId,
+				backgroundFile: c.backgroundFileId ? (fileMap.get(c.backgroundFileId) ?? null) : null,
+				detailFileIds: detailIds,
+				detailFiles,
+				memo: isOwner ? c.memo : null,
+				tags: tagsByChar.get(c.id) ?? [],
+				sessionCount: sessionCountByChar.get(c.id) ?? 0,
+				createdAt: c.createdAt.toISOString(),
+				updatedAt: c.updatedAt.toISOString(),
+			};
+		});
+	}
+
+	public async listCharacters(opts: {
+		ownerId: string;
+		viewer: MiUser | null | undefined;
+		system?: string;
+		status?: MoonCharacterStatus;
+		tagId?: string;
+		query?: string;
+		sort?: MoonCharacterSortOrder;
+		limit?: number;
+		offset?: number;
+	}): Promise<MoonPackedCharacter[]> {
+		const isOwner = opts.viewer?.id === opts.ownerId;
+		const isLocalViewer = opts.viewer != null && opts.viewer.host == null;
+
+		const qb = this.characterRepo.createQueryBuilder('c')
+			.where('c."userId" = :ownerId', { ownerId: opts.ownerId })
+			.take(Math.min(Math.max(opts.limit ?? 100, 1), 200))
+			.skip(Math.max(opts.offset ?? 0, 0));
+
+		switch (opts.sort ?? 'created_desc') {
+			case 'updated_desc':
+				qb.orderBy('c."updatedAt"', 'DESC');
+				break;
+			case 'name_asc':
+				qb.orderBy('COALESCE(c.ruby, c.name)', 'ASC').addOrderBy('c.name', 'ASC');
+				break;
+			case 'created_desc':
+			default:
+				qb.orderBy('c."createdAt"', 'DESC');
+				break;
+		}
+
+		if (!isOwner) {
+			if (isLocalViewer) {
+				qb.andWhere('c.visibility IN (:...vis)', { vis: ['public', 'local'] });
+			} else {
+				qb.andWhere('c.visibility = :vis', { vis: 'public' });
+			}
+		}
+
+		if (opts.status) qb.andWhere('c.status = :status', { status: opts.status });
+		if (opts.system?.trim()) {
+			qb.andWhere('c.system ILIKE :system', { system: `%${opts.system.trim().replace(/[\\%_]/g, '\\$&')}%` });
+		}
+		if (opts.query?.trim()) {
+			const escaped = `%${opts.query.trim().replace(/[\\%_]/g, '\\$&')}%`;
+			qb.andWhere('(c.name ILIKE :q OR c.ruby ILIKE :q OR c.system ILIKE :q OR c.summary ILIKE :q OR c."bioMarkdown" ILIKE :q)', { q: escaped });
+		}
+		if (opts.tagId) {
+			qb.andWhere('EXISTS (SELECT 1 FROM "moon_entity_tag" et WHERE et."entityType" = \'character\' AND et."entityId" = c.id AND et."tagId" = :tagId)', { tagId: opts.tagId });
+		}
+
+		const rows = await qb.getMany();
+		return this.packCharacters(rows, opts.viewer);
+	}
+
+	public async showCharacter(characterId: string, viewer: MiUser | null | undefined): Promise<MoonPackedCharacterDetail> {
+		const ch = await this.characterRepo.findOneBy({ id: characterId });
+		if (!ch) this.fail('NO_SUCH_CHARACTER', 'No such character.', '65d2f1dc-b07d-4e92-8872-0c54d4029a31');
+		const packed = await this.packCharacters([ch], viewer);
+		if (packed.length === 0) this.fail('NO_SUCH_CHARACTER', 'No such character.', '65d2f1dc-b07d-4e92-8872-0c54d4029a31');
+
+		const sessions = await this.listSessions({
+			ownerId: ch.userId,
+			viewer,
+			characterId: ch.id,
+			sort: 'played_desc',
+			limit: 200,
+		});
+
+		return {
+			...packed[0],
+			sessions,
+		};
+	}
+
+	public async getPublicCharacterOgpData(characterId: string): Promise<MoonPublicCharacterOgpData | null> {
+		const ch = await this.characterRepo.findOneBy({ id: characterId });
+		if (!ch || ch.visibility !== 'public') return null;
+
+		const imageFileId = ch.backgroundFileId ?? ch.avatarFileId;
+		const [owner, profile, imageFile] = await Promise.all([
+			this.db.getRepository(MiUser).findOne({
+				where: { id: ch.userId },
+				select: { id: true, username: true, name: true, avatarId: true },
+			}),
+			this.db.getRepository(MiUserProfile).findOneBy({ userId: ch.userId }),
+			imageFileId ? this.db.getRepository(MiDriveFile).findOneBy({ id: imageFileId }) : Promise.resolve(null),
+		]);
+		if (!owner) return null;
+
+		let avatarUrl: string | null = null;
+		if (owner.avatarId) {
+			const avatarFile = await this.db.getRepository(MiDriveFile).findOneBy({ id: owner.avatarId });
+			if (avatarFile) avatarUrl = this.driveFileEntityService.getPublicUrl(avatarFile, 'avatar');
+		}
+
+		return {
+			id: ch.id,
+			name: ch.name,
+			ruby: ch.ruby,
+			system: ch.system,
+			summary: ch.summary,
+			imageUrl: imageFile ? this.driveFileEntityService.getPublicUrl(imageFile) : null,
+			imageIsSensitive: imageFile ? imageFile.isSensitive : false,
+			owner: {
+				id: owner.id,
+				username: owner.username,
+				name: owner.name,
+				avatarUrl,
+			},
+			profile,
+		};
+	}
+
+	public async createCharacter(me: MiLocalUser, input: {
+		visibility?: MoonArchiveVisibility;
+		name: string;
+		ruby?: string | null;
+		system?: string;
+		status?: MoonCharacterStatus;
+		themeColor?: string | null;
+		summary?: string | null;
+		profileFields?: MoonCharacterProfileField[];
+		bioMarkdown?: string | null;
+		externalUrls?: MoonExternalUrl[];
+		avatarFileId?: string | null;
+		backgroundFileId?: string | null;
+		detailFileIds?: string[];
+		memo?: string | null;
+		tagIds?: string[];
+	}): Promise<MoonPackedCharacter> {
+		const name = input.name.trim().slice(0, 128);
+		if (!name) this.fail('INVALID_CHARACTER_NAME', 'Character name is required.', '22f74b2b-9d18-48de-9635-2c3a408f3b01');
+
+		const count = await this.characterRepo.countBy({ userId: me.id });
+		if (count >= MOON_ARCHIVE_LIMITS.maxCharactersPerUser) {
+			this.fail('CHARACTER_LIMIT_EXCEEDED', 'Character limit exceeded.', '4e20581d-92be-4136-b6de-56fc04d03b02');
+		}
+
+		const [avatarFileId, backgroundFileId, detailFileIds, tagIds] = await Promise.all([
+			this.assertOwnedDriveFile(me.id, input.avatarFileId),
+			this.assertOwnedDriveFile(me.id, input.backgroundFileId),
+			this.assertOwnedDriveFileIds(me.id, input.detailFileIds, MOON_ARCHIVE_LIMITS.maxDetailImagesPerCharacter),
+			this.assertOwnedTagIds(me.id, input.tagIds),
+		]);
+
+		const now = new Date();
+		const charId = this.idService.gen();
+		const ch = Object.assign(new MoonCharacter(), {
+			id: charId,
+			userId: me.id,
+			visibility: input.visibility ?? 'local',
+			name,
+			ruby: input.ruby?.trim().slice(0, 128) || null,
+			system: (input.system ?? '').trim().slice(0, 128),
+			status: input.status ?? 'alive',
+			themeColor: sanitizeHexColor(input.themeColor),
+			summary: input.summary?.trim().slice(0, 256) || null,
+			profileFields: sanitizeProfileFields(input.profileFields),
+			bioMarkdown: input.bioMarkdown?.trim().slice(0, 20000) || null,
+			externalUrls: sanitizeExternalUrls(input.externalUrls),
+			avatarFileId,
+			backgroundFileId,
+			detailFileIds,
+			memo: input.memo?.trim().slice(0, 20000) || null,
+			createdAt: now,
+			updatedAt: now,
+		});
+
+		await this.db.transaction(async manager => {
+			await manager.insert(MoonCharacter, ch);
+			if (tagIds.length > 0) {
+				await manager.insert(MoonEntityTag, tagIds.map(tagId => ({
+					tagId,
+					entityType: 'character' as const,
+					entityId: charId,
+				})));
+			}
+		});
+
+		return (await this.packCharacters([ch], me))[0];
+	}
+
+	public async updateCharacter(me: MiLocalUser, input: {
+		id: string;
+		visibility?: MoonArchiveVisibility;
+		name?: string;
+		ruby?: string | null;
+		system?: string;
+		status?: MoonCharacterStatus;
+		themeColor?: string | null;
+		summary?: string | null;
+		profileFields?: MoonCharacterProfileField[];
+		bioMarkdown?: string | null;
+		externalUrls?: MoonExternalUrl[];
+		avatarFileId?: string | null;
+		backgroundFileId?: string | null;
+		detailFileIds?: string[];
+		memo?: string | null;
+		tagIds?: string[];
+	}): Promise<MoonPackedCharacter> {
+		const ch = await this.characterRepo.findOneBy({ id: input.id, userId: me.id });
+		if (!ch) this.fail('NO_SUCH_CHARACTER', 'No such character.', '65d2f1dc-b07d-4e92-8872-0c54d4029a31');
+
+		if (input.name !== undefined) {
+			const name = input.name.trim().slice(0, 128);
+			if (!name) this.fail('INVALID_CHARACTER_NAME', 'Character name is required.', '22f74b2b-9d18-48de-9635-2c3a408f3b01');
+			ch.name = name;
+		}
+		if (input.visibility !== undefined) ch.visibility = input.visibility;
+		if (input.ruby !== undefined) ch.ruby = input.ruby?.trim().slice(0, 128) || null;
+		if (input.system !== undefined) ch.system = input.system.trim().slice(0, 128);
+		if (input.status !== undefined) ch.status = input.status;
+		if (input.themeColor !== undefined) ch.themeColor = sanitizeHexColor(input.themeColor);
+		if (input.summary !== undefined) ch.summary = input.summary?.trim().slice(0, 256) || null;
+		if (input.profileFields !== undefined) ch.profileFields = sanitizeProfileFields(input.profileFields);
+		if (input.bioMarkdown !== undefined) ch.bioMarkdown = input.bioMarkdown?.trim().slice(0, 20000) || null;
+		if (input.externalUrls !== undefined) ch.externalUrls = sanitizeExternalUrls(input.externalUrls);
+		if (input.avatarFileId !== undefined) ch.avatarFileId = await this.assertOwnedDriveFile(me.id, input.avatarFileId);
+		if (input.backgroundFileId !== undefined) ch.backgroundFileId = await this.assertOwnedDriveFile(me.id, input.backgroundFileId);
+		if (input.detailFileIds !== undefined) {
+			ch.detailFileIds = await this.assertOwnedDriveFileIds(me.id, input.detailFileIds, MOON_ARCHIVE_LIMITS.maxDetailImagesPerCharacter);
+		}
+		if (input.memo !== undefined) ch.memo = input.memo?.trim().slice(0, 20000) || null;
+
+		const tagIds = input.tagIds !== undefined ? await this.assertOwnedTagIds(me.id, input.tagIds) : undefined;
+		ch.updatedAt = new Date();
+
+		await this.db.transaction(async manager => {
+			await manager.save(MoonCharacter, ch);
+			if (tagIds !== undefined) {
+				await manager.delete(MoonEntityTag, { entityType: 'character', entityId: ch.id });
+				if (tagIds.length > 0) {
+					await manager.insert(MoonEntityTag, tagIds.map(tagId => ({
+						tagId,
+						entityType: 'character' as const,
+						entityId: ch.id,
+					})));
+				}
+			}
+		});
+
+		return (await this.packCharacters([ch], me))[0];
+	}
+
+	public async deleteCharacter(me: MiLocalUser, characterId: string): Promise<void> {
+		const ch = await this.characterRepo.findOneBy({ id: characterId, userId: me.id });
+		if (!ch) this.fail('NO_SUCH_CHARACTER', 'No such character.', '65d2f1dc-b07d-4e92-8872-0c54d4029a31');
+		await this.db.transaction(async manager => {
+			await manager.delete(MoonEntityTag, { entityType: 'character', entityId: characterId });
+			await manager.delete(MoonCharacter, { id: characterId, userId: me.id });
+		});
+	}
+
+	// ---- Tag Hub (Cross-entity query: sessions + characters by tag) ----
+
+	public async getTagHub(opts: {
+		ownerId: string;
+		viewer: MiUser | null | undefined;
+		tagId: string;
+	}): Promise<{ tag: MoonPackedTag | null; sessions: MoonPackedSession[]; characters: MoonPackedCharacter[] }> {
+		const tag = await this.tagRepo.findOneBy({ id: opts.tagId, userId: opts.ownerId });
+		if (!tag) return { tag: null, sessions: [], characters: [] };
+
+		const [sessions, characters] = await Promise.all([
+			this.listSessions({
+				ownerId: opts.ownerId,
+				viewer: opts.viewer,
+				tagId: tag.id,
+				sort: 'played_desc',
+				limit: 200,
+			}),
+			this.listCharacters({
+				ownerId: opts.ownerId,
+				viewer: opts.viewer,
+				tagId: tag.id,
+				sort: 'created_desc',
+				limit: 200,
+			}),
+		]);
+
+		const isOwnerOrLocal = opts.viewer != null && (opts.viewer.id === opts.ownerId || opts.viewer.host == null);
+		if (!isOwnerOrLocal && sessions.length === 0 && characters.length === 0) {
+			return { tag: null, sessions: [], characters: [] };
+		}
+
+		return {
+			tag: this.packTag(tag),
+			sessions,
+			characters,
 		};
 	}
 }
