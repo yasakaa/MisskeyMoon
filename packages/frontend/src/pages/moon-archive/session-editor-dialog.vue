@@ -365,7 +365,6 @@ import { useMkSelect } from '@/composables/use-mkselect.js';
 import {
 	compressMoonArchiveImage,
 	MOON_ALLOWED_IMAGE_TYPES,
-	MOON_MAX_IMAGE_BYTES,
 } from './image-compress.js';
 import MoonFormatToolbar from './MoonFormatToolbar.vue';
 import {
@@ -680,10 +679,6 @@ async function pickCoverFromDrive() {
 		await os.alert({ type: 'error', text: i18n.ts._moonArchive.coverUnsupportedType });
 		return;
 	}
-	if (selected.size > MOON_MAX_IMAGE_BYTES) {
-		await os.alert({ type: 'error', text: i18n.ts._moonArchive.coverDriveFileTooLarge });
-		return;
-	}
 	coverFileId.value = selected.id;
 	coverFile.value = {
 		id: selected.id,
@@ -762,10 +757,6 @@ async function pickDetailFromDrive() {
 		if (detailFiles.value.length >= MOON_MAX_DETAIL_IMAGES) break;
 		if (!(MOON_ALLOWED_IMAGE_TYPES as readonly string[]).includes(selected.type)) {
 			await os.alert({ type: 'error', text: i18n.ts._moonArchive.coverUnsupportedType });
-			continue;
-		}
-		if (selected.size > MOON_MAX_IMAGE_BYTES) {
-			await os.alert({ type: 'error', text: i18n.ts._moonArchive.coverDriveFileTooLarge });
 			continue;
 		}
 		if (!detailFiles.value.some(f => f.id === selected.id)) {

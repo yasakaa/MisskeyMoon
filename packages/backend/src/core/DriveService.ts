@@ -820,6 +820,7 @@ export class DriveService {
 			});
 		} else {
 			await this.driveFilesRepository.delete(file.id);
+			await this.pruneMoonArchiveDriveFileReferences(file.id);
 		}
 
 		this.driveChart.update(file, false);
@@ -844,6 +845,25 @@ export class DriveService {
 				fileUserUsername: user?.username ?? null,
 				fileUserHost: user?.host ?? null,
 			});
+		}
+	}
+
+	@bindThis
+	private async pruneMoonArchiveDriveFileReferences(fileId: string): Promise<void> {
+		try {
+			await this.driveFilesRepository.manager.query(
+				'UPDATE "moon_session" SET "detailFileIds" = "detailFileIds" - $1::text WHERE "detailFileIds" ? $1::text',
+				[fileId],
+			);
+			await this.driveFilesRepository.manager.query(
+				'UPDATE "moon_character" SET "profileFileIds" = "profileFileIds" - $1::text, "detailFileIds" = "detailFileIds" - $1::text WHERE "profileFileIds" ? $1::text OR "detailFileIds" ? $1::text',
+				[fileId],
+			);
+			await this.driveFilesRepository.manager.query(
+				'UPDATE "moon_character" SET "avatarFileId" = "profileFileIds"->>0, "profileFileIds" = "profileFileIds" - 0 WHERE "avatarFileId" IS NULL AND jsonb_array_length("profileFileIds") > 0',
+			);
+		} catch (err) {
+			this.deleteLogger.warn(`Failed to prune MoonArchive drive file references for ${fileId}: ${err}`);
 		}
 	}
 

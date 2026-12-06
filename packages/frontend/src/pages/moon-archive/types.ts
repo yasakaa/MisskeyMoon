@@ -9,6 +9,15 @@ export type MoonSessionPlayStyle = '' | 'voice' | 'semi_text' | 'text' | 'offlin
 export type MoonSessionParticipationRole = '' | 'pl' | 'gm' | 'skp' | 'spectator';
 export type MoonSessionSortOrder = 'played_desc' | 'played_asc' | 'created_desc' | 'title_asc';
 export type MoonCharacterStatus = 'alive' | 'lost' | 'missing' | 'retired' | 'other';
+export type MoonCharacterGender =
+	| ''
+	| 'male'
+	| 'female'
+	| 'androgynous'
+	| 'intersex'
+	| 'agender'
+	| 'unknown'
+	| 'other';
 export type MoonCharacterAlignment =
 	| ''
 	| 'lawful_good'
@@ -89,6 +98,7 @@ export type MoonPackedCharacter = {
 	ruby: string | null;
 	system: string;
 	status: MoonCharacterStatus;
+	gender: MoonCharacterGender;
 	themeColor: string | null;
 	summary: string | null;
 	alignment: MoonCharacterAlignment;

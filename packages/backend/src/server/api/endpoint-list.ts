@@ -473,3 +473,5 @@ export * as 'moon/archive/characters/show' from './endpoints/moon/archive/charac
 export * as 'moon/archive/characters/create' from './endpoints/moon/archive/characters/create.js';
 export * as 'moon/archive/characters/update' from './endpoints/moon/archive/characters/update.js';
 export * as 'moon/archive/characters/delete' from './endpoints/moon/archive/characters/delete.js';
+export * as 'moon/drive/large-images' from './endpoints/moon/drive/large-images.js';
+export * as 'moon/drive/compress-file' from './endpoints/moon/drive/compress-file.js';

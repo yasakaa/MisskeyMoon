@@ -76,6 +76,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</div>
 
 						<dl v-if="hasSpecs" :class="$style.specsGrid">
+							<div v-if="character.gender" :class="$style.specBox">
+								<dt>{{ i18n.ts._moonArchive.gender }}</dt>
+								<dd>{{ genderLabel(character.gender) }}</dd>
+							</div>
 							<div v-if="character.age != null" :class="$style.specBox">
 								<dt>{{ i18n.ts._moonArchive.age }}</dt>
 								<dd>{{ character.age }}{{ i18n.ts._moonArchive.ageUnit }}</dd>
@@ -268,6 +272,7 @@ import { formatMoonArcanaLabel, formatMoonBirthday, formatMoonSessionDateRange, 
 import type {
 	MoonArchiveVisibility,
 	MoonCharacterAlignment,
+	MoonCharacterGender,
 	MoonCharacterStatus,
 	MoonPackedCharacterDetail,
 	MoonPackedCoverFile,
@@ -340,7 +345,8 @@ function copyThemeColor() {
 
 const hasSpecs = computed(() => Boolean(
 	character.value && (
-		character.value.age != null
+		character.value.gender
+		|| character.value.age != null
 		|| character.value.heightCm != null
 		|| character.value.weightKg != null
 		|| birthdayText.value
@@ -356,6 +362,19 @@ const heroStyle = computed(() => {
 	const color = character.value?.themeColor;
 	return color ? { '--moon-char-color': color } : {};
 });
+
+function genderLabel(g: MoonCharacterGender): string {
+	switch (g) {
+		case 'male': return i18n.ts._moonArchive.genderMale;
+		case 'female': return i18n.ts._moonArchive.genderFemale;
+		case 'androgynous': return i18n.ts._moonArchive.genderAndrogynous;
+		case 'intersex': return i18n.ts._moonArchive.genderIntersex;
+		case 'agender': return i18n.ts._moonArchive.genderAgender;
+		case 'unknown': return i18n.ts._moonArchive.genderUnknown;
+		case 'other': return i18n.ts._moonArchive.genderOther;
+		default: return '';
+	}
+}
 
 function statusLabel(st: MoonCharacterStatus): string {
 	switch (st) {

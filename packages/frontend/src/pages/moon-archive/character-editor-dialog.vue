@@ -107,7 +107,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<MkFolder :defaultOpen="true">
 				<template #label>{{ i18n.ts._moonArchive.specsSection }}</template>
 				<div class="_gaps_s">
-					<div :class="$style.grid3">
+					<div :class="$style.grid4">
+						<MkSelect v-model="gender" :items="genderSelectDef">
+							<template #label>{{ i18n.ts._moonArchive.gender }}</template>
+						</MkSelect>
 						<MkInput v-model="ageStr" type="text" placeholder="例: 24">
 							<template #label>{{ i18n.ts._moonArchive.age }}</template>
 						</MkInput>
@@ -311,7 +314,6 @@ import { useMkSelect } from '@/composables/use-mkselect.js';
 import {
 	compressMoonArchiveImage,
 	MOON_ALLOWED_IMAGE_TYPES,
-	MOON_MAX_IMAGE_BYTES,
 } from './image-compress.js';
 import MoonFormatToolbar from './MoonFormatToolbar.vue';
 import MoonRichText from './MoonRichText.vue';
@@ -329,6 +331,7 @@ import type {
 	MoonArchiveVisibility,
 	MoonCharacterAlignment,
 	MoonCharacterArcanaPosition,
+	MoonCharacterGender,
 	MoonCharacterProfileField,
 	MoonCharacterStatus,
 	MoonExternalUrl,
@@ -416,6 +419,20 @@ const { model: status, def: statusSelectDef } = useMkSelect({
 		{ label: i18n.ts._moonArchive.charStatusOther, value: 'other' as MoonCharacterStatus },
 	],
 	initialValue: (props.character?.status ?? 'alive') as MoonCharacterStatus,
+});
+
+const { model: gender, def: genderSelectDef } = useMkSelect({
+	items: [
+		{ label: i18n.ts.none, value: '' as MoonCharacterGender },
+		{ label: i18n.ts._moonArchive.genderMale, value: 'male' as MoonCharacterGender },
+		{ label: i18n.ts._moonArchive.genderFemale, value: 'female' as MoonCharacterGender },
+		{ label: i18n.ts._moonArchive.genderAndrogynous, value: 'androgynous' as MoonCharacterGender },
+		{ label: i18n.ts._moonArchive.genderIntersex, value: 'intersex' as MoonCharacterGender },
+		{ label: i18n.ts._moonArchive.genderAgender, value: 'agender' as MoonCharacterGender },
+		{ label: i18n.ts._moonArchive.genderUnknown, value: 'unknown' as MoonCharacterGender },
+		{ label: i18n.ts._moonArchive.genderOther, value: 'other' as MoonCharacterGender },
+	],
+	initialValue: (props.character?.gender ?? '') as MoonCharacterGender,
 });
 
 const { model: visibility, def: visibilitySelectDef } = useMkSelect({
@@ -537,10 +554,6 @@ async function pickProfileImagesFromDrive() {
 			await os.alert({ type: 'error', text: i18n.ts._moonArchive.coverUnsupportedType });
 			continue;
 		}
-		if (selected.size > MOON_MAX_IMAGE_BYTES) {
-			await os.alert({ type: 'error', text: i18n.ts._moonArchive.coverDriveFileTooLarge });
-			continue;
-		}
 		if (!profileImages.value.some(f => f.id === selected.id)) {
 			profileImages.value = [...profileImages.value, {
 				id: selected.id,
@@ -595,10 +608,6 @@ async function pickDetailFromDrive() {
 		if (detailFiles.value.length >= MOON_MAX_DETAIL_IMAGES) break;
 		if (!(MOON_ALLOWED_IMAGE_TYPES as readonly string[]).includes(selected.type)) {
 			await os.alert({ type: 'error', text: i18n.ts._moonArchive.coverUnsupportedType });
-			continue;
-		}
-		if (selected.size > MOON_MAX_IMAGE_BYTES) {
-			await os.alert({ type: 'error', text: i18n.ts._moonArchive.coverDriveFileTooLarge });
 			continue;
 		}
 		if (!detailFiles.value.some(f => f.id === selected.id)) {
@@ -673,6 +682,7 @@ async function save() {
 			ruby: ruby.value.trim() || null,
 			system: system.value.trim(),
 			status: status.value,
+			gender: gender.value,
 			themeColor: themeColor.value.trim() || null,
 			summary: summary.value.trim() || null,
 			alignment: alignment.value,
@@ -740,6 +750,12 @@ async function save() {
 .grid3 {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+	gap: 10px;
+}
+
+.grid4 {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
 	gap: 10px;
 }
 

@@ -12,6 +12,16 @@ import type { MoonExternalUrl } from './MoonSession.js';
 
 export type MoonCharacterStatus = 'alive' | 'lost' | 'missing' | 'retired' | 'other';
 
+export type MoonCharacterGender =
+	| ''
+	| 'male'
+	| 'female'
+	| 'androgynous'
+	| 'intersex'
+	| 'agender'
+	| 'unknown'
+	| 'other';
+
 export type MoonCharacterAlignment =
 	| ''
 	| 'lawful_good'
@@ -58,6 +68,9 @@ export class MoonCharacter {
 
 	@Column('varchar', { length: 32, default: 'alive' })
 	public status: MoonCharacterStatus;
+
+	@Column('varchar', { length: 32, default: '' })
+	public gender: MoonCharacterGender;
 
 	@Column('varchar', { length: 32, nullable: true })
 	public themeColor: string | null;

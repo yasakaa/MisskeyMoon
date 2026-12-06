@@ -174,6 +174,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							</th>
 							<th>{{ i18n.ts._moonArchive.system }}</th>
 							<th>{{ i18n.ts._moonArchive.characterStatus }}</th>
+							<th>{{ i18n.ts._moonArchive.gender }}</th>
 							<th>
 								<button type="button" class="_button" :class="$style.sortThBtn" @click="togglePairSort('age_asc', 'age_desc')">
 									{{ i18n.ts._moonArchive.age }}
@@ -224,6 +225,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<td :class="$style.tdNowrap">
 								<span :class="$style.badgeStatus">{{ statusLabel(ch.status) }}</span>
 							</td>
+							<td :class="$style.tdNowrap">{{ genderLabel(ch.gender) }}</td>
 							<td :class="$style.tdNowrap">{{ ch.age != null ? `${ch.age}${i18n.ts._moonArchive.ageUnit}` : '' }}</td>
 							<td :class="$style.tdNowrap">{{ ch.heightCm != null ? `${ch.heightCm} cm` : '' }}</td>
 							<td :class="$style.tdNowrap">{{ ch.weightKg != null ? `${ch.weightKg} kg` : '' }}</td>
@@ -285,6 +287,7 @@ import type {
 	MoonArchiveVisibility,
 	MoonCharacterAlignment,
 	MoonCharacterCardRatio,
+	MoonCharacterGender,
 	MoonCharacterSortOrder,
 	MoonCharacterStatus,
 	MoonPackedCharacter,
@@ -370,6 +373,19 @@ function togglePairSort(asc: MoonCharacterSortOrder, desc: MoonCharacterSortOrde
 	sortOrder.value = sortOrder.value === asc ? desc : asc;
 }
 
+function genderLabel(g: MoonCharacterGender): string {
+	switch (g) {
+		case 'male': return i18n.ts._moonArchive.genderMale;
+		case 'female': return i18n.ts._moonArchive.genderFemale;
+		case 'androgynous': return i18n.ts._moonArchive.genderAndrogynous;
+		case 'intersex': return i18n.ts._moonArchive.genderIntersex;
+		case 'agender': return i18n.ts._moonArchive.genderAgender;
+		case 'unknown': return i18n.ts._moonArchive.genderUnknown;
+		case 'other': return i18n.ts._moonArchive.genderOther;
+		default: return '';
+	}
+}
+
 function statusLabel(st: MoonCharacterStatus): string {
 	switch (st) {
 		case 'alive': return i18n.ts._moonArchive.charStatusAlive;
@@ -414,6 +430,8 @@ function zodiacLabel(ch: MoonPackedCharacter): string {
 
 function formatCardSpecs(ch: MoonPackedCharacter): string {
 	const parts: string[] = [];
+	const g = genderLabel(ch.gender);
+	if (g) parts.push(g);
 	if (ch.age != null) parts.push(`${ch.age}${i18n.ts._moonArchive.ageUnit}`);
 	if (ch.heightCm != null) parts.push(`${ch.heightCm}cm`);
 	if (ch.weightKg != null) parts.push(`${ch.weightKg}kg`);

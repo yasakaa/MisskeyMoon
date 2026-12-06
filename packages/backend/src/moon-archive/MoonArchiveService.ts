@@ -35,6 +35,7 @@ import {
 	MoonCharacter,
 	type MoonCharacterAlignment,
 	type MoonCharacterArcanaPosition,
+	type MoonCharacterGender,
 	type MoonCharacterProfileField,
 	type MoonCharacterStatus,
 } from '@/models/moon-archive/MoonCharacter.js';
@@ -163,6 +164,7 @@ export type MoonPackedCharacter = {
 	ruby: string | null;
 	system: string;
 	status: MoonCharacterStatus;
+	gender: MoonCharacterGender;
 	themeColor: string | null;
 	summary: string | null;
 	alignment: MoonCharacterAlignment;
@@ -342,9 +344,6 @@ export class MoonArchiveService {
 		if (!file) this.fail('NO_SUCH_FILE', 'No such file.', '2d9b8421-c22b-499d-b474-d0cb1b2c7c02');
 		if (!MOON_ARCHIVE_LIMITS.allowedImageTypes.includes(file.type)) {
 			this.fail('UNSUPPORTED_MEDIA_TYPE', 'Only static image files (WebP/PNG/JPEG/AVIF) are allowed; video/audio are not supported.', '7f1a46b2-f0be-47e3-a888-8b2f35a92a20');
-		}
-		if (file.size > MOON_ARCHIVE_LIMITS.maxImageSizeBytes) {
-			this.fail('IMAGE_TOO_LARGE', 'Image file size must be 400KB or smaller.', '6958e5cb-24d9-4d8e-b3db-5f81d1ab8c21');
 		}
 		return fileId;
 	}
@@ -827,7 +826,7 @@ export class MoonArchiveService {
 				externalUrls: s.externalUrls ?? [],
 				coverFileId: s.coverFileId,
 				coverFile: s.coverFileId ? (fileMap.get(s.coverFileId) ?? null) : null,
-				detailFileIds: detailIds,
+				detailFileIds: detailFiles.map(f => f.id),
 				detailFiles,
 				noteId: s.noteId,
 				clipId: isOwner ? s.clipId : null,
@@ -1347,6 +1346,7 @@ export class MoonArchiveService {
 				ruby: c.ruby,
 				system: c.system,
 				status: c.status,
+				gender: c.gender ?? '',
 				themeColor: c.themeColor,
 				summary: c.summary,
 				alignment: c.alignment ?? '',
@@ -1367,11 +1367,11 @@ export class MoonArchiveService {
 				externalUrls: c.externalUrls ?? [],
 				avatarFileId: c.avatarFileId,
 				avatarFile: c.avatarFileId ? (fileMap.get(c.avatarFileId) ?? null) : null,
-				profileFileIds: profileIds,
+				profileFileIds: profileFiles.map(f => f.id),
 				profileFiles,
 				backgroundFileId: c.backgroundFileId,
 				backgroundFile: c.backgroundFileId ? (fileMap.get(c.backgroundFileId) ?? null) : null,
-				detailFileIds: detailIds,
+				detailFileIds: detailFiles.map(f => f.id),
 				detailFiles,
 				memo: isOwner ? c.memo : null,
 				tags: tagsByChar.get(c.id) ?? [],
@@ -1541,6 +1541,7 @@ export class MoonArchiveService {
 		ruby?: string | null;
 		system?: string;
 		status?: MoonCharacterStatus;
+		gender?: MoonCharacterGender;
 		themeColor?: string | null;
 		summary?: string | null;
 		alignment?: MoonCharacterAlignment;
@@ -1594,6 +1595,7 @@ export class MoonArchiveService {
 			ruby: input.ruby?.trim().slice(0, 128) || null,
 			system: (input.system ?? '').trim().slice(0, 128),
 			status: input.status ?? 'alive',
+			gender: input.gender ?? '',
 			themeColor: sanitizeHexColor(input.themeColor),
 			summary: input.summary?.trim().slice(0, 256) || null,
 			alignment: input.alignment ?? '',
@@ -1642,6 +1644,7 @@ export class MoonArchiveService {
 		ruby?: string | null;
 		system?: string;
 		status?: MoonCharacterStatus;
+		gender?: MoonCharacterGender;
 		themeColor?: string | null;
 		summary?: string | null;
 		alignment?: MoonCharacterAlignment;
@@ -1679,6 +1682,7 @@ export class MoonArchiveService {
 		if (input.ruby !== undefined) ch.ruby = input.ruby?.trim().slice(0, 128) || null;
 		if (input.system !== undefined) ch.system = input.system.trim().slice(0, 128);
 		if (input.status !== undefined) ch.status = input.status;
+		if (input.gender !== undefined) ch.gender = input.gender;
 		if (input.themeColor !== undefined) ch.themeColor = sanitizeHexColor(input.themeColor);
 		if (input.summary !== undefined) ch.summary = input.summary?.trim().slice(0, 256) || null;
 		if (input.alignment !== undefined) ch.alignment = input.alignment;

@@ -14017,7 +14017,7 @@ export interface Locale extends ILocale {
          */
         "coverImage": string;
         /**
-         * 静止画のみ・400KB以下へ自動WebP圧縮（公開設定時はOGP画像にも使用）
+         * 静止画のみ・新規アップロード時は400KB以下へ自動WebP圧縮（ドライブ選択は容量制限なし・公開設定時はOGP画像にも使用）
          */
         "coverImageLimitHint": string;
         /**
@@ -14117,7 +14117,7 @@ export interface Locale extends ILocale {
          */
         "detailImages": string;
         /**
-         * 最大4枚・静止画のみ・各400KB以下へ自動WebP圧縮
+         * 最大4枚・静止画のみ・新規アップロード時は各400KB以下へ自動WebP圧縮（ドライブ選択は容量制限なし）
          */
         "detailImagesLimitHint": string;
         /**
@@ -14601,7 +14601,7 @@ export interface Locale extends ILocale {
          */
         "profileImagesTitle": string;
         /**
-         * 最大3枚・1枚目が一覧サムネイルになります（静止画のみ・各400KB以下へ自動圧縮）
+         * 最大3枚・1枚目が一覧サムネイルになります（静止画のみ・新規アップロード時は各400KB以下へ自動圧縮）
          */
         "profileImagesHint": string;
         /**
@@ -14616,5 +14616,101 @@ export interface Locale extends ILocale {
          * 元画像を別タブで開く
          */
         "openOriginalImage": string;
+        /**
+         * 性別
+         */
+        "gender": string;
+        /**
+         * 男
+         */
+        "genderMale": string;
+        /**
+         * 女
+         */
+        "genderFemale": string;
+        /**
+         * 中性
+         */
+        "genderAndrogynous": string;
+        /**
+         * 両性具有
+         */
+        "genderIntersex": string;
+        /**
+         * 無性
+         */
+        "genderAgender": string;
+        /**
+         * 不明
+         */
+        "genderUnknown": string;
+        /**
+         * その他
+         */
+        "genderOther": string;
+        /**
+         * 省容量・自動圧縮 (400KB以下・WebP / 標準)
+         */
+        "smartCompress400kb": string;
+        /**
+         * 400KB以下 (自動WebP)
+         */
+        "smartCompress400kbShort": string;
+        /**
+         * オリジナル画質
+         */
+        "originalQuality": string;
+        /**
+         * 過去画像の一括圧縮（400KB以下 WebP化＆旧ファイル自動削除）
+         */
+        "driveCleanerCompressTitle": string;
+        /**
+         * 400KBを超える静止画（PNG/JPEG/WebP/AVIF/BMP）をリサイズ＋WebP圧縮して400KB以下へ置き換え、クラウドストレージを含む旧ファイルを自動削除します。動画・音声・GIF・アニメーション画像は対象外です。既存ノートや卓報告・キャラ詳細のリンクは維持されます。
+         */
+        "driveCleanerCompressDesc": string;
+        /**
+         * 400KB超の圧縮対象静止画: {count}件（合計 {size}）
+         */
+        "driveCleanerLargeSummary": ParameterizedString<"count" | "size">;
+        /**
+         * 400KBを超える圧縮対象の静止画はありません。
+         */
+        "driveCleanerNoLargeImages": string;
+        /**
+         * 一括圧縮を開始
+         */
+        "driveCleanerCompressAll": string;
+        /**
+         * 圧縮
+         */
+        "driveCleanerCompressOne": string;
+        /**
+         * 「{name}」（{size}）を400KB以下のWebPへ圧縮し、旧ファイルをストレージから削除しますか？
+         */
+        "driveCleanerCompressOneConfirm": ParameterizedString<"name" | "size">;
+        /**
+         * 圧縮が完了しました（{oldSize} → {newSize} / {saved} 削減）。旧ファイルは削除されました。
+         */
+        "driveCleanerCompressOneDone": ParameterizedString<"oldSize" | "newSize" | "saved">;
+        /**
+         * アニメーション画像またはこれ以上小さくならないためスキップされました。
+         */
+        "driveCleanerCompressSkipped": string;
+        /**
+         * {count}件（合計 {size}）の静止画を順次400KB以下のWebPへ圧縮し、旧ファイルをクラウド／ストレージから削除します。よろしいですか？
+         */
+        "driveCleanerCompressAllConfirm": ParameterizedString<"count" | "size">;
+        /**
+         * 進捗: {done} / {total} 件（累計削減: {saved}）
+         */
+        "driveCleanerBulkProgress": ParameterizedString<"done" | "total" | "saved">;
+        /**
+         * スキップ: {count}件（アニメーション画像または圧縮不要）
+         */
+        "driveCleanerBulkSkipped": ParameterizedString<"count">;
+        /**
+         * 一括圧縮が完了しました（処理: {done}件 / 合計削減: {saved}）。
+         */
+        "driveCleanerBulkDone": ParameterizedString<"done" | "saved">;
     };
 }

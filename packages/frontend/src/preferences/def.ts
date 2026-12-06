@@ -473,7 +473,7 @@ export const PREF_DEF = definePreferences({
 		},
 	},
 	defaultImageCompressionLevel: {
-		default: 2 as 0 | 1 | 2 | 3,
+		default: 4 as 0 | 1 | 2 | 3 | 4,
 	},
 	defaultVideoCompressionLevel: {
 		default: 2 as 0 | 1 | 2 | 3,

@@ -7,7 +7,7 @@ import { URL } from 'node:url';
 import * as http from 'node:http';
 import * as https from 'node:https';
 import { Injectable } from '@nestjs/common';
-import { DeleteObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { DeleteObjectCommand, GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { Upload } from '@aws-sdk/lib-storage';
 import { NodeHttpHandler, NodeHttpHandlerOptions } from '@smithy/node-http-handler';
 import type { MiMeta } from '@/models/Meta.js';
@@ -67,5 +67,19 @@ export class S3Service {
 	public delete(meta: MiMeta, input: DeleteObjectCommandInput) {
 		const client = this.getS3Client(meta);
 		return client.send(new DeleteObjectCommand(input));
+	}
+
+	@bindThis
+	public async getObjectBuffer(meta: MiMeta, key: string): Promise<Buffer> {
+		const client = this.getS3Client(meta);
+		const res = await client.send(new GetObjectCommand({
+			Bucket: meta.objectStorageBucket ?? undefined,
+			Key: key,
+		}));
+		if (!res.Body) {
+			throw new Error(`Empty object body for key: ${key}`);
+		}
+		const bytes = await res.Body.transformToByteArray();
+		return Buffer.from(bytes);
 	}
 }

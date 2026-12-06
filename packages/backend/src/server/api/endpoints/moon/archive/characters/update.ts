@@ -23,6 +23,7 @@ export const paramDef = {
 		ruby: { type: 'string', maxLength: 128, nullable: true },
 		system: { type: 'string', maxLength: 128 },
 		status: { type: 'string', enum: ['alive', 'lost', 'missing', 'retired', 'other'] },
+		gender: { type: 'string', enum: ['', 'male', 'female', 'androgynous', 'intersex', 'agender', 'unknown', 'other'] },
 		themeColor: { type: 'string', maxLength: 32, nullable: true },
 		summary: { type: 'string', maxLength: 256, nullable: true },
 		alignment: {
