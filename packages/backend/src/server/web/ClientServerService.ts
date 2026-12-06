@@ -5,7 +5,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import ms from 'ms';
 import sharp from 'sharp';
 import { In, IsNull } from 'typeorm';
@@ -40,6 +40,7 @@ import { bindThis } from '@/decorators.js';
 import { FlashEntityService } from '@/core/entities/FlashEntityService.js';
 import { ReversiGameEntityService } from '@/core/entities/ReversiGameEntityService.js';
 import { AnnouncementEntityService } from '@/core/entities/AnnouncementEntityService.js';
+import { MoonArchiveService } from '@/moon-archive/MoonArchiveService.js';
 import { FeedService } from './FeedService.js';
 import { UrlPreviewService } from './UrlPreviewService.js';
 import { ClientLoggerService } from './ClientLoggerService.js';
@@ -53,6 +54,7 @@ import { PagePage } from './views/page.js';
 import { ClipPage } from './views/clip.js';
 import { FlashPage } from './views/flash.js';
 import { GalleryPostPage } from './views/gallery-post.js';
+import { MoonSessionPage } from './views/moon-session.js';
 import { ChannelPage } from './views/channel.js';
 import { ReversiGamePage } from './views/reversi-game.js';
 import { AnnouncementPage } from './views/announcement.js';
@@ -127,6 +129,8 @@ export class ClientServerService {
 		private feedService: FeedService,
 		private htmlTemplateService: HtmlTemplateService,
 		private clientLoggerService: ClientLoggerService,
+		@Optional()
+		private moonArchiveService?: MoonArchiveService,
 	) {
 		//this.createServer = this.createServer.bind(this);
 		const backendRootdir = resolve(this.config.rootDir, 'packages/backend');
@@ -724,6 +728,27 @@ export class ClientServerService {
 				return await HtmlTemplateService.replyHtml(reply, GalleryPostPage({
 					galleryPost: _post,
 					profile,
+					...(await this.htmlTemplateService.getCommonData()),
+				}));
+			} else {
+				return await renderBase(reply);
+			}
+		});
+
+		// MoonArchive public session detail (OGP only for public visibility)
+		fastify.get<{ Params: { sessionId: string; } }>('/moon/sessions/:sessionId', async (request, reply) => {
+			const session = this.moonArchiveService
+				? await this.moonArchiveService.getPublicSessionOgpData(request.params.sessionId)
+				: null;
+
+			if (session) {
+				reply.header('Cache-Control', 'public, max-age=15');
+				if (session.profile?.preventAiLearning) {
+					reply.header('X-Robots-Tag', 'noimageai');
+					reply.header('X-Robots-Tag', 'noai');
+				}
+				return await HtmlTemplateService.replyHtml(reply, MoonSessionPage({
+					session,
 					...(await this.htmlTemplateService.getCommonData()),
 				}));
 			} else {

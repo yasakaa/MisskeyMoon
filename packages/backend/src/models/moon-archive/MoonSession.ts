@@ -13,6 +13,10 @@ import { MoonCalendar, type MoonArchiveVisibility } from './MoonCalendar.js';
 
 export type MoonSessionStatus = 'want' | 'planned' | 'ongoing' | 'done' | 'canceled';
 
+export type MoonSessionPlayStyle = '' | 'voice' | 'semi_text' | 'text' | 'offline' | 'other';
+
+export type MoonSessionParticipationRole = '' | 'pl' | 'gm' | 'skp' | 'spectator';
+
 export type MoonSessionParticipant = {
 	role: string;
 	pcName: string;
@@ -54,6 +58,19 @@ export class MoonSession {
 
 	@Column('varchar', { length: 128, default: '' })
 	public system: string;
+
+	@Column('varchar', { length: 32, default: '' })
+	public playStyle: MoonSessionPlayStyle;
+
+	@Column('varchar', { length: 32, default: '' })
+	public participationRole: MoonSessionParticipationRole;
+
+	@Index('IDX_moon_session_playedAt')
+	@Column('timestamp with time zone', { nullable: true })
+	public playedAt: Date | null;
+
+	@Column('timestamp with time zone', { nullable: true })
+	public playedEndAt: Date | null;
 
 	@Column('varchar', { length: 256 })
 	public scenarioTitle: string;

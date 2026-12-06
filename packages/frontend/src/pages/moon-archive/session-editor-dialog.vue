@@ -44,6 +44,57 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 
 			<div :class="$style.grid2">
+				<MkSelect v-model="playStyle" :items="playStyleSelectDef">
+					<template #label>{{ i18n.ts._moonArchive.playStyle }}</template>
+				</MkSelect>
+				<MkSelect v-model="participationRole" :items="participationRoleSelectDef">
+					<template #label>{{ i18n.ts._moonArchive.participationRole }}</template>
+				</MkSelect>
+			</div>
+
+			<div :class="$style.grid2">
+				<MkInput v-model="playedAtLocal" type="datetime-local">
+					<template #label>{{ i18n.ts._moonArchive.playedAt }}</template>
+				</MkInput>
+				<MkInput v-model="playedEndAtLocal" type="datetime-local">
+					<template #label>{{ i18n.ts._moonArchive.playedEndAt }}</template>
+				</MkInput>
+			</div>
+
+			<div :class="$style.coverSection" class="_panel">
+				<div :class="$style.coverHeader">
+					<div :class="$style.fieldLabel" style="margin-bottom: 0;">
+						<i class="ti ti-photo"></i> {{ i18n.ts._moonArchive.coverImage }}
+					</div>
+					<span :class="$style.coverHint">{{ i18n.ts._moonArchive.coverImageLimitHint }}</span>
+				</div>
+				<div v-if="coverPreviewUrl" :class="$style.coverPreviewWrap">
+					<img :src="coverPreviewUrl" :alt="scenarioTitle || 'cover'" :class="$style.coverPreviewImg"/>
+					<div :class="$style.coverMeta">
+						<span>{{ coverMetaText }}</span>
+						<MkButton inline danger :disabled="uploadingCover" @click="clearCover">
+							<i class="ti ti-x"></i> {{ i18n.ts.delete }}
+						</MkButton>
+					</div>
+				</div>
+				<div :class="$style.coverActions">
+					<input
+						ref="coverInputEl"
+						type="file"
+						accept="image/webp,image/png,image/jpeg,image/avif"
+						style="display: none;"
+						@change="onCoverFileInput"
+					/>
+					<MkButton inline primary :disabled="uploadingCover" @click="triggerCoverUpload">
+						<i class="ti ti-upload"></i> {{ uploadingCover ? i18n.ts.loading : i18n.ts._moonArchive.uploadCoverImage }}
+					</MkButton>
+					<MkButton inline :disabled="uploadingCover" @click="pickCoverFromDrive">
+						<i class="ti ti-cloud"></i> {{ i18n.ts._moonArchive.pickCoverFromDrive }}
+					</MkButton>
+				</div>
+			</div>
+
+			<div :class="$style.grid2">
 				<MkInput v-model="kp">
 					<template #label>KP / GM</template>
 				</MkInput>
@@ -172,6 +223,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<template #label>{{ i18n.ts._moonArchive.includeSessionUrlLabel }}</template>
 						<template v-if="visibility === 'private'" #caption>{{ i18n.ts._moonArchive.includeSessionUrlPrivateHint }}</template>
 					</MkSwitch>
+					<MkSwitch v-if="coverFileId" v-model="attachCoverFile">
+						<template #label>{{ i18n.ts._moonArchive.attachCoverToNoteLabel }}</template>
+						<template #caption>{{ i18n.ts._moonArchive.attachCoverToNoteCaption }}</template>
+					</MkSwitch>
 					<MkInput v-model="noteCw" placeholder="任意">
 						<template #label>CW</template>
 					</MkInput>
@@ -206,8 +261,14 @@ import MkSwitch from '@/components/MkSwitch.vue';
 import MkFolder from '@/components/MkFolder.vue';
 import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { chooseDriveFile, uploadFile } from '@/utility/drive.js';
 import { i18n } from '@/i18n.js';
 import { useMkSelect } from '@/composables/use-mkselect.js';
+import {
+	compressMoonArchiveImage,
+	MOON_ALLOWED_IMAGE_TYPES,
+	MOON_MAX_IMAGE_BYTES,
+} from './image-compress.js';
 import {
 	DEFAULT_MOON_REPORT_TEMPLATE,
 	renderMoonReportPreview,
@@ -216,10 +277,13 @@ import type {
 	MoonArchiveVisibility,
 	MoonExternalUrl,
 	MoonPackedCalendar,
+	MoonPackedCoverFile,
 	MoonPackedSession,
 	MoonPackedTag,
 	MoonPackedTemplate,
 	MoonSessionParticipant,
+	MoonSessionParticipationRole,
+	MoonSessionPlayStyle,
 	MoonSessionStatus,
 } from './types.js';
 
@@ -237,7 +301,9 @@ const emit = defineEmits<{
 }>();
 
 const windowEl = useTemplateRef('windowEl');
+const coverInputEl = useTemplateRef('coverInputEl');
 const saving = ref(false);
+const uploadingCover = ref(false);
 
 function toLocalInput(iso: string | null, allDay: boolean): string {
 	if (!iso) return '';
@@ -260,6 +326,16 @@ const defaultTemplate = !props.session ? props.templates.find(t => t.isDefault) 
 
 const system = ref(props.session?.system ?? defaultTemplate?.defaultSystem ?? 'CoC6');
 const scenarioTitle = ref(props.session?.scenarioTitle ?? '');
+const playedAtLocal = ref(toLocalInput(props.session?.playedAt ?? null, false));
+const playedEndAtLocal = ref(toLocalInput(props.session?.playedEndAt ?? null, false));
+const coverFileId = ref<string | null>(props.session?.coverFileId ?? null);
+const coverFile = ref<MoonPackedCoverFile | null>(props.session?.coverFile ?? null);
+const coverPreviewUrl = computed(() => coverFile.value?.thumbnailUrl ?? coverFile.value?.url ?? null);
+const coverMetaText = computed(() => {
+	if (!coverFile.value) return '';
+	const kb = Math.max(1, Math.round(coverFile.value.size / 1024));
+	return `${coverFile.value.name} (${kb} KB)`;
+});
 const kp = ref(props.session?.kp ?? '');
 const skp = ref(props.session?.skp ?? '');
 const participants = ref<MoonSessionParticipant[]>(
@@ -327,6 +403,29 @@ const { model: calendarId, def: calendarSelectDef } = useMkSelect({
 	initialValue: props.session?.calendarId ?? '',
 });
 
+const { model: playStyle, def: playStyleSelectDef } = useMkSelect({
+	items: [
+		{ label: i18n.ts.none, value: '' as MoonSessionPlayStyle },
+		{ label: i18n.ts._moonArchive.playStyleVoice, value: 'voice' as MoonSessionPlayStyle },
+		{ label: i18n.ts._moonArchive.playStyleSemiText, value: 'semi_text' as MoonSessionPlayStyle },
+		{ label: i18n.ts._moonArchive.playStyleText, value: 'text' as MoonSessionPlayStyle },
+		{ label: i18n.ts._moonArchive.playStyleOffline, value: 'offline' as MoonSessionPlayStyle },
+		{ label: i18n.ts._moonArchive.playStyleOther, value: 'other' as MoonSessionPlayStyle },
+	],
+	initialValue: (props.session?.playStyle ?? '') as MoonSessionPlayStyle,
+});
+
+const { model: participationRole, def: participationRoleSelectDef } = useMkSelect({
+	items: [
+		{ label: i18n.ts.none, value: '' as MoonSessionParticipationRole },
+		{ label: i18n.ts._moonArchive.rolePl, value: 'pl' as MoonSessionParticipationRole },
+		{ label: i18n.ts._moonArchive.roleGm, value: 'gm' as MoonSessionParticipationRole },
+		{ label: i18n.ts._moonArchive.roleSkp, value: 'skp' as MoonSessionParticipationRole },
+		{ label: i18n.ts._moonArchive.roleSpectator, value: 'spectator' as MoonSessionParticipationRole },
+	],
+	initialValue: (props.session?.participationRole ?? '') as MoonSessionParticipationRole,
+});
+
 const { model: noteVisibility, def: noteVisibilitySelectDef } = useMkSelect({
 	items: [
 		{ label: i18n.ts._visibility.public, value: 'public' as 'public' | 'home' | 'followers' | 'specified' },
@@ -347,6 +446,7 @@ const { model: clipId, def: clipSelectDef } = useMkSelect({
 
 const noteLocalOnly = ref(false);
 const includeSessionUrl = ref((props.session?.visibility ?? defaultTemplate?.defaultVisibility ?? 'local') !== 'private');
+const attachCoverFile = ref(true);
 const noteCw = ref('');
 const useCustomPostText = ref(false);
 const customPostText = ref('');
@@ -391,6 +491,76 @@ watch(useCustomPostText, (enabled) => {
 		customPostText.value = renderedPreview.value;
 	}
 });
+
+function triggerCoverUpload() {
+	coverInputEl.value?.click();
+}
+
+async function onCoverFileInput(ev: Event) {
+	const input = ev.target as HTMLInputElement;
+	const rawFile = input.files?.[0];
+	input.value = '';
+	if (!rawFile) return;
+
+	uploadingCover.value = true;
+	try {
+		const compressed = await compressMoonArchiveImage(rawFile);
+		const { filePromise } = uploadFile(compressed, { name: compressed.name });
+		const uploaded = await filePromise;
+		coverFileId.value = uploaded.id;
+		coverFile.value = {
+			id: uploaded.id,
+			url: uploaded.url,
+			thumbnailUrl: uploaded.thumbnailUrl ?? null,
+			name: uploaded.name,
+			type: uploaded.type,
+			size: uploaded.size,
+			blurhash: uploaded.blurhash ?? null,
+			isSensitive: uploaded.isSensitive,
+		};
+	} catch (err: any) {
+		const code = err?.message;
+		if (code === 'UNSUPPORTED_MEDIA_TYPE') {
+			await os.alert({ type: 'error', text: i18n.ts._moonArchive.coverUnsupportedType });
+		} else if (code === 'IMAGE_TOO_LARGE') {
+			await os.alert({ type: 'error', text: i18n.ts._moonArchive.coverTooLarge });
+		} else {
+			await os.alert({ type: 'error', text: err?.message ?? String(err) });
+		}
+	} finally {
+		uploadingCover.value = false;
+	}
+}
+
+async function pickCoverFromDrive() {
+	const files = await chooseDriveFile({ multiple: false });
+	const selected = files[0];
+	if (!selected) return;
+	if (!(MOON_ALLOWED_IMAGE_TYPES as readonly string[]).includes(selected.type)) {
+		await os.alert({ type: 'error', text: i18n.ts._moonArchive.coverUnsupportedType });
+		return;
+	}
+	if (selected.size > MOON_MAX_IMAGE_BYTES) {
+		await os.alert({ type: 'error', text: i18n.ts._moonArchive.coverDriveFileTooLarge });
+		return;
+	}
+	coverFileId.value = selected.id;
+	coverFile.value = {
+		id: selected.id,
+		url: selected.url,
+		thumbnailUrl: selected.thumbnailUrl ?? null,
+		name: selected.name,
+		type: selected.type,
+		size: selected.size,
+		blurhash: selected.blurhash ?? null,
+		isSensitive: selected.isSensitive,
+	};
+}
+
+function clearCover() {
+	coverFileId.value = null;
+	coverFile.value = null;
+}
 
 function addParticipant() {
 	participants.value.push({ role: `HO${participants.value.length + 1}`, pcName: '', plName: '' });
@@ -439,6 +609,10 @@ function buildPayload() {
 		visibility: visibility.value,
 		status: status.value,
 		system: system.value,
+		playStyle: playStyle.value,
+		participationRole: participationRole.value,
+		playedAt: fromLocalInput(playedAtLocal.value, false),
+		playedEndAt: fromLocalInput(playedEndAtLocal.value, false),
 		scenarioTitle: scenarioTitle.value.trim(),
 		kp: kp.value.trim() || null,
 		skp: skp.value.trim() || null,
@@ -449,6 +623,7 @@ function buildPayload() {
 		spoilerComment: spoilerComment.value.trim() || null,
 		memo: memo.value.trim() || null,
 		externalUrls: externalUrls.value.filter(u => u.url.trim().length > 0),
+		coverFileId: coverFileId.value,
 		clipId: clipId.value || null,
 		tagIds: selectedTagIds.value,
 		schedules: parsedSchedules,
@@ -497,6 +672,7 @@ async function saveAndPost() {
 			visibility: noteVisibility.value,
 			localOnly: noteLocalOnly.value,
 			clipId: clipId.value || null,
+			attachCoverFile: attachCoverFile.value,
 			includeSessionUrl: includeSessionUrl.value,
 		}) as { noteId: string; session: MoonPackedSession };
 		emit('saved', postRes.session);
@@ -552,6 +728,57 @@ async function saveAndPost() {
 	border-radius: 8px;
 	display: flex;
 	flex-direction: column;
+	gap: 8px;
+}
+
+.coverSection {
+	padding: 12px;
+	border-radius: 10px;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.coverHeader {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.coverHint {
+	font-size: 0.78em;
+	opacity: 0.72;
+}
+
+.coverPreviewWrap {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.coverPreviewImg {
+	width: 100%;
+	max-height: 240px;
+	aspect-ratio: 16 / 9;
+	object-fit: cover;
+	border-radius: 8px;
+	background: var(--MI_THEME-bg);
+}
+
+.coverMeta {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 8px;
+	font-size: 0.82em;
+	opacity: 0.85;
+}
+
+.coverActions {
+	display: flex;
+	flex-wrap: wrap;
 	gap: 8px;
 }
 

@@ -13949,8 +13949,168 @@ export interface Locale extends ILocale {
          */
         "backToList": string;
         /**
+         * このユーザーの卓一覧を見る
+         */
+        "viewUserArchive": string;
+        /**
+         * 公開一覧URLをコピー
+         */
+        "copyPublicArchiveUrl": string;
+        /**
          * 卓記録が見つからないか、閲覧権限がありません。
          */
         "sessionNotFound": string;
+        /**
+         * 形式
+         */
+        "playStyle": string;
+        /**
+         * ボイセ
+         */
+        "playStyleVoice": string;
+        /**
+         * 半テキ
+         */
+        "playStyleSemiText": string;
+        /**
+         * 完テキ
+         */
+        "playStyleText": string;
+        /**
+         * オフセ
+         */
+        "playStyleOffline": string;
+        /**
+         * その他
+         */
+        "playStyleOther": string;
+        /**
+         * 参加区分
+         */
+        "participationRole": string;
+        /**
+         * PL参加
+         */
+        "rolePl": string;
+        /**
+         * GM参加
+         */
+        "roleGm": string;
+        /**
+         * SKP参加
+         */
+        "roleSkp": string;
+        /**
+         * 観戦
+         */
+        "roleSpectator": string;
+        /**
+         * 通過日時（開始）
+         */
+        "playedAt": string;
+        /**
+         * 通過日時（終了・任意）
+         */
+        "playedEndAt": string;
+        /**
+         * カバー画像（部屋スクショ等）
+         */
+        "coverImage": string;
+        /**
+         * 静止画のみ・400KB以下へ自動WebP圧縮（公開設定時はOGP画像にも使用）
+         */
+        "coverImageLimitHint": string;
+        /**
+         * 画像をアップロード（自動圧縮）
+         */
+        "uploadCoverImage": string;
+        /**
+         * ドライブから選ぶ
+         */
+        "pickCoverFromDrive": string;
+        /**
+         * 静止画（WebP / PNG / JPEG / AVIF）のみ添付できます。動画・GIF・音声は添付できません。
+         */
+        "coverUnsupportedType": string;
+        /**
+         * 画像を400KB以下へ圧縮できませんでした。別の画像をお試しください。
+         */
+        "coverTooLarge": string;
+        /**
+         * 選択されたドライブ画像は400KBを超えています。「画像をアップロード（自動圧縮）」から登録してください。
+         */
+        "coverDriveFileTooLarge": string;
+        /**
+         * カバー画像をノートにも直接添付する
+         */
+        "attachCoverToNoteLabel": string;
+        /**
+         * ドライブ上の画像を参照するため追加容量はかかりません。
+         */
+        "attachCoverToNoteCaption": string;
+        /**
+         * ギャラリー
+         */
+        "viewGallery": string;
+        /**
+         * テーブル
+         */
+        "viewTable": string;
+        /**
+         * 詳細リスト
+         */
+        "viewFeed": string;
+        /**
+         * 並び順
+         */
+        "sortOrder": string;
+        /**
+         * 通過日時が新しい順
+         */
+        "sortPlayedDesc": string;
+        /**
+         * 通過日時が古い順
+         */
+        "sortPlayedAsc": string;
+        /**
+         * 登録が新しい順
+         */
+        "sortCreatedDesc": string;
+        /**
+         * シナリオ名順
+         */
+        "sortTitleAsc": string;
+        /**
+         * 期間絞り込み
+         */
+        "dateRange": string;
+        /**
+         * 開始日
+         */
+        "dateFrom": string;
+        /**
+         * 終了日
+         */
+        "dateTo": string;
+        /**
+         * 条件をリセット
+         */
+        "resetFilters": string;
+        /**
+         * 日付
+         */
+        "tableDate": string;
+        /**
+         * シナリオタイトル
+         */
+        "tableTitle": string;
+        /**
+         * 結果
+         */
+        "tableResult": string;
+        /**
+         * リンク
+         */
+        "tableLinks": string;
     };
 }

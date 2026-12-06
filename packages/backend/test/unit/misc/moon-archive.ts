@@ -20,6 +20,9 @@ import { MoonSessionSchedule } from '@/models/moon-archive/MoonSessionSchedule.j
 import { MoonEntityTag } from '@/models/moon-archive/MoonEntityTag.js';
 import { MoonTag } from '@/models/moon-archive/MoonTag.js';
 import { MiClip } from '@/models/Clip.js';
+import { MiDriveFile } from '@/models/DriveFile.js';
+import { MiUser } from '@/models/User.js';
+import { MiUserProfile } from '@/models/UserProfile.js';
 
 describe('moon-archive-formatter', () => {
 	test('renders default CoC6 session report format cleanly', () => {
@@ -103,6 +106,9 @@ describe('MoonArchiveService', () => {
 		session?: MoonSession | null;
 		calendar?: MoonCalendar | null;
 		clipExists?: boolean;
+		driveFile?: Partial<MiDriveFile> | null;
+		owner?: Partial<MiUser> | null;
+		profile?: Partial<MiUserProfile> | null;
 	}) {
 		const calendarRepo = {
 			countBy: vi.fn().mockResolvedValue(overrides?.calendarCount ?? 0),
@@ -126,6 +132,17 @@ describe('MoonArchiveService', () => {
 		const clipRepo = {
 			existsBy: vi.fn().mockResolvedValue(overrides?.clipExists ?? true),
 		};
+		const driveFileRepo = {
+			findBy: vi.fn().mockResolvedValue(overrides?.driveFile ? [overrides.driveFile] : []),
+			findOneBy: vi.fn().mockResolvedValue(overrides?.driveFile ?? null),
+		};
+		const userRepo = {
+			find: vi.fn().mockResolvedValue(overrides?.owner ? [overrides.owner] : [{ id: 'owner', username: 'alice', name: 'Alice' }]),
+			findOne: vi.fn().mockResolvedValue(overrides?.owner ?? { id: 'owner', username: 'alice', name: 'Alice', avatarId: null }),
+		};
+		const userProfileRepo = {
+			findOneBy: vi.fn().mockResolvedValue(overrides?.profile ?? { userId: 'owner', noCrawle: false, preventAiLearning: false }),
+		};
 		const db = {
 			getRepository: vi.fn((entity: unknown) => {
 				if (entity === MoonCalendar) return calendarRepo;
@@ -134,6 +151,9 @@ describe('MoonArchiveService', () => {
 				if (entity === MoonEntityTag) return entityTagRepo;
 				if (entity === MoonTag) return tagRepo;
 				if (entity === MiClip) return clipRepo;
+				if (entity === MiDriveFile) return driveFileRepo;
+				if (entity === MiUser) return userRepo;
+				if (entity === MiUserProfile) return userProfileRepo;
 				throw new Error('Unexpected repo');
 			}),
 		};
@@ -143,12 +163,17 @@ describe('MoonArchiveService', () => {
 		const clipService = {
 			addNote: vi.fn().mockResolvedValue(undefined),
 		};
+		const driveFileEntityService = {
+			getPublicUrl: vi.fn((f: any) => f.url),
+			getThumbnailUrl: vi.fn((f: any) => f.thumbnailUrl ?? f.url),
+		};
 		const service = new MoonArchiveService(
 			{ url: 'https://minazukey.uk' } as any,
 			db as any,
 			{ gen: () => 'gen-id-1' } as any,
 			noteCreateService as any,
 			clipService as any,
+			driveFileEntityService as any,
 		);
 		return { service, calendarRepo, sessionRepo, noteCreateService, clipService };
 	}
@@ -214,13 +239,26 @@ describe('MoonArchiveService', () => {
 			spoilerComment: null,
 			memo: null,
 			externalUrls: [],
-			coverFileId: null,
+			coverFileId: 'file-cover-1',
 			noteId: null,
 			clipId: null,
 			createdAt: now,
 			updatedAt: now,
 		});
-		const { service, noteCreateService, clipService, sessionRepo } = createService({ session, clipExists: true });
+		const { service, noteCreateService, clipService, sessionRepo } = createService({
+			session,
+			clipExists: true,
+			driveFile: {
+				id: 'file-cover-1',
+				url: 'https://cdn.example/room.webp',
+				thumbnailUrl: 'https://cdn.example/room-thumb.webp',
+				name: 'room.webp',
+				type: 'image/webp',
+				size: 120000,
+				blurhash: null,
+				isSensitive: false,
+			},
+		});
 		const res = await service.postSessionNote({ id: 'owner' } as any, {
 			sessionId: 's1',
 			clipId: 'clip-1',
@@ -232,8 +270,52 @@ describe('MoonArchiveService', () => {
 		const noteArgs = noteCreateService.fetchAndCreate.mock.calls[0][1];
 		expect(noteArgs.visibility).toBe('public');
 		expect(noteArgs.localOnly).toBe(false);
+		expect(noteArgs.fileIds).toEqual(['file-cover-1']);
 		expect(noteArgs.text).toContain('https://minazukey.uk/moon/sessions/s1');
 		expect(clipService.addNote).toHaveBeenCalledWith({ id: 'owner' }, 'clip-1', 'note-1');
 		expect(sessionRepo.save).toHaveBeenCalled();
+	});
+
+	test('returns OGP data only for public sessions and hides private/local sessions', async () => {
+		const now = new Date();
+		const baseSession = {
+			id: 's-ogp',
+			userId: 'owner',
+			calendarId: null,
+			status: 'done' as const,
+			system: 'CoC6',
+			scenarioTitle: '部屋スクショ付き卓',
+			outcome: '全生還',
+			quote: null,
+			comment: '楽しかった',
+			coverFileId: 'file-cover-1',
+			participants: [],
+			externalUrls: [],
+			createdAt: now,
+			updatedAt: now,
+		};
+
+		const publicSvc = createService({
+			session: Object.assign(new MoonSession(), { ...baseSession, visibility: 'public' }),
+			driveFile: {
+				id: 'file-cover-1',
+				url: 'https://cdn.example/room.webp',
+				isSensitive: false,
+			},
+		});
+		const ogp = await publicSvc.service.getPublicSessionOgpData('s-ogp');
+		expect(ogp).not.toBeNull();
+		expect(ogp?.coverImageUrl).toBe('https://cdn.example/room.webp');
+		expect(ogp?.scenarioTitle).toBe('部屋スクショ付き卓');
+
+		const localSvc = createService({
+			session: Object.assign(new MoonSession(), { ...baseSession, visibility: 'local' }),
+		});
+		expect(await localSvc.service.getPublicSessionOgpData('s-ogp')).toBeNull();
+
+		const privateSvc = createService({
+			session: Object.assign(new MoonSession(), { ...baseSession, visibility: 'private' }),
+		});
+		expect(await privateSvc.service.getPublicSessionOgpData('s-ogp')).toBeNull();
 	});
 });

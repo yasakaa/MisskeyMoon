@@ -11,16 +11,20 @@ import type { Config } from '@/config.js';
 import { IdService } from '@/core/IdService.js';
 import { NoteCreateService } from '@/core/NoteCreateService.js';
 import { ClipService } from '@/core/ClipService.js';
+import { DriveFileEntityService } from '@/core/entities/DriveFileEntityService.js';
 import { ApiError } from '@/server/api/error.js';
 import { MiClip } from '@/models/Clip.js';
 import { MiDriveFile } from '@/models/DriveFile.js';
 import { MiNote } from '@/models/Note.js';
-import type { MiLocalUser, MiUser } from '@/models/User.js';
+import { MiUser, type MiLocalUser } from '@/models/User.js';
+import { MiUserProfile } from '@/models/UserProfile.js';
 import { MoonCalendar, type MoonArchiveVisibility } from '@/models/moon-archive/MoonCalendar.js';
 import {
 	MoonSession,
 	type MoonExternalUrl,
 	type MoonSessionParticipant,
+	type MoonSessionParticipationRole,
+	type MoonSessionPlayStyle,
 	type MoonSessionStatus,
 } from '@/models/moon-archive/MoonSession.js';
 import { MoonSessionSchedule } from '@/models/moon-archive/MoonSessionSchedule.js';
@@ -74,14 +78,56 @@ export type MoonPackedSchedule = {
 	remindMinutesBefore: number[];
 };
 
+export type MoonPackedCoverFile = {
+	id: string;
+	url: string;
+	thumbnailUrl: string | null;
+	name: string;
+	type: string;
+	size: number;
+	blurhash: string | null;
+	isSensitive: boolean;
+};
+
+export type MoonPackedSessionOwner = {
+	id: string;
+	username: string;
+	name: string | null;
+};
+
+export type MoonSessionSortOrder = 'played_desc' | 'played_asc' | 'created_desc' | 'title_asc';
+
+export type MoonPublicSessionOgpData = {
+	id: string;
+	scenarioTitle: string;
+	system: string;
+	outcome: string | null;
+	quote: string | null;
+	comment: string | null;
+	coverImageUrl: string | null;
+	coverIsSensitive: boolean;
+	owner: {
+		id: string;
+		username: string;
+		name: string | null;
+		avatarUrl: string | null;
+	};
+	profile: MiUserProfile | null;
+};
+
 export type MoonPackedSession = {
 	id: string;
 	userId: string;
+	owner: MoonPackedSessionOwner | null;
 	calendarId: string | null;
 	visibility: MoonArchiveVisibility;
 	effectiveVisibility: MoonArchiveVisibility;
 	status: MoonSessionStatus;
 	system: string;
+	playStyle: MoonSessionPlayStyle;
+	participationRole: MoonSessionParticipationRole;
+	playedAt: string | null;
+	playedEndAt: string | null;
 	scenarioTitle: string;
 	kp: string | null;
 	skp: string | null;
@@ -93,6 +139,7 @@ export type MoonPackedSession = {
 	memo: string | null;
 	externalUrls: MoonExternalUrl[];
 	coverFileId: string | null;
+	coverFile: MoonPackedCoverFile | null;
 	noteId: string | null;
 	clipId: string | null;
 	tags: MoonPackedTag[];
@@ -122,6 +169,7 @@ export class MoonArchiveService {
 		private idService: IdService,
 		private noteCreateService: NoteCreateService,
 		private clipService: ClipService,
+		private driveFileEntityService: DriveFileEntityService,
 	) {}
 
 	private get calendarRepo() { return this.db.getRepository(MoonCalendar); }
@@ -216,6 +264,15 @@ export class MoonArchiveService {
 			this.fail('NO_SUCH_TAG', 'One or more tags do not exist.', '9f2bc1b2-3608-4f86-9ec8-e9d7392e9d05');
 		}
 		return uniqueIds;
+	}
+
+	private parseOptionalDate(raw: string | null | undefined): Date | null {
+		if (!raw) return null;
+		const parsed = new Date(raw);
+		if (Number.isNaN(parsed.getTime())) {
+			this.fail('INVALID_DATE', 'Invalid date value.', 'b0c12d68-4f6b-4d40-9e3d-749be7fa1101');
+		}
+		return parsed;
 	}
 
 	private parseSchedules(inputs: MoonScheduleInput[] | undefined, userId: string, sessionId: string): MoonSessionSchedule[] {
@@ -476,21 +533,47 @@ export class MoonArchiveService {
 
 	// ---- Sessions ----
 
+	private packCoverFile(file: MiDriveFile): MoonPackedCoverFile {
+		return {
+			id: file.id,
+			url: this.driveFileEntityService.getPublicUrl(file),
+			thumbnailUrl: this.driveFileEntityService.getThumbnailUrl(file),
+			name: file.name,
+			type: file.type,
+			size: file.size,
+			blurhash: file.blurhash,
+			isSensitive: file.isSensitive,
+		};
+	}
+
 	private async packSessions(sessions: MoonSession[], viewer: MiUser | null | undefined): Promise<MoonPackedSession[]> {
 		if (sessions.length === 0) return [];
 		const sessionIds = sessions.map(s => s.id);
 		const calendarIds = [...new Set(sessions.map(s => s.calendarId).filter((x): x is string => x != null))];
+		const coverFileIds = [...new Set(sessions.map(s => s.coverFileId).filter((x): x is string => x != null))];
+		const ownerIds = [...new Set(sessions.map(s => s.userId))];
 
-		const [calendars, schedules, entityTags] = await Promise.all([
+		const [calendars, schedules, entityTags, coverFiles, owners] = await Promise.all([
 			calendarIds.length > 0 ? this.calendarRepo.findBy({ id: In(calendarIds) }) : Promise.resolve([]),
 			this.scheduleRepo.find({ where: { sessionId: In(sessionIds) }, order: { startAt: 'ASC' } }),
 			this.entityTagRepo.find({ where: { entityType: 'session', entityId: In(sessionIds) } }),
+			coverFileIds.length > 0 ? this.db.getRepository(MiDriveFile).findBy({ id: In(coverFileIds) }) : Promise.resolve([]),
+			ownerIds.length > 0 ? this.db.getRepository(MiUser).find({
+				where: { id: In(ownerIds) },
+				select: { id: true, username: true, name: true },
+			}) : Promise.resolve([]),
 		]);
 
 		const tagIds = [...new Set(entityTags.map(et => et.tagId))];
 		const tags = tagIds.length > 0 ? await this.tagRepo.findBy({ id: In(tagIds) }) : [];
 
 		const calendarMap = new Map(calendars.map(c => [c.id, c]));
+		const coverFileMap = new Map(coverFiles.map(f => [f.id, this.packCoverFile(f)]));
+		const ownerMap = new Map<string, MoonPackedSessionOwner>(owners.map(u => [u.id, {
+			id: u.id,
+			username: u.username,
+			name: u.name,
+		}]));
 		const tagMap = new Map(tags.map(t => [t.id, this.packTag(t)]));
 		const schedulesBySession = new Map<string, MoonPackedSchedule[]>();
 		for (const sc of schedules) {
@@ -523,11 +606,16 @@ export class MoonArchiveService {
 			packed.push({
 				id: s.id,
 				userId: s.userId,
+				owner: ownerMap.get(s.userId) ?? null,
 				calendarId: s.calendarId,
 				visibility: s.visibility,
 				effectiveVisibility,
 				status: s.status,
 				system: s.system,
+				playStyle: s.playStyle ?? '',
+				participationRole: s.participationRole ?? '',
+				playedAt: s.playedAt ? s.playedAt.toISOString() : null,
+				playedEndAt: s.playedEndAt ? s.playedEndAt.toISOString() : null,
 				scenarioTitle: s.scenarioTitle,
 				kp: s.kp,
 				skp: s.skp,
@@ -539,6 +627,7 @@ export class MoonArchiveService {
 				memo: isOwner ? s.memo : null,
 				externalUrls: s.externalUrls ?? [],
 				coverFileId: s.coverFileId,
+				coverFile: s.coverFileId ? (coverFileMap.get(s.coverFileId) ?? null) : null,
 				noteId: s.noteId,
 				clipId: isOwner ? s.clipId : null,
 				tags: tagsBySession.get(s.id) ?? [],
@@ -550,14 +639,64 @@ export class MoonArchiveService {
 		return packed;
 	}
 
+	/** 公開設定（effectiveVisibility === 'public'）の卓報告のみ OGP データを返す。private / local は null。 */
+	public async getPublicSessionOgpData(sessionId: string): Promise<MoonPublicSessionOgpData | null> {
+		const session = await this.sessionRepo.findOneBy({ id: sessionId });
+		if (!session) return null;
+		const cal = session.calendarId ? await this.calendarRepo.findOneBy({ id: session.calendarId }) : null;
+		const effectiveVisibility = resolveEffectiveVisibility(session.visibility, cal?.visibility ?? null);
+		if (effectiveVisibility !== 'public') return null;
+
+		const [owner, profile, coverFile] = await Promise.all([
+			this.db.getRepository(MiUser).findOne({
+				where: { id: session.userId },
+				select: { id: true, username: true, name: true, avatarId: true },
+			}),
+			this.db.getRepository(MiUserProfile).findOneBy({ userId: session.userId }),
+			session.coverFileId ? this.db.getRepository(MiDriveFile).findOneBy({ id: session.coverFileId }) : Promise.resolve(null),
+		]);
+		if (!owner) return null;
+
+		let avatarUrl: string | null = null;
+		if (owner.avatarId) {
+			const avatarFile = await this.db.getRepository(MiDriveFile).findOneBy({ id: owner.avatarId });
+			if (avatarFile) {
+				avatarUrl = this.driveFileEntityService.getPublicUrl(avatarFile, 'avatar');
+			}
+		}
+
+		return {
+			id: session.id,
+			scenarioTitle: session.scenarioTitle,
+			system: session.system,
+			outcome: session.outcome,
+			quote: session.quote,
+			comment: session.comment,
+			coverImageUrl: coverFile ? this.driveFileEntityService.getPublicUrl(coverFile) : null,
+			coverIsSensitive: coverFile ? coverFile.isSensitive : false,
+			owner: {
+				id: owner.id,
+				username: owner.username,
+				name: owner.name,
+				avatarUrl,
+			},
+			profile,
+		};
+	}
+
 	public async listSessions(opts: {
 		ownerId: string;
 		viewer: MiUser | null | undefined;
 		status?: MoonSessionStatus;
 		calendarId?: string;
 		system?: string;
+		playStyle?: MoonSessionPlayStyle;
+		participationRole?: MoonSessionParticipationRole;
 		tagId?: string;
+		dateFrom?: string;
+		dateTo?: string;
 		query?: string;
+		sort?: MoonSessionSortOrder;
 		limit?: number;
 		offset?: number;
 	}): Promise<MoonPackedSession[]> {
@@ -566,9 +705,24 @@ export class MoonArchiveService {
 
 		const qb = this.sessionRepo.createQueryBuilder('s')
 			.where('s."userId" = :ownerId', { ownerId: opts.ownerId })
-			.orderBy('s."createdAt"', 'DESC')
-			.take(Math.min(Math.max(opts.limit ?? 50, 1), 100))
+			.take(Math.min(Math.max(opts.limit ?? 50, 1), 200))
 			.skip(Math.max(opts.offset ?? 0, 0));
+
+		switch (opts.sort ?? 'played_desc') {
+			case 'played_asc':
+				qb.orderBy('COALESCE(s."playedAt", s."createdAt")', 'ASC').addOrderBy('s."createdAt"', 'ASC');
+				break;
+			case 'created_desc':
+				qb.orderBy('s."createdAt"', 'DESC');
+				break;
+			case 'title_asc':
+				qb.orderBy('s."scenarioTitle"', 'ASC').addOrderBy('COALESCE(s."playedAt", s."createdAt")', 'DESC');
+				break;
+			case 'played_desc':
+			default:
+				qb.orderBy('COALESCE(s."playedAt", s."createdAt")', 'DESC').addOrderBy('s."createdAt"', 'DESC');
+				break;
+		}
 
 		if (!isOwner) {
 			if (isLocalViewer) {
@@ -581,9 +735,19 @@ export class MoonArchiveService {
 		if (opts.status) qb.andWhere('s.status = :status', { status: opts.status });
 		if (opts.calendarId) qb.andWhere('s."calendarId" = :calendarId', { calendarId: opts.calendarId });
 		if (opts.system?.trim()) qb.andWhere('s.system ILIKE :system', { system: `%${opts.system.trim().replace(/[\\%_]/g, '\\$&')}%` });
+		if (opts.playStyle) qb.andWhere('s."playStyle" = :playStyle', { playStyle: opts.playStyle });
+		if (opts.participationRole) qb.andWhere('s."participationRole" = :participationRole', { participationRole: opts.participationRole });
+		if (opts.dateFrom) {
+			const fromDate = this.parseOptionalDate(opts.dateFrom);
+			if (fromDate) qb.andWhere('COALESCE(s."playedAt", s."createdAt") >= :dateFrom', { dateFrom: fromDate });
+		}
+		if (opts.dateTo) {
+			const toDate = this.parseOptionalDate(opts.dateTo);
+			if (toDate) qb.andWhere('COALESCE(s."playedAt", s."createdAt") <= :dateTo', { dateTo: toDate });
+		}
 		if (opts.query?.trim()) {
 			const escaped = `%${opts.query.trim().replace(/[\\%_]/g, '\\$&')}%`;
-			qb.andWhere('(s."scenarioTitle" ILIKE :q OR s.system ILIKE :q OR s.kp ILIKE :q OR s.comment ILIKE :q)', { q: escaped });
+			qb.andWhere('(s."scenarioTitle" ILIKE :q OR s.system ILIKE :q OR s.kp ILIKE :q OR s.outcome ILIKE :q OR s.comment ILIKE :q)', { q: escaped });
 		}
 		if (opts.tagId) {
 			qb.andWhere('EXISTS (SELECT 1 FROM "moon_entity_tag" et WHERE et."entityType" = \'session\' AND et."entityId" = s.id AND et."tagId" = :tagId)', { tagId: opts.tagId });
@@ -606,6 +770,10 @@ export class MoonArchiveService {
 		visibility?: MoonArchiveVisibility;
 		status?: MoonSessionStatus;
 		system?: string;
+		playStyle?: MoonSessionPlayStyle;
+		participationRole?: MoonSessionParticipationRole;
+		playedAt?: string | null;
+		playedEndAt?: string | null;
 		scenarioTitle: string;
 		kp?: string | null;
 		skp?: string | null;
@@ -630,6 +798,12 @@ export class MoonArchiveService {
 			this.fail('SESSION_LIMIT_EXCEEDED', 'Session limit exceeded.', '4ef88fb0-92d2-4d3d-98f6-5c6449ff8118');
 		}
 
+		const playedAt = this.parseOptionalDate(input.playedAt);
+		const playedEndAt = this.parseOptionalDate(input.playedEndAt);
+		if (playedAt && playedEndAt && playedEndAt.getTime() < playedAt.getTime()) {
+			this.fail('INVALID_DATE', 'Played end date must be after start date.', '1f8e76c0-53ba-4982-9a38-ef1dbba41102');
+		}
+
 		const [calendar, coverFileId, clipId, noteId, tagIds] = await Promise.all([
 			this.assertOwnedCalendar(me.id, input.calendarId),
 			this.assertOwnedDriveFile(me.id, input.coverFileId),
@@ -649,6 +823,10 @@ export class MoonArchiveService {
 			visibility: input.visibility ?? calendar?.visibility ?? 'local',
 			status: input.status ?? (scheduleRows.length > 0 ? 'planned' : 'done'),
 			system: (input.system ?? '').trim().slice(0, 128),
+			playStyle: input.playStyle ?? '',
+			participationRole: input.participationRole ?? '',
+			playedAt: playedAt ?? scheduleRows[0]?.startAt ?? null,
+			playedEndAt: playedEndAt ?? scheduleRows[0]?.endAt ?? null,
 			scenarioTitle,
 			kp: input.kp?.trim().slice(0, 256) || null,
 			skp: input.skp?.trim().slice(0, 256) || null,
@@ -687,6 +865,10 @@ export class MoonArchiveService {
 		visibility?: MoonArchiveVisibility;
 		status?: MoonSessionStatus;
 		system?: string;
+		playStyle?: MoonSessionPlayStyle;
+		participationRole?: MoonSessionParticipationRole;
+		playedAt?: string | null;
+		playedEndAt?: string | null;
 		scenarioTitle?: string;
 		kp?: string | null;
 		skp?: string | null;
@@ -718,6 +900,13 @@ export class MoonArchiveService {
 		if (input.visibility !== undefined) session.visibility = input.visibility;
 		if (input.status !== undefined) session.status = input.status;
 		if (input.system !== undefined) session.system = input.system.trim().slice(0, 128);
+		if (input.playStyle !== undefined) session.playStyle = input.playStyle;
+		if (input.participationRole !== undefined) session.participationRole = input.participationRole;
+		if (input.playedAt !== undefined) session.playedAt = this.parseOptionalDate(input.playedAt);
+		if (input.playedEndAt !== undefined) session.playedEndAt = this.parseOptionalDate(input.playedEndAt);
+		if (session.playedAt && session.playedEndAt && session.playedEndAt.getTime() < session.playedAt.getTime()) {
+			this.fail('INVALID_DATE', 'Played end date must be after start date.', '1f8e76c0-53ba-4982-9a38-ef1dbba41102');
+		}
 		if (input.kp !== undefined) session.kp = input.kp?.trim().slice(0, 256) || null;
 		if (input.skp !== undefined) session.skp = input.skp?.trim().slice(0, 256) || null;
 		if (input.participants !== undefined) session.participants = sanitizeParticipants(input.participants);
@@ -800,7 +989,8 @@ export class MoonArchiveService {
 		if (!text) this.fail('EMPTY_REPORT_TEXT', 'Report text cannot be empty.', '0d822fd4-e65b-42a2-bc78-9d25f3db0a19');
 
 		const targetClipId = await this.assertOwnedClip(me.id, input.clipId ?? session.clipId);
-		const fileIds = input.attachCoverFile && session.coverFileId ? [session.coverFileId] : [];
+		const shouldAttachCover = input.attachCoverFile ?? true;
+		const fileIds = shouldAttachCover && session.coverFileId ? [session.coverFileId] : [];
 
 		const note = await this.noteCreateService.fetchAndCreate(me, {
 			createdAt: new Date(),

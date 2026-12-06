@@ -11,13 +11,32 @@ SPDX-License-Identifier: AGPL-3.0-only
 			{{ i18n.ts._moonArchive.sessionNotFound }}
 		</div>
 		<article v-else class="_panel" :class="$style.card">
+			<a
+				v-if="session.coverFile"
+				:href="session.coverFile.url"
+				target="_blank"
+				rel="noopener noreferrer"
+				:class="$style.coverWrap"
+			>
+				<img :src="session.coverFile.url" :alt="session.scenarioTitle" :class="$style.coverImg"/>
+			</a>
+
 			<div :class="$style.badges">
-				<span v-if="session.system" :class="$style.badge">{{ session.system }}</span>
+				<span v-if="session.system" :class="$style.badgeSystem">{{ session.system }}</span>
+				<span v-if="session.playStyle" :class="$style.badgeStyle">{{ playStyleLabel(session.playStyle) }}</span>
+				<span v-if="session.participationRole" :class="$style.badgeRole">{{ participationRoleLabel(session.participationRole) }}</span>
 				<span :class="$style.badge">{{ statusLabel(session.status) }}</span>
 				<span :class="$style.visBadge">{{ visibilityLabel(session.effectiveVisibility) }}</span>
 			</div>
 
 			<h2 :class="$style.title">「{{ session.scenarioTitle }}」</h2>
+
+			<div :class="$style.metaLine">
+				<span><i class="ti ti-clock"></i> {{ formatMoonSessionDateRange(session) }}</span>
+				<MkA v-if="session.owner" :to="`/@${session.owner.username}/sessions`" class="_link">
+					<i class="ti ti-user"></i> {{ session.owner.name || `@${session.owner.username}` }}
+				</MkA>
+			</div>
 
 			<div v-if="session.schedules.length > 0" :class="$style.metaLine">
 				<i class="ti ti-calendar"></i>
@@ -66,7 +85,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<MkA v-if="session.noteId" :to="`/notes/${session.noteId}`" class="_link">
 						<i class="ti ti-note"></i> {{ i18n.ts._moonArchive.openLinkedNote }}
 					</MkA>
-					<MkA to="/moon/sessions" class="_link">
+					<MkA v-if="session.owner && !isOwner" :to="`/@${session.owner.username}/sessions`" class="_link">
+						<i class="ti ti-list"></i> {{ i18n.ts._moonArchive.viewUserArchive }}
+					</MkA>
+					<MkA v-else to="/moon/sessions" class="_link">
 						<i class="ti ti-arrow-left"></i> {{ i18n.ts._moonArchive.backToList }}
 					</MkA>
 				</div>
@@ -85,6 +107,7 @@ import { misskeyApi } from '@/utility/misskey-api.js';
 import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
+import { formatMoonSessionDateRange } from './types.js';
 import type {
 	MoonArchiveVisibility,
 	MoonPackedCalendar,
@@ -92,6 +115,8 @@ import type {
 	MoonPackedSession,
 	MoonPackedTag,
 	MoonPackedTemplate,
+	MoonSessionParticipationRole,
+	MoonSessionPlayStyle,
 	MoonSessionStatus,
 } from './types.js';
 
@@ -118,6 +143,27 @@ function visibilityLabel(v: MoonArchiveVisibility): string {
 		case 'public': return i18n.ts._moonArchive.visibilityPublic;
 		case 'local': return i18n.ts._moonArchive.visibilityLocal;
 		case 'private': return i18n.ts._moonArchive.visibilityPrivate;
+	}
+}
+
+function playStyleLabel(ps: MoonSessionPlayStyle): string {
+	switch (ps) {
+		case 'voice': return i18n.ts._moonArchive.playStyleVoice;
+		case 'semi_text': return i18n.ts._moonArchive.playStyleSemiText;
+		case 'text': return i18n.ts._moonArchive.playStyleText;
+		case 'offline': return i18n.ts._moonArchive.playStyleOffline;
+		case 'other': return i18n.ts._moonArchive.playStyleOther;
+		default: return '';
+	}
+}
+
+function participationRoleLabel(role: MoonSessionParticipationRole): string {
+	switch (role) {
+		case 'pl': return i18n.ts._moonArchive.rolePl;
+		case 'gm': return i18n.ts._moonArchive.roleGm;
+		case 'skp': return i18n.ts._moonArchive.roleSkp;
+		case 'spectator': return i18n.ts._moonArchive.roleSpectator;
+		default: return '';
 	}
 }
 
@@ -199,17 +245,43 @@ definePage(() => ({
 	gap: 14px;
 }
 
+.coverWrap {
+	display: block;
+	overflow: hidden;
+	border-radius: 10px;
+	background: var(--MI_THEME-bg);
+}
+
+.coverImg {
+	display: block;
+	width: 100%;
+	max-height: 440px;
+	object-fit: cover;
+}
+
 .badges {
 	display: flex;
 	gap: 8px;
 	flex-wrap: wrap;
 }
 
-.badge, .visBadge {
+.badge, .visBadge, .badgeSystem, .badgeStyle, .badgeRole {
 	font-size: 0.8em;
 	padding: 2px 10px;
 	border-radius: 999px;
 	background: var(--MI_THEME-accentedBg);
+}
+
+.badgeSystem {
+	background: rgba(46, 160, 67, 0.22);
+}
+
+.badgeStyle {
+	background: rgba(137, 87, 229, 0.24);
+}
+
+.badgeRole {
+	background: rgba(187, 128, 9, 0.24);
 }
 
 .visBadge {

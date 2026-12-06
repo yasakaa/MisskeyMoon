@@ -5,6 +5,26 @@
 
 export type MoonArchiveVisibility = 'public' | 'local' | 'private';
 export type MoonSessionStatus = 'want' | 'planned' | 'ongoing' | 'done' | 'canceled';
+export type MoonSessionPlayStyle = '' | 'voice' | 'semi_text' | 'text' | 'offline' | 'other';
+export type MoonSessionParticipationRole = '' | 'pl' | 'gm' | 'skp' | 'spectator';
+export type MoonSessionSortOrder = 'played_desc' | 'played_asc' | 'created_desc' | 'title_asc';
+
+export type MoonPackedCoverFile = {
+	id: string;
+	url: string;
+	thumbnailUrl: string | null;
+	name: string;
+	type: string;
+	size: number;
+	blurhash: string | null;
+	isSensitive: boolean;
+};
+
+export type MoonPackedSessionOwner = {
+	id: string;
+	username: string;
+	name: string | null;
+};
 
 export type MoonSessionParticipant = {
 	role: string;
@@ -49,11 +69,16 @@ export type MoonPackedSchedule = {
 export type MoonPackedSession = {
 	id: string;
 	userId: string;
+	owner: MoonPackedSessionOwner | null;
 	calendarId: string | null;
 	visibility: MoonArchiveVisibility;
 	effectiveVisibility: MoonArchiveVisibility;
 	status: MoonSessionStatus;
 	system: string;
+	playStyle: MoonSessionPlayStyle;
+	participationRole: MoonSessionParticipationRole;
+	playedAt: string | null;
+	playedEndAt: string | null;
 	scenarioTitle: string;
 	kp: string | null;
 	skp: string | null;
@@ -65,6 +90,7 @@ export type MoonPackedSession = {
 	memo: string | null;
 	externalUrls: MoonExternalUrl[];
 	coverFileId: string | null;
+	coverFile: MoonPackedCoverFile | null;
 	noteId: string | null;
 	clipId: string | null;
 	tags: MoonPackedTag[];
@@ -189,3 +215,30 @@ export function renderMoonReportPreview(
 	}
 	return rendered;
 }
+
+export function formatMoonDateTimeShort(iso: string): string {
+	const d = new Date(iso);
+	if (Number.isNaN(d.getTime())) return '';
+	const pad = (n: number) => String(n).padStart(2, '0');
+	return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+export function formatMoonSessionDateRange(session: Pick<MoonPackedSession, 'playedAt' | 'playedEndAt' | 'schedules' | 'createdAt'>): string {
+	const startIso = session.playedAt ?? session.schedules[0]?.startAt ?? null;
+	if (!startIso) return formatMoonDateTimeShort(session.createdAt).slice(0, 10);
+	const endIso = session.playedEndAt ?? session.schedules[0]?.endAt ?? null;
+	const startStr = formatMoonDateTimeShort(startIso);
+	if (!endIso) return startStr;
+	const endStr = formatMoonDateTimeShort(endIso);
+	if (startStr.slice(0, 10) === endStr.slice(0, 10)) {
+		return `${startStr} → ${endStr.slice(11)}`;
+	}
+	return `${startStr} → ${endStr}`;
+}
+
+export function getMoonSessionPrimaryYear(session: Pick<MoonPackedSession, 'playedAt' | 'schedules' | 'createdAt'>): number {
+	const iso = session.playedAt ?? session.schedules[0]?.startAt ?? session.createdAt;
+	const d = new Date(iso);
+	return Number.isNaN(d.getTime()) ? new Date().getFullYear() : d.getFullYear();
+}
+
