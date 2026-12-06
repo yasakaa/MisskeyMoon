@@ -105,7 +105,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<div :class="$style.hint">{{ i18n.ts._moonArchive.detailImagesLimitHint }}</div>
 					<div v-if="detailFiles.length > 0" :class="$style.detailGrid">
 						<div v-for="(df, idx) in detailFiles" :key="df.id" class="_panel" :class="$style.detailItem">
-							<img :src="df.thumbnailUrl ?? df.url" :alt="df.name" :class="$style.detailThumb"/>
+							<div :class="$style.detailThumbWrap">
+								<img
+									:src="df.thumbnailUrl ?? df.url"
+									:alt="df.name"
+									:class="[$style.detailThumb, df.isSensitive ? $style.detailBlurred : null]"
+								/>
+								<span v-if="df.isSensitive" :class="$style.detailBlurBadge">
+									<i class="ti ti-eye-off"></i>
+								</span>
+							</div>
 							<div :class="$style.imgMetaRow" style="padding: 6px 8px;">
 								<span>{{ Math.max(1, Math.round(df.size / 1024)) }} KB</span>
 								<div style="display: inline-flex; gap: 3px;">
@@ -113,6 +122,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 									<MkButton inline :disabled="idx === detailFiles.length - 1" @click="moveDetail(idx, 1)"><i class="ti ti-arrow-right"></i></MkButton>
 									<MkButton inline danger @click="detailFiles.splice(idx, 1)"><i class="ti ti-trash"></i></MkButton>
 								</div>
+							</div>
+							<div :class="$style.detailSpoilerRow">
+								<MkSwitch :modelValue="df.isSensitive" @update:modelValue="val => toggleDetailSensitive(df, Boolean(val))">
+									<template #label>{{ i18n.ts._moonArchive.spoilerBlurToggle }}</template>
+								</MkSwitch>
 							</div>
 						</div>
 					</div>
@@ -210,6 +224,7 @@ import MkButton from '@/components/MkButton.vue';
 import MkInput from '@/components/MkInput.vue';
 import MkTextarea from '@/components/MkTextarea.vue';
 import MkSelect from '@/components/MkSelect.vue';
+import MkSwitch from '@/components/MkSwitch.vue';
 import MkFolder from '@/components/MkFolder.vue';
 import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
@@ -429,6 +444,18 @@ function moveDetail(idx: number, delta: number) {
 	detailFiles.value = list;
 }
 
+async function toggleDetailSensitive(df: MoonPackedCoverFile, next: boolean) {
+	try {
+		await misskeyApi('drive/files/update', {
+			fileId: df.id,
+			isSensitive: next,
+		});
+		df.isSensitive = next;
+	} catch (err: any) {
+		await os.alert({ type: 'error', text: err?.message ?? String(err) });
+	}
+}
+
 function moveProfileField(idx: number, delta: number) {
 	const target = idx + delta;
 	if (target < 0 || target >= profileFields.value.length) return;
@@ -598,7 +625,7 @@ async function save() {
 
 .detailGrid {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
 	gap: 10px;
 }
 
@@ -607,11 +634,40 @@ async function save() {
 	overflow: hidden;
 }
 
+.detailThumbWrap {
+	position: relative;
+	overflow: hidden;
+	background: var(--MI_THEME-bg);
+}
+
 .detailThumb {
 	width: 100%;
 	aspect-ratio: 16 / 10;
 	object-fit: cover;
 	display: block;
+	transition: filter 0.15s ease;
+}
+
+.detailBlurred {
+	filter: blur(12px);
+	transform: scale(1.06);
+}
+
+.detailBlurBadge {
+	position: absolute;
+	top: 6px;
+	left: 6px;
+	padding: 2px 6px;
+	border-radius: 6px;
+	background: rgba(0, 0, 0, 0.72);
+	color: #fff;
+	font-size: 0.8em;
+}
+
+.detailSpoilerRow {
+	padding: 4px 8px 8px;
+	border-top: 1px solid var(--MI_THEME-divider);
+	font-size: 0.8em;
 }
 
 .mdPreview {

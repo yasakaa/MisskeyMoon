@@ -3680,3 +3680,8 @@ _moonArchive:
   sortCharUpdatedDesc: "Updated (newest)"
   sortCharNameAsc: "Name"
   sessionCountUnit: "sessions"
+  spoilerBlurToggle: "Spoiler blur"
+  spoilerImageHidden: "Spoiler / Hidden image"
+  clickToReveal: "Click to reveal"
+  hideAgain: "Hide"
+  quickCreateCharacter: "Create new character"

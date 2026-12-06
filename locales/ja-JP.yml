@@ -3822,3 +3822,8 @@ _moonArchive:
   sortCharUpdatedDesc: "更新が新しい順"
   sortCharNameAsc: "名前順"
   sessionCountUnit: "卓"
+  spoilerBlurToggle: "ワンクッション（ぼかし）"
+  spoilerImageHidden: "ネタバレ・ワンクッション画像"
+  clickToReveal: "クリックで表示"
+  hideAgain: "隠す"
+  quickCreateCharacter: "新規キャラクターを作成"

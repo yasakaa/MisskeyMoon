@@ -65,16 +65,36 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<div v-if="character.detailFiles.length > 0" :class="$style.section">
 					<div :class="$style.sectionTitle">{{ i18n.ts._moonArchive.detailImages }}</div>
 					<div :class="$style.detailGallery">
-						<a
-							v-for="df in character.detailFiles"
-							:key="df.id"
-							:href="df.url"
-							target="_blank"
-							rel="noopener noreferrer"
-							:class="$style.detailGalleryItem"
-						>
-							<img :src="df.thumbnailUrl ?? df.url" :alt="df.name" loading="lazy" :class="$style.detailGalleryImg"/>
-						</a>
+						<div v-for="df in character.detailFiles" :key="df.id" :class="$style.detailGalleryItem">
+							<button
+								v-if="df.isSensitive && !revealedFileIds.has(df.id)"
+								type="button"
+								class="_button"
+								:class="$style.spoilerCoverBtn"
+								@click="revealImage(df.id)"
+							>
+								<img :src="df.thumbnailUrl ?? df.url" :alt="df.name" loading="lazy" :class="[$style.detailGalleryImg, $style.detailBlurred]"/>
+								<span :class="$style.spoilerOverlay">
+									<i class="ti ti-eye-off" style="font-size: 1.5em;"></i>
+									<strong>{{ i18n.ts._moonArchive.spoilerImageHidden }}</strong>
+									<span :class="$style.spoilerSub">{{ i18n.ts._moonArchive.clickToReveal }}</span>
+								</span>
+							</button>
+							<template v-else>
+								<a :href="df.url" target="_blank" rel="noopener noreferrer" :class="$style.detailGalleryLink">
+									<img :src="df.thumbnailUrl ?? df.url" :alt="df.name" loading="lazy" :class="$style.detailGalleryImg"/>
+								</a>
+								<button
+									v-if="df.isSensitive"
+									type="button"
+									class="_button"
+									:class="$style.rehideBtn"
+									@click="hideImage(df.id)"
+								>
+									<i class="ti ti-eye-off"></i> {{ i18n.ts._moonArchive.hideAgain }}
+								</button>
+							</template>
+						</div>
 					</div>
 				</div>
 
@@ -172,7 +192,21 @@ const props = defineProps<{
 
 const loading = ref(true);
 const character = ref<MoonPackedCharacterDetail | null>(null);
+const revealedFileIds = ref<Set<string>>(new Set());
 const isOwner = computed(() => $i != null && character.value != null && character.value.userId === $i.id);
+
+function revealImage(id: string) {
+	const next = new Set(revealedFileIds.value);
+	next.add(id);
+	revealedFileIds.value = next;
+}
+
+function hideImage(id: string) {
+	const next = new Set(revealedFileIds.value);
+	next.delete(id);
+	revealedFileIds.value = next;
+}
+
 const renderedBio = computed(() => renderMoonMarkdown(character.value?.bioMarkdown));
 
 const heroStyle = computed(() => {
@@ -447,10 +481,15 @@ definePage(() => ({
 }
 
 .detailGalleryItem {
+	position: relative;
 	display: block;
 	overflow: hidden;
 	border-radius: 8px;
 	background: var(--MI_THEME-bg);
+}
+
+.detailGalleryLink {
+	display: block;
 }
 
 .detailGalleryImg {
@@ -458,6 +497,53 @@ definePage(() => ({
 	aspect-ratio: 16 / 10;
 	object-fit: cover;
 	display: block;
+}
+
+.detailBlurred {
+	filter: blur(22px);
+	transform: scale(1.1);
+}
+
+.spoilerCoverBtn {
+	position: relative;
+	display: block;
+	width: 100%;
+	padding: 0;
+	overflow: hidden;
+}
+
+.spoilerOverlay {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+	padding: 12px;
+	background: rgba(0, 0, 0, 0.56);
+	color: #fff;
+	font-size: 0.85em;
+	text-align: center;
+}
+
+.spoilerSub {
+	font-size: 0.88em;
+	opacity: 0.85;
+}
+
+.rehideBtn {
+	position: absolute;
+	top: 6px;
+	right: 6px;
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 3px 8px;
+	border-radius: 6px;
+	background: rgba(0, 0, 0, 0.68);
+	color: #fff;
+	font-size: 0.78em;
 }
 
 .memoText {

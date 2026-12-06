@@ -14312,5 +14312,25 @@ export interface Locale extends ILocale {
          * 卓
          */
         "sessionCountUnit": string;
+        /**
+         * ワンクッション（ぼかし）
+         */
+        "spoilerBlurToggle": string;
+        /**
+         * ネタバレ・ワンクッション画像
+         */
+        "spoilerImageHidden": string;
+        /**
+         * クリックで表示
+         */
+        "clickToReveal": string;
+        /**
+         * 隠す
+         */
+        "hideAgain": string;
+        /**
+         * 新規キャラクターを作成
+         */
+        "quickCreateCharacter": string;
     };
 }

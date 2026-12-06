@@ -100,7 +100,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<div :class="$style.coverHint">{{ i18n.ts._moonArchive.detailImagesLimitHint }}</div>
 					<div v-if="detailFiles.length > 0" :class="$style.detailImagesGrid">
 						<div v-for="(df, idx) in detailFiles" :key="df.id" :class="$style.detailImageItem" class="_panel">
-							<img :src="df.thumbnailUrl ?? df.url" :alt="df.name" :class="$style.detailImageThumb"/>
+							<div :class="$style.detailThumbWrap">
+								<img
+									:src="df.thumbnailUrl ?? df.url"
+									:alt="df.name"
+									:class="[$style.detailImageThumb, df.isSensitive ? $style.detailImageBlurred : null]"
+								/>
+								<span v-if="df.isSensitive" :class="$style.detailBlurBadge">
+									<i class="ti ti-eye-off"></i>
+								</span>
+							</div>
 							<div :class="$style.detailImageMeta">
 								<span>{{ Math.max(1, Math.round(df.size / 1024)) }} KB</span>
 								<div :class="$style.detailImageBtns">
@@ -108,6 +117,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 									<MkButton inline :disabled="idx === detailFiles.length - 1" @click="moveDetailImage(idx, 1)"><i class="ti ti-arrow-right"></i></MkButton>
 									<MkButton inline danger @click="removeDetailImage(idx)"><i class="ti ti-trash"></i></MkButton>
 								</div>
+							</div>
+							<div :class="$style.detailSpoilerRow">
+								<MkSwitch :modelValue="df.isSensitive" @update:modelValue="val => toggleDetailImageSensitive(df, Boolean(val))">
+									<template #label>{{ i18n.ts._moonArchive.spoilerBlurToggle }}</template>
+								</MkSwitch>
 							</div>
 						</div>
 					</div>
@@ -159,6 +173,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 							</MkButton>
 						</div>
 					</template>
+					<div>
+						<MkButton inline @click="openQuickCreateCharacter">
+							<i class="ti ti-user-plus"></i> {{ i18n.ts._moonArchive.quickCreateCharacter }}
+						</MkButton>
+					</div>
 				</div>
 			</MkFolder>
 
@@ -404,7 +423,8 @@ const playedEndAtLocal = ref(toLocalInput(props.session?.playedEndAt ?? null, fa
 const coverFileId = ref<string | null>(props.session?.coverFileId ?? null);
 const coverFile = ref<MoonPackedCoverFile | null>(props.session?.coverFile ?? null);
 const detailFiles = ref<MoonPackedCoverFile[]>((props.session?.detailFiles ?? []).map(f => ({ ...f })));
-const availableCharacters = computed(() => props.characters ?? []);
+const localCharacters = ref<MoonPackedCharacter[]>([...(props.characters ?? [])]);
+const availableCharacters = computed(() => localCharacters.value);
 const characterLinks = ref<{ characterId: string; roleLabel: string }[]>(
 	(props.session?.characters ?? []).map(c => ({
 		characterId: c.characterId,
@@ -750,6 +770,33 @@ function removeDetailImage(idx: number) {
 	detailFiles.value.splice(idx, 1);
 }
 
+async function toggleDetailImageSensitive(df: MoonPackedCoverFile, next: boolean) {
+	try {
+		await misskeyApi('drive/files/update', {
+			fileId: df.id,
+			isSensitive: next,
+		});
+		df.isSensitive = next;
+	} catch (err: any) {
+		await os.alert({ type: 'error', text: err?.message ?? String(err) });
+	}
+}
+
+async function openQuickCreateCharacter() {
+	const { dispose } = await os.popupAsyncWithDialog(import('./character-editor-dialog.vue').then(x => x.default), {
+		character: null,
+		tags: props.tags,
+	}, {
+		saved: (created: MoonPackedCharacter) => {
+			localCharacters.value = [created, ...localCharacters.value];
+			if (!characterLinks.value.some(cl => cl.characterId === created.id)) {
+				characterLinks.value.push({ characterId: created.id, roleLabel: '' });
+			}
+		},
+		closed: () => dispose(),
+	});
+}
+
 function findCharacter(id: string): MoonPackedCharacter | undefined {
 	return availableCharacters.value.find(c => c.id === id);
 }
@@ -988,7 +1035,7 @@ async function saveAndPost() {
 
 .detailImagesGrid {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
 	gap: 10px;
 }
 
@@ -999,12 +1046,41 @@ async function saveAndPost() {
 	flex-direction: column;
 }
 
+.detailThumbWrap {
+	position: relative;
+	overflow: hidden;
+	background: var(--MI_THEME-bg);
+}
+
 .detailImageThumb {
 	width: 100%;
 	aspect-ratio: 16 / 10;
 	object-fit: cover;
 	display: block;
 	background: var(--MI_THEME-bg);
+	transition: filter 0.15s ease;
+}
+
+.detailImageBlurred {
+	filter: blur(12px);
+	transform: scale(1.06);
+}
+
+.detailBlurBadge {
+	position: absolute;
+	top: 6px;
+	left: 6px;
+	padding: 2px 6px;
+	border-radius: 6px;
+	background: rgba(0, 0, 0, 0.72);
+	color: #fff;
+	font-size: 0.8em;
+}
+
+.detailSpoilerRow {
+	padding: 4px 8px 8px;
+	border-top: 1px solid var(--MI_THEME-divider);
+	font-size: 0.8em;
 }
 
 .detailImageMeta {

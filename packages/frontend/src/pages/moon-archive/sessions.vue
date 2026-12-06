@@ -846,6 +846,7 @@ async function openEditor(session?: MoonPackedSession) {
 		characters: characters.value,
 	}, {
 		saved: () => {
+			fetchMeta();
 			fetchSessions();
 		},
 		closed: () => dispose(),
