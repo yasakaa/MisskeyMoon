@@ -45,6 +45,7 @@ export const paramDef = {
 		age: { type: 'integer', minimum: -100000, maximum: 1000000, nullable: true },
 		heightCm: { type: 'number', minimum: 0, maximum: 100000, nullable: true },
 		weightKg: { type: 'number', minimum: 0, maximum: 1000000, nullable: true },
+		birthdayYear: { type: 'integer', minimum: -100000, maximum: 100000, nullable: true },
 		birthdayMonth: { type: 'integer', minimum: 1, maximum: 12, nullable: true },
 		birthdayDay: { type: 'integer', minimum: 1, maximum: 31, nullable: true },
 		showBirthdayOnCalendar: { type: 'boolean' },

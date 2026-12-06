@@ -97,6 +97,7 @@ export type MoonPackedCharacter = {
 	age: number | null;
 	heightCm: number | null;
 	weightKg: number | null;
+	birthdayYear: number | null;
 	birthdayMonth: number | null;
 	birthdayDay: number | null;
 	showBirthdayOnCalendar: boolean;
@@ -376,9 +377,66 @@ export function formatMoonArcanaLabel(arcanaId: string, position: MoonCharacterA
 	return base;
 }
 
-export function formatMoonBirthday(month: number | null, day: number | null): string {
+export function formatMoonBirthday(month: number | null, day: number | null, year?: number | null): string {
 	if (month == null || day == null) return '';
+	if (year != null) return `${year}/${month}/${day}`;
 	return `${month}/${day}`;
+}
+
+export type MoonZodiacInfo = {
+	symbol: string;
+	key:
+		| 'zodiacAries'
+		| 'zodiacTaurus'
+		| 'zodiacGemini'
+		| 'zodiacCancer'
+		| 'zodiacLeo'
+		| 'zodiacVirgo'
+		| 'zodiacLibra'
+		| 'zodiacScorpio'
+		| 'zodiacSagittarius'
+		| 'zodiacCapricorn'
+		| 'zodiacAquarius'
+		| 'zodiacPisces';
+};
+
+export function getWesternZodiac(month: number | null, day: number | null): MoonZodiacInfo | null {
+	if (month == null || day == null || month < 1 || month > 12 || day < 1 || day > 31) return null;
+	const md = month * 100 + day;
+	if (md >= 321 && md <= 419) return { symbol: '♈', key: 'zodiacAries' };
+	if (md >= 420 && md <= 520) return { symbol: '♉', key: 'zodiacTaurus' };
+	if (md >= 521 && md <= 621) return { symbol: '♊', key: 'zodiacGemini' };
+	if (md >= 622 && md <= 722) return { symbol: '♋', key: 'zodiacCancer' };
+	if (md >= 723 && md <= 822) return { symbol: '♌', key: 'zodiacLeo' };
+	if (md >= 823 && md <= 922) return { symbol: '♍', key: 'zodiacVirgo' };
+	if (md >= 923 && md <= 1023) return { symbol: '♎', key: 'zodiacLibra' };
+	if (md >= 1024 && md <= 1122) return { symbol: '♏', key: 'zodiacScorpio' };
+	if (md >= 1123 && md <= 1221) return { symbol: '♐', key: 'zodiacSagittarius' };
+	if (md >= 1222 || md <= 119) return { symbol: '♑', key: 'zodiacCapricorn' };
+	if (md >= 120 && md <= 218) return { symbol: '♒', key: 'zodiacAquarius' };
+	return { symbol: '♓', key: 'zodiacPisces' };
+}
+
+export type MoonCharacterCardRatio = '1:1' | '4:5' | '16:9';
+
+const STORAGE_CHAR_CARD_RATIO = 'moonArchive:charCardRatio';
+
+export function getSavedCharacterCardRatio(): MoonCharacterCardRatio {
+	try {
+		const raw = window.localStorage.getItem(STORAGE_CHAR_CARD_RATIO);
+		if (raw === '1:1' || raw === '4:5' || raw === '16:9') return raw;
+	} catch {
+		// ignore storage errors
+	}
+	return '4:5';
+}
+
+export function saveCharacterCardRatio(ratio: MoonCharacterCardRatio): void {
+	try {
+		window.localStorage.setItem(STORAGE_CHAR_CARD_RATIO, ratio);
+	} catch {
+		// ignore storage errors
+	}
 }
 
 const STORAGE_LAST_SESSION_VIS = 'moonArchive:lastSessionVisibility';

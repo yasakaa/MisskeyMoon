@@ -38,11 +38,19 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<h2 :class="$style.name">{{ character.name }}</h2>
 						<p v-if="character.summary" :class="$style.summary">{{ character.summary }}</p>
 
-						<div v-if="character.themeColor" :class="$style.colorChipRow">
+						<button
+							v-if="character.themeColor"
+							type="button"
+							class="_button"
+							:class="$style.colorChipRow"
+							:title="i18n.ts._moonArchive.copyColorCode"
+							@click="copyThemeColor"
+						>
 							<span :class="$style.colorSwatch" :style="{ background: character.themeColor }"></span>
 							<span :class="$style.colorLabel">{{ i18n.ts._moonArchive.imageColor }}:</span>
 							<code :class="$style.colorCode">{{ character.themeColor }}</code>
-						</div>
+							<i class="ti ti-copy" style="opacity: 0.7;"></i>
+						</button>
 
 						<div v-if="character.alignment || character.arcana" :class="$style.traitBadges">
 							<span v-if="character.alignment" :class="$style.badgeAlign">
@@ -74,6 +82,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 									<i v-if="character.notifyBirthday" class="ti ti-bell" :title="i18n.ts._moonArchive.notifyBirthday"></i>
 								</dd>
 							</div>
+							<div v-if="zodiacText" :class="$style.specBox">
+								<dt>{{ i18n.ts._moonArchive.zodiac }}</dt>
+								<dd>{{ zodiacText }}</dd>
+							</div>
 						</dl>
 
 						<div v-if="character.owner" :class="$style.ownerLine">
@@ -94,10 +106,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</dl>
 				</div>
 
-				<div v-if="renderedBio" :class="$style.section">
+				<div v-if="character.bioMarkdown" :class="$style.section">
 					<div :class="$style.sectionTitle">{{ i18n.ts._moonArchive.bioMarkdown }}</div>
-					<!-- eslint-disable-next-line vue/no-v-html -->
-					<div :class="$style.mdBody" v-html="renderedBio"></div>
+					<MoonRichText :text="character.bioMarkdown"/>
 				</div>
 
 				<!-- CW-style Spoiler Memo -->
@@ -113,8 +124,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 								{{ spoilerOpen ? i18n.ts._moonArchive.spoilerHideBtn : i18n.ts._moonArchive.spoilerRevealBtn }}
 							</MkButton>
 						</div>
-						<!-- eslint-disable-next-line vue/no-v-html -->
-						<div v-if="spoilerOpen" :class="[$style.mdBody, $style.cwBody]" v-html="renderedSpoilerBody"></div>
+						<div v-if="spoilerOpen" :class="$style.cwBody">
+							<MoonRichText :text="character.spoilerBody"/>
+						</div>
 					</div>
 				</div>
 
@@ -231,11 +243,12 @@ import MkButton from '@/components/MkButton.vue';
 import MkFolder from '@/components/MkFolder.vue';
 import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
 import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
-import { renderMoonMarkdown } from './markdown-lite.js';
-import { formatMoonArcanaLabel, formatMoonBirthday, formatMoonSessionDateRange } from './types.js';
+import MoonRichText from './MoonRichText.vue';
+import { formatMoonArcanaLabel, formatMoonBirthday, formatMoonSessionDateRange, getWesternZodiac } from './types.js';
 import type {
 	MoonArchiveVisibility,
 	MoonCharacterAlignment,
@@ -266,10 +279,19 @@ function hideImage(id: string) {
 	revealedFileIds.value = next;
 }
 
-const renderedBio = computed(() => renderMoonMarkdown(character.value?.bioMarkdown));
-const renderedSpoilerBody = computed(() => renderMoonMarkdown(character.value?.spoilerBody));
+const birthdayText = computed(() => character.value ? formatMoonBirthday(character.value.birthdayMonth, character.value.birthdayDay, character.value.birthdayYear) : '');
 
-const birthdayText = computed(() => character.value ? formatMoonBirthday(character.value.birthdayMonth, character.value.birthdayDay) : '');
+const zodiacText = computed(() => {
+	if (!character.value) return '';
+	const z = getWesternZodiac(character.value.birthdayMonth, character.value.birthdayDay);
+	return z ? `${z.symbol} ${i18n.ts._moonArchive[z.key]}` : '';
+});
+
+function copyThemeColor() {
+	if (!character.value?.themeColor) return;
+	copyToClipboard(character.value.themeColor);
+	os.success();
+}
 
 const hasSpecs = computed(() => Boolean(
 	character.value && (

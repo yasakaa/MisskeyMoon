@@ -238,25 +238,36 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</MkFolder>
 
 			<MkInput v-model="outcome" placeholder="例: 8生還、4ロスト、4消息不明">
-				<template #label>{{ i18n.ts._moonArchive.outcome }}</template>
+				<template #label>{{ i18n.ts._moonArchive.outcome }} ({{ outcome.length }} / 512)</template>
 			</MkInput>
 
 			<MkInput v-model="quote" :placeholder="i18n.ts._moonArchive.highlightPlaceholder">
-				<template #label>{{ i18n.ts._moonArchive.highlightText }}</template>
+				<template #label>{{ i18n.ts._moonArchive.highlightText }} ({{ quote.length }} / 4000)</template>
 			</MkInput>
 
-			<MkTextarea v-model="comment">
-				<template #label>{{ i18n.ts._moonArchive.comment }}</template>
-			</MkTextarea>
+			<div class="_gaps_s">
+				<div :class="$style.fieldHeaderRow">
+					<span :class="$style.fieldLabel" style="margin-bottom: 0;">{{ i18n.ts._moonArchive.comment }}</span>
+					<span :class="$style.charCount">{{ comment.length }} / 20000</span>
+				</div>
+				<MoonFormatToolbar @insert="snippet => appendComment(snippet)"/>
+				<MkTextarea v-model="comment"/>
+			</div>
 
 			<MkFolder>
 				<template #label>{{ i18n.ts._moonArchive.spoilerAndMemo }}</template>
 				<div class="_gaps_s">
-					<MkTextarea v-model="spoilerComment">
-						<template #label>{{ i18n.ts._moonArchive.spoilerComment }}</template>
-					</MkTextarea>
+					<div :class="$style.guidelineNotice">
+						<i class="ti ti-alert-triangle"></i> {{ i18n.ts._moonArchive.spoilerGuidelineNotice }}
+					</div>
+					<div :class="$style.fieldHeaderRow">
+						<span :class="$style.fieldLabel" style="margin-bottom: 0;">{{ i18n.ts._moonArchive.spoilerComment }}</span>
+						<span :class="$style.charCount">{{ spoilerComment.length }} / 20000</span>
+					</div>
+					<MoonFormatToolbar @insert="snippet => appendSpoilerComment(snippet)"/>
+					<MkTextarea v-model="spoilerComment"/>
 					<MkTextarea v-model="memo">
-						<template #label>{{ i18n.ts._moonArchive.privateMemo }}</template>
+						<template #label>{{ i18n.ts._moonArchive.privateMemo }} ({{ memo.length }} / 20000)</template>
 					</MkTextarea>
 				</div>
 			</MkFolder>
@@ -356,6 +367,7 @@ import {
 	MOON_ALLOWED_IMAGE_TYPES,
 	MOON_MAX_IMAGE_BYTES,
 } from './image-compress.js';
+import MoonFormatToolbar from './MoonFormatToolbar.vue';
 import {
 	DEFAULT_MOON_REPORT_TEMPLATE,
 	getSavedDefaultVisibility,
@@ -475,6 +487,15 @@ const quote = ref(props.session?.quote ?? '');
 const comment = ref(props.session?.comment ?? '');
 const spoilerComment = ref(props.session?.spoilerComment ?? '');
 const memo = ref(props.session?.memo ?? '');
+
+function appendComment(snippet: string) {
+	comment.value = comment.value ? `${comment.value}${snippet}` : snippet.replace(/^\n/, '');
+}
+
+function appendSpoilerComment(snippet: string) {
+	spoilerComment.value = spoilerComment.value ? `${spoilerComment.value}${snippet}` : snippet.replace(/^\n/, '');
+}
+
 const externalUrls = ref<MoonExternalUrl[]>(
 	(props.session?.externalUrls ?? []).map(u => ({ ...u })),
 );
@@ -1139,6 +1160,27 @@ async function saveAndPost() {
 	font-size: 0.85em;
 	opacity: 0.8;
 	margin-bottom: 6px;
+}
+
+.fieldHeaderRow {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 8px;
+}
+
+.charCount {
+	font-size: 0.78em;
+	opacity: 0.7;
+	font-variant-numeric: tabular-nums;
+}
+
+.guidelineNotice {
+	font-size: 0.82em;
+	padding: 8px 10px;
+	border-radius: 8px;
+	background: rgba(187, 128, 9, 0.16);
+	border: 1px solid rgba(187, 128, 9, 0.35);
 }
 
 .tagList {

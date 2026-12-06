@@ -14241,7 +14241,7 @@ export interface Locale extends ILocale {
          */
         "addProfileField": string;
         /**
-         * 詳細プロフィール・設定（Markdown / 表形式対応）
+         * 詳細プロフィール・設定（MFM・カスタム絵文字・表形式対応）
          */
         "bioMarkdown": string;
         /**
@@ -14249,7 +14249,7 @@ export interface Locale extends ILocale {
          * | 項目 | 内容 |
          * | --- | --- |
          * | 出身 | 東京 |
-         * | 特徴 | ...
+         * | 特徴 | **太字**やカスタム絵文字も使えます |
          */
         "bioMarkdownPlaceholder": string;
         /**
@@ -14492,5 +14492,109 @@ export interface Locale extends ILocale {
          * 誕生日順（12月→1月）
          */
         "sortBirthdayDesc": string;
+        /**
+         * 西暦（不明なら空欄）
+         */
+        "birthdayYear": string;
+        /**
+         * 不明
+         */
+        "birthdayYearPlaceholder": string;
+        /**
+         * ※西暦が空欄でも、カレンダーや通知では毎年の誕生日として扱われます。
+         */
+        "birthdayAnnualHint": string;
+        /**
+         * 星座
+         */
+        "zodiac": string;
+        /**
+         * 牡羊座
+         */
+        "zodiacAries": string;
+        /**
+         * 牡牛座
+         */
+        "zodiacTaurus": string;
+        /**
+         * 双子座
+         */
+        "zodiacGemini": string;
+        /**
+         * 蟹座
+         */
+        "zodiacCancer": string;
+        /**
+         * 獅子座
+         */
+        "zodiacLeo": string;
+        /**
+         * 乙女座
+         */
+        "zodiacVirgo": string;
+        /**
+         * 天秤座
+         */
+        "zodiacLibra": string;
+        /**
+         * 蠍座
+         */
+        "zodiacScorpio": string;
+        /**
+         * 射手座
+         */
+        "zodiacSagittarius": string;
+        /**
+         * 山羊座
+         */
+        "zodiacCapricorn": string;
+        /**
+         * 水瓶座
+         */
+        "zodiacAquarius": string;
+        /**
+         * 魚座
+         */
+        "zodiacPisces": string;
+        /**
+         * 画像比率
+         */
+        "cardRatioLabel": string;
+        /**
+         * カラーコードをコピー
+         */
+        "copyColorCode": string;
+        /**
+         * ※シナリオ情報やネタバレについては、シナリオ規約を守って記載するようにしてください。
+         */
+        "spoilerGuidelineNotice": string;
+        /**
+         * 表を挿入
+         */
+        "fmtTable": string;
+        /**
+         * 太字
+         */
+        "fmtBold": string;
+        /**
+         * 斜体
+         */
+        "fmtItalic": string;
+        /**
+         * 打消し
+         */
+        "fmtStrike": string;
+        /**
+         * 引用
+         */
+        "fmtQuote": string;
+        /**
+         * ぼかし
+         */
+        "fmtBlur": string;
+        /**
+         * 絵文字
+         */
+        "fmtEmoji": string;
     };
 }

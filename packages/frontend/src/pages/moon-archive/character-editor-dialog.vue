@@ -111,15 +111,22 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<template #label>{{ i18n.ts._moonArchive.weightKg }}</template>
 						</MkInput>
 					</div>
-					<div :class="$style.grid2">
-						<MkSelect v-model="birthdayMonthStr" :items="monthSelectDef">
+					<div :class="$style.birthdayRow">
+						<MkInput v-model="birthdayYearStr" type="text" :placeholder="i18n.ts._moonArchive.birthdayYearPlaceholder" style="width: 120px;">
+							<template #label>{{ i18n.ts._moonArchive.birthdayYear }}</template>
+						</MkInput>
+						<MkInput v-model="birthdayMonthStr" type="text" placeholder="1〜12" style="width: 90px;">
 							<template #label>{{ i18n.ts._moonArchive.birthdayMonth }}</template>
-						</MkSelect>
-						<MkSelect v-model="birthdayDayStr" :items="daySelectDef">
+						</MkInput>
+						<MkInput v-model="birthdayDayStr" type="text" placeholder="1〜31" style="width: 90px;">
 							<template #label>{{ i18n.ts._moonArchive.birthdayDay }}</template>
-						</MkSelect>
+						</MkInput>
+						<span v-if="liveZodiacLabel" :class="$style.zodiacChip">
+							{{ liveZodiacLabel }}
+						</span>
 					</div>
-					<div v-if="birthdayMonthStr && birthdayDayStr" :class="$style.birthdayToggles">
+					<div :class="$style.hint">{{ i18n.ts._moonArchive.birthdayAnnualHint }}</div>
+					<div v-if="parsedBirthMonth != null && parsedBirthDay != null" :class="$style.birthdayToggles">
 						<MkSwitch v-model="showBirthdayOnCalendar">
 							<template #label>{{ i18n.ts._moonArchive.showBirthdayOnCalendar }}</template>
 						</MkSwitch>
@@ -194,15 +201,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 			</MkFolder>
 
-			<!-- Markdown Bio -->
+			<!-- MFM + Table Bio -->
 			<div class="_gaps_s">
-				<MkTextarea v-model="bioMarkdown" :placeholder="i18n.ts._moonArchive.bioMarkdownPlaceholder">
-					<template #label>{{ i18n.ts._moonArchive.bioMarkdown }}</template>
-				</MkTextarea>
+				<div :class="$style.fieldHeaderRow">
+					<span :class="$style.fieldLabel" style="margin-bottom: 0;">{{ i18n.ts._moonArchive.bioMarkdown }}</span>
+					<span :class="$style.charCount">{{ bioMarkdown.length }} / 20000</span>
+				</div>
+				<MoonFormatToolbar @insert="snippet => appendBio(snippet)"/>
+				<MkTextarea v-model="bioMarkdown" :placeholder="i18n.ts._moonArchive.bioMarkdownPlaceholder"/>
 				<MkFolder v-if="bioMarkdown.trim()">
 					<template #label>{{ i18n.ts.preview }}</template>
-					<!-- eslint-disable-next-line vue/no-v-html -->
-					<div :class="$style.mdPreview" v-html="renderedBio"></div>
+					<MoonRichText :text="bioMarkdown"/>
 				</MkFolder>
 			</div>
 
@@ -210,12 +219,22 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<MkFolder :defaultOpen="Boolean(spoilerNotice || spoilerBody)">
 				<template #label>{{ i18n.ts._moonArchive.spoilerMemoSection }}</template>
 				<div class="_gaps_s">
+					<div :class="$style.guidelineNotice">
+						<i class="ti ti-alert-triangle"></i> {{ i18n.ts._moonArchive.spoilerGuidelineNotice }}
+					</div>
 					<MkInput v-model="spoilerNotice" :placeholder="i18n.ts._moonArchive.spoilerNoticePlaceholder">
-						<template #label>{{ i18n.ts._moonArchive.spoilerNoticeLabel }}</template>
+						<template #label>{{ i18n.ts._moonArchive.spoilerNoticeLabel }} ({{ spoilerNotice.length }} / 256)</template>
 					</MkInput>
-					<MkTextarea v-model="spoilerBody">
-						<template #label>{{ i18n.ts._moonArchive.spoilerBodyLabel }}</template>
-					</MkTextarea>
+					<div :class="$style.fieldHeaderRow">
+						<span :class="$style.fieldLabel" style="margin-bottom: 0;">{{ i18n.ts._moonArchive.spoilerBodyLabel }}</span>
+						<span :class="$style.charCount">{{ spoilerBody.length }} / 20000</span>
+					</div>
+					<MoonFormatToolbar @insert="snippet => appendSpoiler(snippet)"/>
+					<MkTextarea v-model="spoilerBody"/>
+					<MkFolder v-if="spoilerBody.trim()">
+						<template #label>{{ i18n.ts.preview }}</template>
+						<MoonRichText :text="spoilerBody"/>
+					</MkFolder>
 				</div>
 			</MkFolder>
 
@@ -238,7 +257,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 			<!-- Private Memo (owner only) -->
 			<MkFolder>
-				<template #label>{{ i18n.ts._moonArchive.privateMemo }}</template>
+				<template #label>{{ i18n.ts._moonArchive.privateMemo }} ({{ memo.length }} / 20000)</template>
 				<MkTextarea v-model="memo"/>
 			</MkFolder>
 
@@ -287,10 +306,12 @@ import {
 	MOON_ALLOWED_IMAGE_TYPES,
 	MOON_MAX_IMAGE_BYTES,
 } from './image-compress.js';
-import { renderMoonMarkdown } from './markdown-lite.js';
+import MoonFormatToolbar from './MoonFormatToolbar.vue';
+import MoonRichText from './MoonRichText.vue';
 import {
 	getSavedDefaultVisibility,
 	getSavedProfileFieldKeys,
+	getWesternZodiac,
 	MOON_MAJOR_ARCANA,
 	MOON_MAX_DETAIL_IMAGES,
 	saveDefaultVisibility,
@@ -336,8 +357,24 @@ const detailFiles = ref<MoonPackedCoverFile[]>((props.character?.detailFiles ?? 
 const ageStr = ref(props.character?.age != null ? String(props.character.age) : '');
 const heightStr = ref(props.character?.heightCm != null ? String(props.character.heightCm) : '');
 const weightStr = ref(props.character?.weightKg != null ? String(props.character.weightKg) : '');
+const birthdayYearStr = ref(props.character?.birthdayYear != null ? String(props.character.birthdayYear) : '');
+const birthdayMonthStr = ref(props.character?.birthdayMonth != null ? String(props.character.birthdayMonth) : '');
+const birthdayDayStr = ref(props.character?.birthdayDay != null ? String(props.character.birthdayDay) : '');
 const showBirthdayOnCalendar = ref(props.character?.showBirthdayOnCalendar ?? false);
 const notifyBirthday = ref(props.character?.notifyBirthday ?? false);
+
+const parsedBirthMonth = computed(() => {
+	const m = parseOptionalInt(birthdayMonthStr.value);
+	return m != null && m >= 1 && m <= 12 ? m : null;
+});
+const parsedBirthDay = computed(() => {
+	const d = parseOptionalInt(birthdayDayStr.value);
+	return d != null && d >= 1 && d <= 31 ? d : null;
+});
+const liveZodiacLabel = computed(() => {
+	const z = getWesternZodiac(parsedBirthMonth.value, parsedBirthDay.value);
+	return z ? `${z.symbol} ${i18n.ts._moonArchive[z.key]}` : '';
+});
 
 const profileFields = ref<MoonCharacterProfileField[]>(
 	props.character
@@ -351,7 +388,13 @@ const externalUrls = ref<MoonExternalUrl[]>((props.character?.externalUrls ?? []
 const memo = ref(props.character?.memo ?? '');
 const selectedTagIds = ref<string[]>((props.character?.tags ?? []).map(t => t.id));
 
-const renderedBio = computed(() => renderMoonMarkdown(bioMarkdown.value));
+function appendBio(snippet: string) {
+	bioMarkdown.value = bioMarkdown.value ? `${bioMarkdown.value}${snippet}` : snippet.replace(/^\n/, '');
+}
+
+function appendSpoiler(snippet: string) {
+	spoilerBody.value = spoilerBody.value ? `${spoilerBody.value}${snippet}` : snippet.replace(/^\n/, '');
+}
 
 const { model: status, def: statusSelectDef } = useMkSelect({
 	items: [
@@ -403,22 +446,6 @@ const { model: arcanaPosition, def: arcanaPositionSelectDef } = useMkSelect({
 		{ label: i18n.ts._moonArchive.arcanaReversed, value: 'reversed' as MoonCharacterArcanaPosition },
 	],
 	initialValue: (props.character?.arcanaPosition || 'upright') as MoonCharacterArcanaPosition,
-});
-
-const { model: birthdayMonthStr, def: monthSelectDef } = useMkSelect({
-	items: [
-		{ label: i18n.ts.none, value: '' as string },
-		...Array.from({ length: 12 }, (_v, i) => ({ label: `${i + 1}`, value: String(i + 1) })),
-	],
-	initialValue: props.character?.birthdayMonth != null ? String(props.character.birthdayMonth) : '',
-});
-
-const { model: birthdayDayStr, def: daySelectDef } = useMkSelect({
-	items: [
-		{ label: i18n.ts.none, value: '' as string },
-		...Array.from({ length: 31 }, (_v, i) => ({ label: `${i + 1}`, value: String(i + 1) })),
-	],
-	initialValue: props.character?.birthdayDay != null ? String(props.character.birthdayDay) : '',
 });
 
 function onColorSwatchInput() {
@@ -600,8 +627,9 @@ async function save() {
 	}
 	saving.value = true;
 	try {
-		const bMonth = parseOptionalInt(birthdayMonthStr.value);
-		const bDay = parseOptionalInt(birthdayDayStr.value);
+		const bYear = parseOptionalInt(birthdayYearStr.value);
+		const bMonth = parsedBirthMonth.value;
+		const bDay = parsedBirthDay.value;
 		const filteredProfileFields = profileFields.value.filter(pf => pf.key.trim() || pf.value.trim());
 
 		saveDefaultVisibility('character', visibility.value);
@@ -621,6 +649,7 @@ async function save() {
 			age: parseOptionalInt(ageStr.value),
 			heightCm: parseOptionalNum(heightStr.value),
 			weightKg: parseOptionalNum(weightStr.value),
+			birthdayYear: bYear,
 			birthdayMonth: bMonth != null && bDay != null ? bMonth : null,
 			birthdayDay: bMonth != null && bDay != null ? bDay : null,
 			showBirthdayOnCalendar: bMonth != null && bDay != null ? showBirthdayOnCalendar.value : false,
@@ -756,6 +785,42 @@ async function save() {
 	object-position: center top;
 	border-radius: 12px;
 	background: var(--MI_THEME-bg);
+}
+
+.birthdayRow {
+	display: flex;
+	align-items: flex-end;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.zodiacChip {
+	padding: 6px 12px;
+	border-radius: 8px;
+	background: var(--MI_THEME-accentedBg);
+	font-weight: 700;
+	font-size: 0.88em;
+}
+
+.fieldHeaderRow {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 8px;
+}
+
+.charCount {
+	font-size: 0.78em;
+	opacity: 0.7;
+	font-variant-numeric: tabular-nums;
+}
+
+.guidelineNotice {
+	font-size: 0.82em;
+	padding: 8px 10px;
+	border-radius: 8px;
+	background: rgba(187, 128, 9, 0.16);
+	border: 1px solid rgba(187, 128, 9, 0.35);
 }
 
 .birthdayToggles {

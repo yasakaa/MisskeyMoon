@@ -171,6 +171,7 @@ export type MoonPackedCharacter = {
 	age: number | null;
 	heightCm: number | null;
 	weightKg: number | null;
+	birthdayYear: number | null;
 	birthdayMonth: number | null;
 	birthdayDay: number | null;
 	showBirthdayOnCalendar: boolean;
@@ -1345,6 +1346,7 @@ export class MoonArchiveService {
 				age: c.age ?? null,
 				heightCm: c.heightCm ?? null,
 				weightKg: c.weightKg ?? null,
+				birthdayYear: c.birthdayYear ?? null,
 				birthdayMonth: c.birthdayMonth ?? null,
 				birthdayDay: c.birthdayDay ?? null,
 				showBirthdayOnCalendar: Boolean(c.showBirthdayOnCalendar),
@@ -1536,6 +1538,7 @@ export class MoonArchiveService {
 		age?: number | null;
 		heightCm?: number | null;
 		weightKg?: number | null;
+		birthdayYear?: number | null;
 		birthdayMonth?: number | null;
 		birthdayDay?: number | null;
 		showBirthdayOnCalendar?: boolean;
@@ -1586,6 +1589,7 @@ export class MoonArchiveService {
 			age: input.age != null && Number.isFinite(input.age) ? Math.trunc(input.age) : null,
 			heightCm: input.heightCm != null && Number.isFinite(input.heightCm) ? Math.round(input.heightCm * 10) / 10 : null,
 			weightKg: input.weightKg != null && Number.isFinite(input.weightKg) ? Math.round(input.weightKg * 10) / 10 : null,
+			birthdayYear: input.birthdayYear != null && Number.isFinite(input.birthdayYear) ? Math.trunc(input.birthdayYear) : null,
 			birthdayMonth: bday.month,
 			birthdayDay: bday.day,
 			showBirthdayOnCalendar: bday.month != null ? Boolean(input.showBirthdayOnCalendar) : false,
@@ -1632,6 +1636,7 @@ export class MoonArchiveService {
 		age?: number | null;
 		heightCm?: number | null;
 		weightKg?: number | null;
+		birthdayYear?: number | null;
 		birthdayMonth?: number | null;
 		birthdayDay?: number | null;
 		showBirthdayOnCalendar?: boolean;
@@ -1672,6 +1677,7 @@ export class MoonArchiveService {
 		if (input.age !== undefined) ch.age = input.age != null && Number.isFinite(input.age) ? Math.trunc(input.age) : null;
 		if (input.heightCm !== undefined) ch.heightCm = input.heightCm != null && Number.isFinite(input.heightCm) ? Math.round(input.heightCm * 10) / 10 : null;
 		if (input.weightKg !== undefined) ch.weightKg = input.weightKg != null && Number.isFinite(input.weightKg) ? Math.round(input.weightKg * 10) / 10 : null;
+		if (input.birthdayYear !== undefined) ch.birthdayYear = input.birthdayYear != null && Number.isFinite(input.birthdayYear) ? Math.trunc(input.birthdayYear) : null;
 		if (input.birthdayMonth !== undefined || input.birthdayDay !== undefined) {
 			const bday = this.normalizeBirthday(
 				input.birthdayMonth !== undefined ? input.birthdayMonth : ch.birthdayMonth,

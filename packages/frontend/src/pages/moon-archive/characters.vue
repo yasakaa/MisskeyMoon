@@ -27,6 +27,20 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</button>
 				</div>
 
+				<div v-if="viewMode === 'gallery'" :class="$style.ratioSwitch">
+					<span :class="$style.ratioLabel">{{ i18n.ts._moonArchive.cardRatioLabel }}</span>
+					<button
+						v-for="r in ratioOptions"
+						:key="r"
+						type="button"
+						class="_button"
+						:class="[$style.ratioBtn, cardRatio === r ? $style.ratioBtnActive : null]"
+						@click="setCardRatio(r)"
+					>
+						{{ r }}
+					</button>
+				</div>
+
 				<div :class="$style.shareActions">
 					<MkA :to="props.username ? `/@${props.username}/sessions` : '/moon/sessions'" class="_link" :class="$style.navChip">
 						<i class="ti ti-notebook"></i> {{ i18n.ts._moonArchive.title }}
@@ -94,7 +108,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					:class="$style.charCard"
 					:style="ch.themeColor ? { '--moon-char-color': ch.themeColor } : undefined"
 				>
-					<div :class="$style.portraitWrap">
+					<div :class="$style.portraitWrap" :style="{ aspectRatio: portraitAspectRatio }">
 						<MkA :to="`/moon/characters/${ch.id}`" :class="$style.portraitLink">
 							<img
 								v-if="ch.avatarFile"
@@ -214,8 +228,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<td :class="$style.tdNowrap">{{ ch.heightCm != null ? `${ch.heightCm} cm` : '' }}</td>
 							<td :class="$style.tdNowrap">{{ ch.weightKg != null ? `${ch.weightKg} kg` : '' }}</td>
 							<td :class="$style.tdNowrap">
-								<span v-if="formatMoonBirthday(ch.birthdayMonth, ch.birthdayDay)">
-									{{ formatMoonBirthday(ch.birthdayMonth, ch.birthdayDay) }}
+								<span v-if="formatMoonBirthday(ch.birthdayMonth, ch.birthdayDay, ch.birthdayYear)">
+									{{ formatMoonBirthday(ch.birthdayMonth, ch.birthdayDay, ch.birthdayYear) }}
+									<span v-if="zodiacLabel(ch)" :class="$style.zodiacMini">{{ zodiacLabel(ch) }}</span>
 									<i v-if="ch.showBirthdayOnCalendar" class="ti ti-calendar" :title="i18n.ts._moonArchive.showBirthdayOnCalendar"></i>
 									<i v-if="ch.notifyBirthday" class="ti ti-bell" :title="i18n.ts._moonArchive.notifyBirthday"></i>
 								</span>
@@ -259,10 +274,17 @@ import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
 import { useMkSelect } from '@/composables/use-mkselect.js';
-import { formatMoonArcanaLabel, formatMoonBirthday } from './types.js';
+import {
+	formatMoonArcanaLabel,
+	formatMoonBirthday,
+	getSavedCharacterCardRatio,
+	getWesternZodiac,
+	saveCharacterCardRatio,
+} from './types.js';
 import type {
 	MoonArchiveVisibility,
 	MoonCharacterAlignment,
+	MoonCharacterCardRatio,
 	MoonCharacterSortOrder,
 	MoonCharacterStatus,
 	MoonPackedCharacter,
@@ -276,6 +298,22 @@ const props = defineProps<{
 const isOwnArchive = computed(() => $i != null && (!props.username || props.username.toLowerCase() === $i.username.toLowerCase()));
 
 const viewMode = ref<'gallery' | 'table'>('gallery');
+const ratioOptions: MoonCharacterCardRatio[] = ['1:1', '4:5', '16:9'];
+const cardRatio = ref<MoonCharacterCardRatio>(getSavedCharacterCardRatio());
+const portraitAspectRatio = computed(() => {
+	switch (cardRatio.value) {
+		case '1:1': return '1 / 1';
+		case '16:9': return '16 / 9';
+		case '4:5':
+		default: return '4 / 5';
+	}
+});
+
+function setCardRatio(r: MoonCharacterCardRatio) {
+	cardRatio.value = r;
+	saveCharacterCardRatio(r);
+}
+
 const loading = ref(false);
 const characters = ref<MoonPackedCharacter[]>([]);
 const knownSystems = ref<string[]>([]);
@@ -369,13 +407,21 @@ function arcanaLabel(ch: MoonPackedCharacter): string {
 	return formatMoonArcanaLabel(ch.arcana, ch.arcanaPosition, i18n.ts._moonArchive.arcanaUpright, i18n.ts._moonArchive.arcanaReversed);
 }
 
+function zodiacLabel(ch: MoonPackedCharacter): string {
+	const z = getWesternZodiac(ch.birthdayMonth, ch.birthdayDay);
+	return z ? `${z.symbol}${i18n.ts._moonArchive[z.key]}` : '';
+}
+
 function formatCardSpecs(ch: MoonPackedCharacter): string {
 	const parts: string[] = [];
 	if (ch.age != null) parts.push(`${ch.age}${i18n.ts._moonArchive.ageUnit}`);
 	if (ch.heightCm != null) parts.push(`${ch.heightCm}cm`);
 	if (ch.weightKg != null) parts.push(`${ch.weightKg}kg`);
-	const bday = formatMoonBirthday(ch.birthdayMonth, ch.birthdayDay);
-	if (bday) parts.push(bday);
+	const bday = formatMoonBirthday(ch.birthdayMonth, ch.birthdayDay, ch.birthdayYear);
+	if (bday) {
+		const z = zodiacLabel(ch);
+		parts.push(z ? `${bday} (${z})` : bday);
+	}
 	return parts.join(' / ');
 }
 
@@ -501,6 +547,42 @@ definePage(() => ({
 	background: var(--MI_THEME-accentedBg);
 	color: var(--MI_THEME-accent);
 	opacity: 1;
+}
+
+.ratioSwitch {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 3px 6px;
+	border-radius: 10px;
+	background: var(--MI_THEME-panel);
+	border: 1px solid var(--MI_THEME-divider);
+}
+
+.ratioLabel {
+	font-size: 0.78em;
+	opacity: 0.72;
+	padding: 0 4px;
+}
+
+.ratioBtn {
+	padding: 4px 8px;
+	border-radius: 6px;
+	font-size: 0.8em;
+	font-weight: 600;
+	opacity: 0.75;
+}
+
+.ratioBtnActive {
+	background: var(--MI_THEME-accentedBg);
+	color: var(--MI_THEME-accent);
+	opacity: 1;
+}
+
+.zodiacMini {
+	font-size: 0.85em;
+	opacity: 0.8;
+	margin-left: 4px;
 }
 
 .shareActions {

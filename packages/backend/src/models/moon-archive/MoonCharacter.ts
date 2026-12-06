@@ -84,6 +84,9 @@ export class MoonCharacter {
 	public weightKg: number | null;
 
 	@Column('integer', { nullable: true })
+	public birthdayYear: number | null;
+
+	@Column('integer', { nullable: true })
 	public birthdayMonth: number | null;
 
 	@Column('integer', { nullable: true })

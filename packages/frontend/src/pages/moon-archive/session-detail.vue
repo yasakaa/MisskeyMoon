@@ -78,7 +78,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 			<div v-if="session.outcome" :class="$style.outcome">{{ session.outcome }}</div>
 			<div v-if="session.quote" :class="$style.highlight">{{ session.quote }}</div>
-			<p v-if="session.comment" :class="$style.comment">{{ session.comment }}</p>
+			<MoonRichText v-if="session.comment" :text="session.comment"/>
 
 			<div v-if="session.detailFiles.length > 0" :class="$style.detailGallerySection">
 				<div :class="$style.sectionTitle">{{ i18n.ts._moonArchive.detailImages }}</div>
@@ -118,7 +118,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 			<MkFolder v-if="session.spoilerComment">
 				<template #label>{{ i18n.ts._moonArchive.spoilerComment }}</template>
-				<p :class="$style.comment">{{ session.spoilerComment }}</p>
+				<MoonRichText :text="session.spoilerComment"/>
 			</MkFolder>
 
 			<MkFolder v-if="session.memo && isOwner">
@@ -162,6 +162,7 @@ import { misskeyApi } from '@/utility/misskey-api.js';
 import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
+import MoonRichText from './MoonRichText.vue';
 import { formatMoonSessionDateRange } from './types.js';
 import type {
 	MoonArchiveVisibility,
