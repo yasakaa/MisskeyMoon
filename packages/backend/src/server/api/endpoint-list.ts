@@ -448,3 +448,22 @@ export * as 'chat/rooms/invitations/outbox' from './endpoints/chat/rooms/invitat
 export * as 'chat/history' from './endpoints/chat/history.js';
 export * as 'chat/read-all' from './endpoints/chat/read-all.js';
 export * as 'v2/admin/emoji/list' from './endpoints/v2/admin/emoji/list.js';
+// MisskeyMoon独自: TRPG卓記録・テンプレート・カレンダー・共通タグAPI
+export * as 'moon/archive/tags/list' from './endpoints/moon/archive/tags/list.js';
+export * as 'moon/archive/tags/create' from './endpoints/moon/archive/tags/create.js';
+export * as 'moon/archive/tags/update' from './endpoints/moon/archive/tags/update.js';
+export * as 'moon/archive/tags/delete' from './endpoints/moon/archive/tags/delete.js';
+export * as 'moon/archive/calendars/list' from './endpoints/moon/archive/calendars/list.js';
+export * as 'moon/archive/calendars/create' from './endpoints/moon/archive/calendars/create.js';
+export * as 'moon/archive/calendars/update' from './endpoints/moon/archive/calendars/update.js';
+export * as 'moon/archive/calendars/delete' from './endpoints/moon/archive/calendars/delete.js';
+export * as 'moon/archive/templates/list' from './endpoints/moon/archive/templates/list.js';
+export * as 'moon/archive/templates/create' from './endpoints/moon/archive/templates/create.js';
+export * as 'moon/archive/templates/update' from './endpoints/moon/archive/templates/update.js';
+export * as 'moon/archive/templates/delete' from './endpoints/moon/archive/templates/delete.js';
+export * as 'moon/archive/sessions/list' from './endpoints/moon/archive/sessions/list.js';
+export * as 'moon/archive/sessions/show' from './endpoints/moon/archive/sessions/show.js';
+export * as 'moon/archive/sessions/create' from './endpoints/moon/archive/sessions/create.js';
+export * as 'moon/archive/sessions/update' from './endpoints/moon/archive/sessions/update.js';
+export * as 'moon/archive/sessions/delete' from './endpoints/moon/archive/sessions/delete.js';
+export * as 'moon/archive/sessions/post-note' from './endpoints/moon/archive/sessions/post-note.js';

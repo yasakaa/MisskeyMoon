@@ -32,6 +32,9 @@ export const ROUTE_DEF = [{
 	path: '/@:username/pages/:pageName(*)',
 	component: page(() => import('@/pages/page.vue')),
 }, {
+	path: '/@:username/sessions',
+	component: page(() => import('@/pages/moon-archive/sessions.vue')),
+}, {
 	path: '/@:acct/following',
 	component: page(() => import('@/pages/user/following.vue')),
 }, {
@@ -360,6 +363,9 @@ export const ROUTE_DEF = [{
 }, {
 	path: '/custom-emojis-manager',
 	component: page(() => import('@/pages/custom-emojis-manager.vue')),
+}, {
+	path: '/moon/sessions',
+	component: page(() => import('@/pages/moon-archive/sessions.vue')),
 }, {
 	path: '/avatar-decorations',
 	name: 'avatarDecorations',

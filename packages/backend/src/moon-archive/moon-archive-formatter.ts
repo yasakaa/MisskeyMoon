@@ -1,0 +1,168 @@
+/*
+ * SPDX-FileCopyrightText: MisskeyMoon contributors
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+import type { MoonArchiveVisibility } from '@/models/moon-archive/MoonCalendar.js';
+import type { MoonExternalUrl, MoonSessionParticipant } from '@/models/moon-archive/MoonSession.js';
+
+export const MOON_ARCHIVE_LIMITS = {
+	maxCalendarsPerUser: 2,
+	maxTagsPerUser: 500,
+	maxTemplatesPerUser: 50,
+	maxSessionsPerUser: 2000,
+	maxParticipantsPerSession: 100,
+	maxSchedulesPerSession: 100,
+	maxUrlsPerSession: 20,
+	maxTagsPerEntity: 10,
+	maxImageSizeBytes: 400 * 1024,
+	allowedImageTypes: ['image/webp', 'image/png', 'image/jpeg', 'image/avif'] as readonly string[],
+} as const;
+
+export const DEFAULT_MOON_REPORT_TEMPLATE = [
+	'{{system}}',
+	'「{{scenarioTitle}}」',
+	'',
+	'{{kpBlock}}',
+	'{{participantsBlock}}',
+	'{{outcome}}',
+	'{{quoteBlock}}',
+	'{{comment}}',
+	'{{urlsBlock}}',
+].join('\n');
+
+const VISIBILITY_RANK: Record<MoonArchiveVisibility, number> = {
+	private: 0,
+	local: 1,
+	public: 2,
+};
+
+/** カレンダーと卓レコードのうち、より制限の強い公開範囲を採用する。 */
+export function resolveEffectiveVisibility(
+	sessionVisibility: MoonArchiveVisibility,
+	calendarVisibility?: MoonArchiveVisibility | null,
+): MoonArchiveVisibility {
+	if (!calendarVisibility) return sessionVisibility;
+	return VISIBILITY_RANK[sessionVisibility] <= VISIBILITY_RANK[calendarVisibility]
+		? sessionVisibility
+		: calendarVisibility;
+}
+
+/** 閲覧者に対して指定の公開範囲が許可されているか判定する。 */
+export function canViewMoonArchiveVisibility(
+	visibility: MoonArchiveVisibility,
+	ownerId: string,
+	viewer: { id: string; host: string | null } | null | undefined,
+): boolean {
+	if (viewer && viewer.id === ownerId) return true;
+	if (visibility === 'public') return true;
+	if (visibility === 'local') return viewer != null && viewer.host == null;
+	return false;
+}
+
+/** 許可された http/https URL のみ通す。 */
+export function isSafeHttpUrl(raw: string): boolean {
+	try {
+		const parsed = new URL(raw);
+		return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+	} catch {
+		return false;
+	}
+}
+
+export function sanitizeParticipants(items: MoonSessionParticipant[] | undefined): MoonSessionParticipant[] {
+	if (!items) return [];
+	return items
+		.slice(0, MOON_ARCHIVE_LIMITS.maxParticipantsPerSession)
+		.map(item => ({
+			role: (item.role ?? '').trim().slice(0, 64),
+			pcName: (item.pcName ?? '').trim().slice(0, 128),
+			plName: (item.plName ?? '').trim().slice(0, 128),
+		}))
+		.filter(item => item.role.length > 0 || item.pcName.length > 0 || item.plName.length > 0);
+}
+
+export function sanitizeExternalUrls(items: MoonExternalUrl[] | undefined): MoonExternalUrl[] {
+	if (!items) return [];
+	const result: MoonExternalUrl[] = [];
+	for (const item of items.slice(0, MOON_ARCHIVE_LIMITS.maxUrlsPerSession)) {
+		const url = (item.url ?? '').trim();
+		if (!url || !isSafeHttpUrl(url)) continue;
+		result.push({
+			label: (item.label ?? '').trim().slice(0, 128),
+			url: url.slice(0, 2048),
+		});
+	}
+	return result;
+}
+
+export type MoonReportRenderInput = {
+	system: string;
+	scenarioTitle: string;
+	kp?: string | null;
+	skp?: string | null;
+	participants?: MoonSessionParticipant[];
+	outcome?: string | null;
+	quote?: string | null;
+	comment?: string | null;
+	externalUrls?: MoonExternalUrl[];
+};
+
+export function formatParticipantLine(p: MoonSessionParticipant): string {
+	const namePair = [p.pcName, p.plName].filter(Boolean).join('/');
+	if (p.role && namePair) return `${p.role}：${namePair}`;
+	return p.role || namePair;
+}
+
+/** 卓報告レコードをテンプレート（既定またはカスタム）に従ってノート本文へ整形する。 */
+export function renderMoonSessionReportText(
+	input: MoonReportRenderInput,
+	template: string = DEFAULT_MOON_REPORT_TEMPLATE,
+): string {
+	const kpLines: string[] = [];
+	if (input.kp?.trim()) kpLines.push(`KP：${input.kp.trim()}`);
+	if (input.skp?.trim()) kpLines.push(`SKP：${input.skp.trim()}`);
+	const kpBlock = kpLines.join('\n');
+
+	const participantLines = (input.participants ?? [])
+		.map(formatParticipantLine)
+		.filter(line => line.length > 0);
+	const participantsBlock = participantLines.length > 0
+		? `PC/PL：\n${participantLines.join('\n')}`
+		: '';
+
+	const quoteTrimmed = input.quote?.trim() ?? '';
+	const quoteBlock = quoteTrimmed
+		? (quoteTrimmed.startsWith('「') && quoteTrimmed.endsWith('」') ? quoteTrimmed : `「${quoteTrimmed}」`)
+		: '';
+
+	const urlsBlock = (input.externalUrls ?? [])
+		.map(u => (u.label.trim() ? `${u.label.trim()} ${u.url}` : u.url))
+		.join('\n');
+
+	const replacements: Record<string, string> = {
+		system: input.system.trim(),
+		scenarioTitle: input.scenarioTitle.trim(),
+		kp: input.kp?.trim() ?? '',
+		skp: input.skp?.trim() ?? '',
+		kpBlock,
+		participants: participantLines.join('\n'),
+		participantsBlock,
+		outcome: input.outcome?.trim() ?? '',
+		quote: quoteTrimmed,
+		quoteBlock,
+		comment: input.comment?.trim() ?? '',
+		urls: urlsBlock,
+		urlsBlock,
+	};
+
+	const raw = template.replace(/\{\{(\w+)\}\}/g, (_m, key: string) => replacements[key] ?? '');
+
+	// 連続する空行を最大1行に整え、先頭・末尾の余分な空白行を除く。
+	return raw
+		.split('\n')
+		.map(line => line.trimEnd())
+		.join('\n')
+		.replace(/\n{3,}/g, '\n\n')
+		.trim();
+}

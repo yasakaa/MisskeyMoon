@@ -186,6 +186,12 @@ export const navbarItemDef = reactive<{
 		show: computed(() => canAccessCustomEmojiManager($i)),
 		to: '/custom-emojis-manager',
 	},
+	moonSessions: {
+		title: i18n.ts._moonArchive.title,
+		icon: 'ti ti-notebook',
+		show: computed(() => $i != null),
+		to: '/moon/sessions',
+	},
 	reload: {
 		title: i18n.ts.reload,
 		icon: 'ti ti-refresh',

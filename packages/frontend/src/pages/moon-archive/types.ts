@@ -1,0 +1,162 @@
+/*
+ * SPDX-FileCopyrightText: MisskeyMoon contributors
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+export type MoonArchiveVisibility = 'public' | 'local' | 'private';
+export type MoonSessionStatus = 'want' | 'planned' | 'ongoing' | 'done' | 'canceled';
+
+export type MoonSessionParticipant = {
+	role: string;
+	pcName: string;
+	plName: string;
+};
+
+export type MoonExternalUrl = {
+	label: string;
+	url: string;
+};
+
+export type MoonPackedTag = {
+	id: string;
+	name: string;
+	color: string | null;
+	group: string;
+	sortOrder: number;
+};
+
+export type MoonPackedCalendar = {
+	id: string;
+	userId: string;
+	name: string;
+	visibility: MoonArchiveVisibility;
+	color: string | null;
+	sortOrder: number;
+	icalToken?: string;
+	createdAt: string;
+	updatedAt: string;
+};
+
+export type MoonPackedSchedule = {
+	id: string;
+	label: string | null;
+	startAt: string;
+	endAt: string | null;
+	allDay: boolean;
+	remindMinutesBefore: number[];
+};
+
+export type MoonPackedSession = {
+	id: string;
+	userId: string;
+	calendarId: string | null;
+	visibility: MoonArchiveVisibility;
+	effectiveVisibility: MoonArchiveVisibility;
+	status: MoonSessionStatus;
+	system: string;
+	scenarioTitle: string;
+	kp: string | null;
+	skp: string | null;
+	participants: MoonSessionParticipant[];
+	outcome: string | null;
+	quote: string | null;
+	comment: string | null;
+	spoilerComment: string | null;
+	memo: string | null;
+	externalUrls: MoonExternalUrl[];
+	coverFileId: string | null;
+	noteId: string | null;
+	clipId: string | null;
+	tags: MoonPackedTag[];
+	schedules: MoonPackedSchedule[];
+	createdAt: string;
+	updatedAt: string;
+};
+
+export type MoonPackedTemplate = {
+	id: string;
+	name: string;
+	defaultSystem: string;
+	formatTemplate: string;
+	defaultRoles: string[];
+	defaultVisibility: MoonArchiveVisibility;
+	defaultClipId: string | null;
+	createdAt: string;
+	updatedAt: string;
+};
+
+export const DEFAULT_MOON_REPORT_TEMPLATE = [
+	'{{system}}',
+	'「{{scenarioTitle}}」',
+	'',
+	'{{kpBlock}}',
+	'{{participantsBlock}}',
+	'{{outcome}}',
+	'{{quoteBlock}}',
+	'{{comment}}',
+	'{{urlsBlock}}',
+].join('\n');
+
+export function renderMoonReportPreview(
+	input: {
+		system: string;
+		scenarioTitle: string;
+		kp?: string | null;
+		skp?: string | null;
+		participants?: MoonSessionParticipant[];
+		outcome?: string | null;
+		quote?: string | null;
+		comment?: string | null;
+		externalUrls?: MoonExternalUrl[];
+	},
+	template: string = DEFAULT_MOON_REPORT_TEMPLATE,
+): string {
+	const kpLines: string[] = [];
+	if (input.kp?.trim()) kpLines.push(`KP：${input.kp.trim()}`);
+	if (input.skp?.trim()) kpLines.push(`SKP：${input.skp.trim()}`);
+	const kpBlock = kpLines.join('\n');
+
+	const participantLines = (input.participants ?? [])
+		.map(p => {
+			const pair = [p.pcName.trim(), p.plName.trim()].filter(Boolean).join('/');
+			const role = p.role.trim();
+			if (role && pair) return `${role}：${pair}`;
+			return role || pair;
+		})
+		.filter(Boolean);
+	const participantsBlock = participantLines.length > 0 ? `PC/PL：\n${participantLines.join('\n')}` : '';
+
+	const quoteTrimmed = input.quote?.trim() ?? '';
+	const quoteBlock = quoteTrimmed
+		? (quoteTrimmed.startsWith('「') && quoteTrimmed.endsWith('」') ? quoteTrimmed : `「${quoteTrimmed}」`)
+		: '';
+
+	const urlsBlock = (input.externalUrls ?? [])
+		.filter(u => u.url.trim().length > 0)
+		.map(u => (u.label.trim() ? `${u.label.trim()} ${u.url.trim()}` : u.url.trim()))
+		.join('\n');
+
+	const map: Record<string, string> = {
+		system: input.system.trim(),
+		scenarioTitle: input.scenarioTitle.trim(),
+		kp: input.kp?.trim() ?? '',
+		skp: input.skp?.trim() ?? '',
+		kpBlock,
+		participants: participantLines.join('\n'),
+		participantsBlock,
+		outcome: input.outcome?.trim() ?? '',
+		quote: quoteTrimmed,
+		quoteBlock,
+		comment: input.comment?.trim() ?? '',
+		urls: urlsBlock,
+		urlsBlock,
+	};
+
+	return template
+		.replace(/\{\{(\w+)\}\}/g, (_m, key: string) => map[key] ?? '')
+		.split('\n')
+		.map(line => line.trimEnd())
+		.join('\n')
+		.replace(/\n{3,}/g, '\n\n')
+		.trim();
+}

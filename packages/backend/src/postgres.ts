@@ -32,6 +32,12 @@ import { MiDriveFile } from '@/models/DriveFile.js';
 import { MiDriveFolder } from '@/models/DriveFolder.js';
 import { MiEmoji } from '@/models/Emoji.js';
 import { MoonEmojiOwner } from '@/models/MoonEmojiOwner.js';
+import { MoonCalendar } from '@/models/moon-archive/MoonCalendar.js';
+import { MoonSession } from '@/models/moon-archive/MoonSession.js';
+import { MoonSessionSchedule } from '@/models/moon-archive/MoonSessionSchedule.js';
+import { MoonReportTemplate } from '@/models/moon-archive/MoonReportTemplate.js';
+import { MoonTag } from '@/models/moon-archive/MoonTag.js';
+import { MoonEntityTag } from '@/models/moon-archive/MoonEntityTag.js';
 import { MiFollowing } from '@/models/Following.js';
 import { MiFollowRequest } from '@/models/FollowRequest.js';
 import { MiGalleryLike } from '@/models/GalleryLike.js';
@@ -217,6 +223,12 @@ export const entities = [
 	MiPollVote,
 	MiEmoji,
 	MoonEmojiOwner,
+	MoonCalendar,
+	MoonSession,
+	MoonSessionSchedule,
+	MoonReportTemplate,
+	MoonTag,
+	MoonEntityTag,
 	MiHashtag,
 	MiSwSubscription,
 	MiSystemAccount,

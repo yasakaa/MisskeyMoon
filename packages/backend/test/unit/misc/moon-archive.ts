@@ -1,0 +1,235 @@
+/*
+ * SPDX-FileCopyrightText: MisskeyMoon contributors
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+import { describe, expect, test, vi } from 'vitest';
+import {
+	canViewMoonArchiveVisibility,
+	DEFAULT_MOON_REPORT_TEMPLATE,
+	isSafeHttpUrl,
+	renderMoonSessionReportText,
+	resolveEffectiveVisibility,
+	sanitizeExternalUrls,
+	sanitizeParticipants,
+} from '@/moon-archive/moon-archive-formatter.js';
+import { MoonArchiveService } from '@/moon-archive/MoonArchiveService.js';
+import { MoonCalendar } from '@/models/moon-archive/MoonCalendar.js';
+import { MoonSession } from '@/models/moon-archive/MoonSession.js';
+import { MoonSessionSchedule } from '@/models/moon-archive/MoonSessionSchedule.js';
+import { MoonEntityTag } from '@/models/moon-archive/MoonEntityTag.js';
+import { MoonTag } from '@/models/moon-archive/MoonTag.js';
+import { MiClip } from '@/models/Clip.js';
+
+describe('moon-archive-formatter', () => {
+	test('renders default CoC6 session report format cleanly', () => {
+		const text = renderMoonSessionReportText({
+			system: 'CoC6',
+			scenarioTitle: '諸刃の誉',
+			kp: '桜楼',
+			skp: 'cornix',
+			participants: [
+				{ role: 'HO壱', pcName: '三日夜 望貴', plName: 'さんめえとる' },
+				{ role: 'HO伍', pcName: '天原晃', plName: '夜坂' },
+			],
+			outcome: '8生還、4ロスト、4消息不明',
+			quote: 'だから、今一度――僕に信じさせてくれ',
+			comment: 'いやめっちゃ楽しかった～！',
+			externalUrls: [{ label: '', url: 'https://example.com/log' }],
+		}, DEFAULT_MOON_REPORT_TEMPLATE);
+
+		expect(text).toContain('CoC6\n「諸刃の誉」');
+		expect(text).toContain('KP：桜楼\nSKP：cornix');
+		expect(text).toContain('PC/PL：\nHO壱：三日夜 望貴/さんめえとる\nHO伍：天原晃/夜坂');
+		expect(text).toContain('8生還、4ロスト、4消息不明');
+		expect(text).toContain('「だから、今一度――僕に信じさせてくれ」');
+		expect(text).toContain('いやめっちゃ楽しかった～！');
+		expect(text).toContain('https://example.com/log');
+	});
+
+	test('does not double-wrap quotes and collapses blank lines when optional fields are omitted', () => {
+		const text = renderMoonSessionReportText({
+			system: 'エモクロア',
+			scenarioTitle: 'テスト',
+			quote: '「すでに括弧付き」',
+		});
+		expect(text).toBe('エモクロア\n「テスト」\n\n「すでに括弧付き」');
+	});
+
+	test('enforces strict visibility clamping and viewer checks', () => {
+		expect(resolveEffectiveVisibility('public', 'local')).toBe('local');
+		expect(resolveEffectiveVisibility('public', 'private')).toBe('private');
+		expect(resolveEffectiveVisibility('local', 'public')).toBe('local');
+		expect(resolveEffectiveVisibility('public', null)).toBe('public');
+
+		// Guest
+		expect(canViewMoonArchiveVisibility('public', 'owner', null)).toBe(true);
+		expect(canViewMoonArchiveVisibility('local', 'owner', null)).toBe(false);
+		expect(canViewMoonArchiveVisibility('private', 'owner', null)).toBe(false);
+
+		// Remote user
+		expect(canViewMoonArchiveVisibility('local', 'owner', { id: 'u2', host: 'remote.example' })).toBe(false);
+		expect(canViewMoonArchiveVisibility('public', 'owner', { id: 'u2', host: 'remote.example' })).toBe(true);
+
+		// Local user
+		expect(canViewMoonArchiveVisibility('local', 'owner', { id: 'u3', host: null })).toBe(true);
+		expect(canViewMoonArchiveVisibility('private', 'owner', { id: 'u3', host: null })).toBe(false);
+
+		// Owner
+		expect(canViewMoonArchiveVisibility('private', 'owner', { id: 'owner', host: null })).toBe(true);
+	});
+
+	test('sanitizes external URLs and rejects unsafe schemes', () => {
+		expect(isSafeHttpUrl('https://example.com')).toBe(true);
+		expect(isSafeHttpUrl('http://example.com')).toBe(true);
+		expect(isSafeHttpUrl('javascript:alert(1)')).toBe(false);
+		expect(isSafeHttpUrl('data:text/html,hi')).toBe(false);
+
+		expect(sanitizeExternalUrls([
+			{ label: 'Notion', url: 'https://example.com/a' },
+			{ label: 'Bad', url: 'javascript:alert(1)' },
+		])).toEqual([{ label: 'Notion', url: 'https://example.com/a' }]);
+
+		expect(sanitizeParticipants([
+			{ role: '  ', pcName: '', plName: '' },
+			{ role: 'HO1', pcName: 'A', plName: 'B' },
+		])).toEqual([{ role: 'HO1', pcName: 'A', plName: 'B' }]);
+	});
+});
+
+describe('MoonArchiveService', () => {
+	function createService(overrides?: {
+		calendarCount?: number;
+		session?: MoonSession | null;
+		calendar?: MoonCalendar | null;
+		clipExists?: boolean;
+	}) {
+		const calendarRepo = {
+			countBy: vi.fn().mockResolvedValue(overrides?.calendarCount ?? 0),
+			insert: vi.fn().mockResolvedValue(undefined),
+			findBy: vi.fn().mockResolvedValue(overrides?.calendar ? [overrides.calendar] : []),
+			findOneBy: vi.fn().mockResolvedValue(overrides?.calendar ?? null),
+		};
+		const sessionRepo = {
+			findOneBy: vi.fn().mockResolvedValue(overrides?.session ?? null),
+			save: vi.fn().mockImplementation(async (s: any) => s),
+		};
+		const scheduleRepo = {
+			find: vi.fn().mockResolvedValue([]),
+		};
+		const entityTagRepo = {
+			find: vi.fn().mockResolvedValue([]),
+		};
+		const tagRepo = {
+			findBy: vi.fn().mockResolvedValue([]),
+		};
+		const clipRepo = {
+			existsBy: vi.fn().mockResolvedValue(overrides?.clipExists ?? true),
+		};
+		const db = {
+			getRepository: vi.fn((entity: unknown) => {
+				if (entity === MoonCalendar) return calendarRepo;
+				if (entity === MoonSession) return sessionRepo;
+				if (entity === MoonSessionSchedule) return scheduleRepo;
+				if (entity === MoonEntityTag) return entityTagRepo;
+				if (entity === MoonTag) return tagRepo;
+				if (entity === MiClip) return clipRepo;
+				throw new Error('Unexpected repo');
+			}),
+		};
+		const noteCreateService = {
+			fetchAndCreate: vi.fn().mockResolvedValue({ id: 'note-1' }),
+		};
+		const clipService = {
+			addNote: vi.fn().mockResolvedValue(undefined),
+		};
+		const service = new MoonArchiveService(
+			db as any,
+			{ gen: () => 'gen-id-1' } as any,
+			noteCreateService as any,
+			clipService as any,
+		);
+		return { service, calendarRepo, sessionRepo, noteCreateService, clipService };
+	}
+
+	test('enforces max 2 calendars per user', async () => {
+		const { service } = createService({ calendarCount: 2 });
+		await expect(service.createCalendar({ id: 'u1' } as any, { name: '3rd' })).rejects.toThrow();
+
+		const ok = createService({ calendarCount: 1 });
+		const created = await ok.service.createCalendar({ id: 'u1' } as any, { name: '公開カレンダー', visibility: 'local' });
+		expect(created.name).toBe('公開カレンダー');
+		expect(created.icalToken).toBeTruthy();
+	});
+
+	test('hides private session or session inside private calendar from other local users', async () => {
+		const now = new Date();
+		const session = Object.assign(new MoonSession(), {
+			id: 's1',
+			userId: 'owner',
+			calendarId: 'c1',
+			visibility: 'public',
+			status: 'done',
+			system: 'CoC6',
+			scenarioTitle: '秘密の卓',
+			participants: [],
+			externalUrls: [],
+			memo: '本人だけメモ',
+			createdAt: now,
+			updatedAt: now,
+		});
+		const privateCal = Object.assign(new MoonCalendar(), {
+			id: 'c1',
+			userId: 'owner',
+			name: '非公開',
+			visibility: 'private',
+			icalToken: 'tok',
+			sortOrder: 0,
+			createdAt: now,
+			updatedAt: now,
+		});
+		const { service } = createService({ session, calendar: privateCal });
+		await expect(service.showSession('s1', { id: 'other', host: null } as any)).rejects.toThrow();
+		const ownView = await service.showSession('s1', { id: 'owner', host: null } as any);
+		expect(ownView.memo).toBe('本人だけメモ');
+	});
+
+	test('posts formatted note and adds to owned clip', async () => {
+		const now = new Date();
+		const session = Object.assign(new MoonSession(), {
+			id: 's1',
+			userId: 'owner',
+			calendarId: null,
+			visibility: 'local',
+			status: 'done',
+			system: 'CoC6',
+			scenarioTitle: '諸刃の誉',
+			kp: '桜楼',
+			skp: null,
+			participants: [{ role: 'HO伍', pcName: '天原晃', plName: '夜坂' }],
+			outcome: '生還',
+			quote: '台詞',
+			comment: '楽しかった',
+			spoilerComment: null,
+			memo: null,
+			externalUrls: [],
+			coverFileId: null,
+			noteId: null,
+			clipId: null,
+			createdAt: now,
+			updatedAt: now,
+		});
+		const { service, noteCreateService, clipService, sessionRepo } = createService({ session, clipExists: true });
+		const res = await service.postSessionNote({ id: 'owner' } as any, {
+			sessionId: 's1',
+			visibility: 'home',
+			localOnly: true,
+			clipId: 'clip-1',
+		});
+
+		expect(res.noteId).toBe('note-1');
+		expect(noteCreateService.fetchAndCreate).toHaveBeenCalledTimes(1);
+		expect(clipService.addNote).toHaveBeenCalledWith({ id: 'owner' }, 'clip-1', 'note-1');
+		expect(sessionRepo.save).toHaveBeenCalled();
+	});
+});

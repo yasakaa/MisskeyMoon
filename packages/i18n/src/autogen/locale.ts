@@ -13619,4 +13619,230 @@ export interface Locale extends ILocale {
          */
         "tipsExample": string;
     };
+    "_moonArchive": {
+        /**
+         * 卓記録・卓報告
+         */
+        "title": string;
+        /**
+         * 卓記録・一覧
+         */
+        "sessionsTab": string;
+        /**
+         * テンプレート
+         */
+        "templatesTab": string;
+        /**
+         * タグ・カレンダー
+         */
+        "manageTab": string;
+        /**
+         * 新規卓記録・報告
+         */
+        "newSession": string;
+        /**
+         * 卓記録を編集
+         */
+        "editSession": string;
+        /**
+         * 条件に一致する卓記録はありません
+         */
+        "noSessions": string;
+        /**
+         * システム
+         */
+        "system": string;
+        /**
+         * シナリオ名
+         */
+        "scenarioTitle": string;
+        /**
+         * シナリオ名を入力してください。
+         */
+        "scenarioTitleRequired": string;
+        /**
+         * 状態
+         */
+        "status": string;
+        /**
+         * 通過済み
+         */
+        "statusDone": string;
+        /**
+         * 予定あり
+         */
+        "statusPlanned": string;
+        /**
+         * 進行中
+         */
+        "statusOngoing": string;
+        /**
+         * 行きたい・未通過
+         */
+        "statusWant": string;
+        /**
+         * 中止・保留
+         */
+        "statusCanceled": string;
+        /**
+         * 公開範囲
+         */
+        "visibility": string;
+        /**
+         * 全体公開（URL共有可）
+         */
+        "visibilityPublic": string;
+        /**
+         * ローカルログイン限定
+         */
+        "visibilityLocal": string;
+        /**
+         * 非公開（本人のみ）
+         */
+        "visibilityPrivate": string;
+        /**
+         * カレンダー
+         */
+        "calendar": string;
+        /**
+         * カレンダー管理（最大2種）
+         */
+        "calendarsTitle": string;
+        /**
+         * 未指定
+         */
+        "noCalendar": string;
+        /**
+         * PC / PL（参加者）
+         */
+        "participants": string;
+        /**
+         * 参加者行を追加
+         */
+        "addParticipant": string;
+        /**
+         * 日程・時間帯
+         */
+        "schedules": string;
+        /**
+         * 日程ラベル
+         */
+        "scheduleLabel": string;
+        /**
+         * 終日
+         */
+        "allDay": string;
+        /**
+         * 開始日時
+         */
+        "startAt": string;
+        /**
+         * 終了日時
+         */
+        "endAt": string;
+        /**
+         * 日程を追加
+         */
+        "addSchedule": string;
+        /**
+         * 結果（生還・ロスト等）
+         */
+        "outcome": string;
+        /**
+         * 印象的なセリフ
+         */
+        "quote": string;
+        /**
+         * 感想
+         */
+        "comment": string;
+        /**
+         * ネタバレ感想・自分用メモ
+         */
+        "spoilerAndMemo": string;
+        /**
+         * ネタバレ感想（折りたたみ表示）
+         */
+        "spoilerComment": string;
+        /**
+         * 自分用メモ（自陣メモ等・本人のみ表示）
+         */
+        "privateMemo": string;
+        /**
+         * 関連URL（Notion等）
+         */
+        "externalUrls": string;
+        /**
+         * URLを追加
+         */
+        "addUrl": string;
+        /**
+         * タグ
+         */
+        "tags": string;
+        /**
+         * 新しいタグ名
+         */
+        "newTagName": string;
+        /**
+         * テンプレート
+         */
+        "applyTemplate": string;
+        /**
+         * 標準テンプレート
+         */
+        "defaultTemplate": string;
+        /**
+         * 反映
+         */
+        "loadTemplate": string;
+        /**
+         * テンプレートを作成
+         */
+        "createTemplate": string;
+        /**
+         * 初期HO/役割（カンマ区切り）
+         */
+        "defaultRoles": string;
+        /**
+         * 出力書式テンプレート
+         */
+        "formatTemplate": string;
+        /**
+         * 使用可能変数: {{system}}, {{scenarioTitle}}, {{kpBlock}}, {{participantsBlock}}, {{outcome}}, {{quoteBlock}}, {{comment}}, {{urlsBlock}}
+         */
+        "templateVariablesHint": ParameterizedString<"system" | "scenarioTitle" | "kpBlock" | "participantsBlock" | "outcome" | "quoteBlock" | "comment" | "urlsBlock">;
+        /**
+         * Misskeyノート投稿・クリップ連動
+         */
+        "notePublishSection": string;
+        /**
+         * ノートの公開範囲
+         */
+        "noteVisibility": string;
+        /**
+         * クリップへ自動追加
+         */
+        "autoClip": string;
+        /**
+         * 投稿文を直接編集する
+         */
+        "customizePostText": string;
+        /**
+         * 投稿プレビュー
+         */
+        "postPreview": string;
+        /**
+         * 記録のみ保存
+         */
+        "saveOnly": string;
+        /**
+         * 保存してノート投稿
+         */
+        "saveAndPost": string;
+        /**
+         * 関連ノートを開く
+         */
+        "openLinkedNote": string;
+    };
 }
