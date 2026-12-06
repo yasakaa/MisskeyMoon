@@ -77,6 +77,7 @@ export const paramDef = {
 			},
 		},
 		avatarFileId: { type: 'string', format: 'misskey:id', nullable: true },
+		profileFileIds: { type: 'array', maxItems: 2, items: { type: 'string', format: 'misskey:id' } },
 		backgroundFileId: { type: 'string', format: 'misskey:id', nullable: true },
 		detailFileIds: { type: 'array', maxItems: 4, items: { type: 'string', format: 'misskey:id' } },
 		memo: { type: 'string', maxLength: 20000, nullable: true },

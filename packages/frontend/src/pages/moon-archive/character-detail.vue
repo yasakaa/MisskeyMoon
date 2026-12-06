@@ -14,17 +14,31 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<article class="_panel" :class="$style.heroCard" :style="heroStyle">
 				<div :class="$style.colorAccentBar"></div>
 				<div :class="$style.heroLayout">
-					<a
-						v-if="character.avatarFile"
-						:href="character.avatarFile.url"
-						target="_blank"
-						rel="noopener noreferrer"
-						:class="$style.portraitLink"
-					>
-						<img :src="character.avatarFile.url" :alt="character.name" :class="$style.portraitImg"/>
-					</a>
-					<div v-else :class="$style.portraitPlaceholder" :style="character.themeColor ? { background: `linear-gradient(135deg, ${character.themeColor}55, var(--MI_THEME-bg))` } : undefined">
-						<i class="ti ti-user"></i>
+					<div :class="$style.portraitColumn">
+						<button
+							v-if="activeProfileImage"
+							type="button"
+							class="_button"
+							:class="$style.portraitBtn"
+							@click="openLightbox(allProfileImages, activeProfileIndex)"
+						>
+							<img :src="activeProfileImage.url" :alt="character.name" :class="$style.portraitImg"/>
+						</button>
+						<div v-else :class="$style.portraitPlaceholder" :style="character.themeColor ? { background: `linear-gradient(135deg, ${character.themeColor}55, var(--MI_THEME-bg))` } : undefined">
+							<i class="ti ti-user"></i>
+						</div>
+						<div v-if="allProfileImages.length > 1" :class="$style.profileThumbRow">
+							<button
+								v-for="(img, idx) in allProfileImages"
+								:key="img.id"
+								type="button"
+								class="_button"
+								:class="[$style.profileThumbBtn, idx === activeProfileIndex ? $style.profileThumbBtnActive : null]"
+								@click="activeProfileIndex = idx"
+							>
+								<img :src="img.thumbnailUrl ?? img.url" :alt="img.name" :class="$style.profileThumbImg"/>
+							</button>
+						</div>
 					</div>
 
 					<div :class="$style.heroInfo">
@@ -149,9 +163,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 								</span>
 							</button>
 							<template v-else>
-								<a :href="df.url" target="_blank" rel="noopener noreferrer" :class="$style.detailGalleryLink">
+								<button type="button" class="_button" :class="$style.detailGalleryLink" @click="openDetailLightbox(df)">
 									<img :src="df.thumbnailUrl ?? df.url" :alt="df.name" loading="lazy" :class="$style.detailGalleryImg"/>
-								</a>
+								</button>
 								<button
 									v-if="df.isSensitive"
 									type="button"
@@ -234,6 +248,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</section>
 		</div>
 	</div>
+	<MoonImageLightbox v-model:open="lightboxOpen" :images="lightboxImages" :initialIndex="lightboxIndex"/>
 </PageWithHeader>
 </template>
 
@@ -248,12 +263,14 @@ import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
 import MoonRichText from './MoonRichText.vue';
+import MoonImageLightbox from './MoonImageLightbox.vue';
 import { formatMoonArcanaLabel, formatMoonBirthday, formatMoonSessionDateRange, getWesternZodiac } from './types.js';
 import type {
 	MoonArchiveVisibility,
 	MoonCharacterAlignment,
 	MoonCharacterStatus,
 	MoonPackedCharacterDetail,
+	MoonPackedCoverFile,
 	MoonPackedTag,
 } from './types.js';
 
@@ -263,9 +280,37 @@ const props = defineProps<{
 
 const loading = ref(true);
 const character = ref<MoonPackedCharacterDetail | null>(null);
+const activeProfileIndex = ref(0);
 const revealedFileIds = ref<Set<string>>(new Set());
 const spoilerOpen = ref(false);
+const lightboxOpen = ref(false);
+const lightboxImages = ref<MoonPackedCoverFile[]>([]);
+const lightboxIndex = ref(0);
 const isOwner = computed(() => $i != null && character.value != null && character.value.userId === $i.id);
+
+const allProfileImages = computed<MoonPackedCoverFile[]>(() => {
+	if (!character.value) return [];
+	return [
+		...(character.value.avatarFile ? [character.value.avatarFile] : []),
+		...(character.value.profileFiles ?? []),
+	];
+});
+
+const activeProfileImage = computed(() => allProfileImages.value[activeProfileIndex.value] ?? allProfileImages.value[0] ?? null);
+
+function openLightbox(images: MoonPackedCoverFile[], index: number) {
+	if (images.length === 0) return;
+	lightboxImages.value = images;
+	lightboxIndex.value = index;
+	lightboxOpen.value = true;
+}
+
+function openDetailLightbox(target: MoonPackedCoverFile) {
+	const visibleDetails = (character.value?.detailFiles ?? [])
+		.filter(f => !f.isSensitive || revealedFileIds.value.has(f.id));
+	const idx = visibleDetails.findIndex(f => f.id === target.id);
+	openLightbox(visibleDetails.length > 0 ? visibleDetails : [target], Math.max(0, idx));
+}
 
 function revealImage(id: string) {
 	const next = new Set(revealedFileIds.value);
@@ -418,28 +463,73 @@ definePage(() => ({
 	flex-wrap: wrap;
 }
 
-.portraitLink, .portraitPlaceholder {
-	width: 260px;
+.portraitColumn {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	max-width: 340px;
+	flex-shrink: 0;
+}
+
+.portraitBtn {
+	padding: 0;
+	border-radius: 14px;
+	overflow: hidden;
+	background: var(--MI_THEME-bg);
+	border: 2px solid var(--moon-char-color, var(--MI_THEME-divider));
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	cursor: zoom-in;
+}
+
+.portraitPlaceholder {
+	width: 220px;
 	max-width: 100%;
 	aspect-ratio: 4 / 5;
 	border-radius: 14px;
 	overflow: hidden;
 	background: var(--MI_THEME-bg);
 	border: 2px solid var(--moon-char-color, var(--MI_THEME-divider));
-	flex-shrink: 0;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	font-size: 3.5em;
 	color: inherit;
-	opacity: 1;
-}
-
-.portraitPlaceholder {
 	opacity: 0.5;
 }
 
 .portraitImg {
+	display: block;
+	width: auto;
+	height: auto;
+	max-width: 100%;
+	max-height: 440px;
+	object-fit: contain;
+}
+
+.profileThumbRow {
+	display: flex;
+	gap: 6px;
+	flex-wrap: wrap;
+}
+
+.profileThumbBtn {
+	width: 54px;
+	height: 54px;
+	padding: 0;
+	border-radius: 8px;
+	overflow: hidden;
+	border: 2px solid var(--MI_THEME-divider);
+	opacity: 0.72;
+}
+
+.profileThumbBtnActive {
+	border-color: var(--moon-char-color, var(--MI_THEME-accent));
+	opacity: 1;
+}
+
+.profileThumbImg {
 	width: 100%;
 	height: 100%;
 	object-fit: cover;
@@ -681,6 +771,9 @@ definePage(() => ({
 
 .detailGalleryLink {
 	display: block;
+	width: 100%;
+	padding: 0;
+	cursor: zoom-in;
 }
 
 .detailGalleryImg {

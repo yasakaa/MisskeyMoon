@@ -3751,3 +3751,8 @@ _moonArchive:
   fmtQuote: "Quote"
   fmtBlur: "Blur"
   fmtEmoji: "Emoji"
+  profileImagesTitle: "Portrait / Profile Images"
+  profileImagesHint: "Up to 3 static images (1st image is used as the list thumbnail; auto-compressed <= 400KB)"
+  profileImagesLimitReached: "You can register up to 3 profile images."
+  mainThumbnailBadge: "Main"
+  openOriginalImage: "Open original image in new tab"

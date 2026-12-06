@@ -109,6 +109,8 @@ export type MoonPackedCharacter = {
 	externalUrls: MoonExternalUrl[];
 	avatarFileId: string | null;
 	avatarFile: MoonPackedCoverFile | null;
+	profileFileIds: string[];
+	profileFiles: MoonPackedCoverFile[];
 	backgroundFileId: string | null;
 	backgroundFile: MoonPackedCoverFile | null;
 	detailFileIds: string[];
@@ -131,6 +133,7 @@ export type MoonTagHubResult = {
 };
 
 export const MOON_MAX_DETAIL_IMAGES = 4;
+export const MOON_MAX_PROFILE_IMAGES = 3;
 
 export type MoonPackedCoverFile = {
 	id: string;

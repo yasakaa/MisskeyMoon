@@ -183,6 +183,8 @@ export type MoonPackedCharacter = {
 	externalUrls: MoonExternalUrl[];
 	avatarFileId: string | null;
 	avatarFile: MoonPackedCoverFile | null;
+	profileFileIds: string[];
+	profileFiles: MoonPackedCoverFile[];
 	backgroundFileId: string | null;
 	backgroundFile: MoonPackedCoverFile | null;
 	detailFileIds: string[];
@@ -1265,6 +1267,9 @@ export class MoonArchiveService {
 		const fileIdSet = new Set<string>();
 		for (const c of visibleChars) {
 			if (c.avatarFileId) fileIdSet.add(c.avatarFileId);
+			for (const fid of c.profileFileIds ?? []) {
+				if (fid) fileIdSet.add(fid);
+			}
 			if (c.backgroundFileId) fileIdSet.add(c.backgroundFileId);
 			for (const fid of c.detailFileIds ?? []) {
 				if (fid) fileIdSet.add(fid);
@@ -1325,6 +1330,10 @@ export class MoonArchiveService {
 
 		return visibleChars.map(c => {
 			const isOwner = viewer?.id === c.userId;
+			const profileIds = c.profileFileIds ?? [];
+			const profileFiles = profileIds
+				.map(fid => fileMap.get(fid))
+				.filter((f): f is MoonPackedCoverFile => f != null);
 			const detailIds = c.detailFileIds ?? [];
 			const detailFiles = detailIds
 				.map(fid => fileMap.get(fid))
@@ -1358,6 +1367,8 @@ export class MoonArchiveService {
 				externalUrls: c.externalUrls ?? [],
 				avatarFileId: c.avatarFileId,
 				avatarFile: c.avatarFileId ? (fileMap.get(c.avatarFileId) ?? null) : null,
+				profileFileIds: profileIds,
+				profileFiles,
 				backgroundFileId: c.backgroundFileId,
 				backgroundFile: c.backgroundFileId ? (fileMap.get(c.backgroundFileId) ?? null) : null,
 				detailFileIds: detailIds,
@@ -1549,6 +1560,7 @@ export class MoonArchiveService {
 		spoilerBody?: string | null;
 		externalUrls?: MoonExternalUrl[];
 		avatarFileId?: string | null;
+		profileFileIds?: string[];
 		backgroundFileId?: string | null;
 		detailFileIds?: string[];
 		memo?: string | null;
@@ -1562,8 +1574,9 @@ export class MoonArchiveService {
 			this.fail('CHARACTER_LIMIT_EXCEEDED', 'Character limit exceeded.', '4e20581d-92be-4136-b6de-56fc04d03b02');
 		}
 
-		const [avatarFileId, backgroundFileId, detailFileIds, tagIds] = await Promise.all([
+		const [avatarFileId, profileFileIds, backgroundFileId, detailFileIds, tagIds] = await Promise.all([
 			this.assertOwnedDriveFile(me.id, input.avatarFileId),
+			this.assertOwnedDriveFileIds(me.id, input.profileFileIds, MOON_ARCHIVE_LIMITS.maxExtraProfileImagesPerCharacter),
 			this.assertOwnedDriveFile(me.id, input.backgroundFileId),
 			this.assertOwnedDriveFileIds(me.id, input.detailFileIds, MOON_ARCHIVE_LIMITS.maxDetailImagesPerCharacter),
 			this.assertOwnedTagIds(me.id, input.tagIds),
@@ -1600,6 +1613,7 @@ export class MoonArchiveService {
 			spoilerBody: input.spoilerBody?.trim().slice(0, 20000) || null,
 			externalUrls: sanitizeExternalUrls(input.externalUrls),
 			avatarFileId,
+			profileFileIds,
 			backgroundFileId,
 			detailFileIds,
 			memo: input.memo?.trim().slice(0, 20000) || null,
@@ -1647,6 +1661,7 @@ export class MoonArchiveService {
 		spoilerBody?: string | null;
 		externalUrls?: MoonExternalUrl[];
 		avatarFileId?: string | null;
+		profileFileIds?: string[];
 		backgroundFileId?: string | null;
 		detailFileIds?: string[];
 		memo?: string | null;
@@ -1698,6 +1713,9 @@ export class MoonArchiveService {
 		if (input.spoilerBody !== undefined) ch.spoilerBody = input.spoilerBody?.trim().slice(0, 20000) || null;
 		if (input.externalUrls !== undefined) ch.externalUrls = sanitizeExternalUrls(input.externalUrls);
 		if (input.avatarFileId !== undefined) ch.avatarFileId = await this.assertOwnedDriveFile(me.id, input.avatarFileId);
+		if (input.profileFileIds !== undefined) {
+			ch.profileFileIds = await this.assertOwnedDriveFileIds(me.id, input.profileFileIds, MOON_ARCHIVE_LIMITS.maxExtraProfileImagesPerCharacter);
+		}
 		if (input.backgroundFileId !== undefined) ch.backgroundFileId = await this.assertOwnedDriveFile(me.id, input.backgroundFileId);
 		if (input.detailFileIds !== undefined) {
 			ch.detailFileIds = await this.assertOwnedDriveFileIds(me.id, input.detailFileIds, MOON_ARCHIVE_LIMITS.maxDetailImagesPerCharacter);

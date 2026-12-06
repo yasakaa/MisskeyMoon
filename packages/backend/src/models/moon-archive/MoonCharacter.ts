@@ -120,6 +120,9 @@ export class MoonCharacter {
 	@JoinColumn({ name: 'avatarFileId', foreignKeyConstraintName: 'FK_moon_character_avatarFile' })
 	public avatarFile: MiDriveFile | null;
 
+	@Column('jsonb', { default: [] })
+	public profileFileIds: string[];
+
 	@Column({ ...id(), nullable: true })
 	public backgroundFileId: MiDriveFile['id'] | null;
 

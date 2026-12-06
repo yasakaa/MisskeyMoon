@@ -11,15 +11,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 			{{ i18n.ts._moonArchive.sessionNotFound }}
 		</div>
 		<article v-else class="_panel" :class="$style.card">
-			<a
+			<button
 				v-if="session.coverFile"
-				:href="session.coverFile.url"
-				target="_blank"
-				rel="noopener noreferrer"
+				type="button"
+				class="_button"
 				:class="$style.coverWrap"
+				@click="openSessionLightbox(session.coverFile)"
 			>
 				<img :src="session.coverFile.url" :alt="session.scenarioTitle" :class="$style.coverImg"/>
-			</a>
+			</button>
 
 			<div :class="$style.badges">
 				<span v-if="session.system" :class="$style.badgeSystem">{{ session.system }}</span>
@@ -99,9 +99,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 							</span>
 						</button>
 						<template v-else>
-							<a :href="df.url" target="_blank" rel="noopener noreferrer" :class="$style.detailGalleryLink">
+							<button type="button" class="_button" :class="$style.detailGalleryLink" @click="openSessionLightbox(df)">
 								<img :src="df.thumbnailUrl ?? df.url" :alt="df.name" loading="lazy" :class="$style.detailGalleryImg"/>
-							</a>
+							</button>
 							<button
 								v-if="df.isSensitive"
 								type="button"
@@ -150,6 +150,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 		</article>
 	</div>
+	<MoonImageLightbox v-model:open="lightboxOpen" :images="lightboxImages" :initialIndex="lightboxIndex"/>
 </PageWithHeader>
 </template>
 
@@ -163,11 +164,13 @@ import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
 import MoonRichText from './MoonRichText.vue';
+import MoonImageLightbox from './MoonImageLightbox.vue';
 import { formatMoonSessionDateRange } from './types.js';
 import type {
 	MoonArchiveVisibility,
 	MoonPackedCalendar,
 	MoonPackedCharacter,
+	MoonPackedCoverFile,
 	MoonPackedSchedule,
 	MoonPackedSession,
 	MoonPackedTag,
@@ -184,7 +187,25 @@ const props = defineProps<{
 const loading = ref(true);
 const session = ref<MoonPackedSession | null>(null);
 const revealedFileIds = ref<Set<string>>(new Set());
+const lightboxOpen = ref(false);
+const lightboxImages = ref<MoonPackedCoverFile[]>([]);
+const lightboxIndex = ref(0);
 const isOwner = computed(() => $i != null && session.value != null && session.value.userId === $i.id);
+
+function openSessionLightbox(target: MoonPackedCoverFile) {
+	if (!session.value) return;
+	const list: MoonPackedCoverFile[] = [];
+	if (session.value.coverFile) list.push(session.value.coverFile);
+	for (const df of session.value.detailFiles) {
+		if (!df.isSensitive || revealedFileIds.value.has(df.id)) {
+			if (!list.some(x => x.id === df.id)) list.push(df);
+		}
+	}
+	const idx = list.findIndex(x => x.id === target.id);
+	lightboxImages.value = list.length > 0 ? list : [target];
+	lightboxIndex.value = Math.max(0, idx);
+	lightboxOpen.value = true;
+}
 
 function revealImage(id: string) {
 	const next = new Set(revealedFileIds.value);
@@ -319,16 +340,19 @@ definePage(() => ({
 
 .coverWrap {
 	display: block;
+	width: 100%;
+	padding: 0;
 	overflow: hidden;
 	border-radius: 10px;
 	background: var(--MI_THEME-bg);
+	cursor: zoom-in;
 }
 
 .coverImg {
 	display: block;
 	width: 100%;
-	max-height: 440px;
-	object-fit: cover;
+	max-height: 460px;
+	object-fit: contain;
 }
 
 .badges {
@@ -471,6 +495,9 @@ definePage(() => ({
 
 .detailGalleryLink {
 	display: block;
+	width: 100%;
+	padding: 0;
+	cursor: zoom-in;
 }
 
 .detailGalleryImg {

@@ -55,31 +55,38 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 			</div>
 
-			<!-- Large Portrait / Face image -->
+			<!-- Profile / Portrait images (up to 3, 1st = main list thumbnail) -->
 			<div class="_panel" :class="$style.imageBox">
 				<div :class="$style.imageBoxHeader">
 					<div :class="$style.fieldLabel" style="margin-bottom: 0;">
-						<i class="ti ti-user-circle"></i> {{ i18n.ts._moonArchive.avatarImage }}
+						<i class="ti ti-user-circle"></i> {{ i18n.ts._moonArchive.profileImagesTitle }} ({{ profileImages.length }} / {{ MOON_MAX_PROFILE_IMAGES }})
 					</div>
-					<span :class="$style.hint">{{ i18n.ts._moonArchive.coverImageLimitHint }}</span>
+					<span :class="$style.hint">{{ i18n.ts._moonArchive.profileImagesHint }}</span>
 				</div>
-				<div :class="$style.avatarEditorRow">
-					<div v-if="avatarFile" :class="$style.avatarPreviewBox">
-						<img :src="avatarFile.thumbnailUrl ?? avatarFile.url" :alt="avatarFile.name" :class="$style.avatarPreviewImg"/>
-						<div :class="$style.imgMetaRow">
-							<span>{{ Math.max(1, Math.round(avatarFile.size / 1024)) }} KB</span>
-							<MkButton inline danger @click="avatarFile = null"><i class="ti ti-x"></i></MkButton>
+				<div v-if="profileImages.length > 0" :class="$style.profileImgGrid">
+					<div v-for="(img, idx) in profileImages" :key="img.id" class="_panel" :class="$style.profileImgCard">
+						<div :class="$style.profileThumbWrap">
+							<img :src="img.thumbnailUrl ?? img.url" :alt="img.name" :class="$style.profilePreviewImg"/>
+							<span v-if="idx === 0" :class="$style.mainBadge">{{ i18n.ts._moonArchive.mainThumbnailBadge }}</span>
+						</div>
+						<div :class="$style.imgMetaRow" style="padding: 6px 8px;">
+							<span>{{ Math.max(1, Math.round(img.size / 1024)) }} KB</span>
+							<div style="display: inline-flex; gap: 3px;">
+								<MkButton inline :disabled="idx === 0" @click="moveProfileImage(idx, -1)"><i class="ti ti-arrow-left"></i></MkButton>
+								<MkButton inline :disabled="idx === profileImages.length - 1" @click="moveProfileImage(idx, 1)"><i class="ti ti-arrow-right"></i></MkButton>
+								<MkButton inline danger @click="profileImages.splice(idx, 1)"><i class="ti ti-trash"></i></MkButton>
+							</div>
 						</div>
 					</div>
-					<div :class="$style.imgBtns">
-						<input ref="avatarInputEl" type="file" accept="image/webp,image/png,image/jpeg,image/avif" style="display: none;" @change="onAvatarInput"/>
-						<MkButton inline primary :disabled="uploading" @click="avatarInputEl?.click()">
-							<i class="ti ti-upload"></i> {{ uploading ? i18n.ts.loading : i18n.ts._moonArchive.uploadCoverImage }}
-						</MkButton>
-						<MkButton inline :disabled="uploading" @click="pickAvatarFromDrive">
-							<i class="ti ti-cloud"></i> {{ i18n.ts._moonArchive.pickCoverFromDrive }}
-						</MkButton>
-					</div>
+				</div>
+				<div v-if="profileImages.length < MOON_MAX_PROFILE_IMAGES" :class="$style.imgBtns">
+					<input ref="avatarInputEl" type="file" accept="image/webp,image/png,image/jpeg,image/avif" multiple style="display: none;" @change="onProfileImagesInput"/>
+					<MkButton inline primary :disabled="uploading" @click="avatarInputEl?.click()">
+						<i class="ti ti-upload"></i> {{ uploading ? i18n.ts.loading : i18n.ts._moonArchive.uploadCoverImage }}
+					</MkButton>
+					<MkButton inline :disabled="uploading" @click="pickProfileImagesFromDrive">
+						<i class="ti ti-cloud"></i> {{ i18n.ts._moonArchive.pickCoverFromDrive }}
+					</MkButton>
 				</div>
 			</div>
 
@@ -314,6 +321,7 @@ import {
 	getWesternZodiac,
 	MOON_MAJOR_ARCANA,
 	MOON_MAX_DETAIL_IMAGES,
+	MOON_MAX_PROFILE_IMAGES,
 	saveDefaultVisibility,
 	saveProfileFieldKeys,
 } from './types.js';
@@ -351,7 +359,10 @@ const system = ref(props.character?.system ?? 'CoC6');
 const summary = ref(props.character?.summary ?? '');
 const themeColor = ref(props.character?.themeColor ?? '');
 const themeColorPicker = ref(props.character?.themeColor ?? '#66aa88');
-const avatarFile = ref<MoonPackedCoverFile | null>(props.character?.avatarFile ?? null);
+const profileImages = ref<MoonPackedCoverFile[]>([
+	...(props.character?.avatarFile ? [{ ...props.character.avatarFile }] : []),
+	...(props.character?.profileFiles ?? []).map(f => ({ ...f })),
+].slice(0, MOON_MAX_PROFILE_IMAGES));
 const detailFiles = ref<MoonPackedCoverFile[]>((props.character?.detailFiles ?? []).map(f => ({ ...f })));
 
 const ageStr = ref(props.character?.age != null ? String(props.character.age) : '');
@@ -493,14 +504,24 @@ async function handleImageError(err: any) {
 	}
 }
 
-async function onAvatarInput(ev: Event) {
+async function onProfileImagesInput(ev: Event) {
 	const input = ev.target as HTMLInputElement;
-	const rawFile = input.files?.[0];
+	const rawFiles = Array.from(input.files ?? []);
 	input.value = '';
-	if (!rawFile) return;
+	if (rawFiles.length === 0) return;
+	const remaining = MOON_MAX_PROFILE_IMAGES - profileImages.value.length;
+	if (remaining <= 0) {
+		await os.alert({ type: 'error', text: i18n.ts._moonArchive.profileImagesLimitReached });
+		return;
+	}
 	uploading.value = true;
 	try {
-		avatarFile.value = await uploadCompressed(rawFile);
+		for (const rawFile of rawFiles.slice(0, remaining)) {
+			const packed = await uploadCompressed(rawFile);
+			if (!profileImages.value.some(f => f.id === packed.id)) {
+				profileImages.value = [...profileImages.value, packed];
+			}
+		}
 	} catch (err) {
 		await handleImageError(err);
 	} finally {
@@ -508,28 +529,39 @@ async function onAvatarInput(ev: Event) {
 	}
 }
 
-async function pickAvatarFromDrive() {
-	const files = await chooseDriveFile({ multiple: false });
-	const selected = files[0];
-	if (!selected) return;
-	if (!(MOON_ALLOWED_IMAGE_TYPES as readonly string[]).includes(selected.type)) {
-		await os.alert({ type: 'error', text: i18n.ts._moonArchive.coverUnsupportedType });
-		return;
+async function pickProfileImagesFromDrive() {
+	const files = await chooseDriveFile({ multiple: true });
+	for (const selected of files) {
+		if (profileImages.value.length >= MOON_MAX_PROFILE_IMAGES) break;
+		if (!(MOON_ALLOWED_IMAGE_TYPES as readonly string[]).includes(selected.type)) {
+			await os.alert({ type: 'error', text: i18n.ts._moonArchive.coverUnsupportedType });
+			continue;
+		}
+		if (selected.size > MOON_MAX_IMAGE_BYTES) {
+			await os.alert({ type: 'error', text: i18n.ts._moonArchive.coverDriveFileTooLarge });
+			continue;
+		}
+		if (!profileImages.value.some(f => f.id === selected.id)) {
+			profileImages.value = [...profileImages.value, {
+				id: selected.id,
+				url: selected.url,
+				thumbnailUrl: selected.thumbnailUrl ?? null,
+				name: selected.name,
+				type: selected.type,
+				size: selected.size,
+				blurhash: selected.blurhash ?? null,
+				isSensitive: selected.isSensitive,
+			}];
+		}
 	}
-	if (selected.size > MOON_MAX_IMAGE_BYTES) {
-		await os.alert({ type: 'error', text: i18n.ts._moonArchive.coverDriveFileTooLarge });
-		return;
-	}
-	avatarFile.value = {
-		id: selected.id,
-		url: selected.url,
-		thumbnailUrl: selected.thumbnailUrl ?? null,
-		name: selected.name,
-		type: selected.type,
-		size: selected.size,
-		blurhash: selected.blurhash ?? null,
-		isSensitive: selected.isSensitive,
-	};
+}
+
+function moveProfileImage(idx: number, delta: number) {
+	const target = idx + delta;
+	if (target < 0 || target >= profileImages.value.length) return;
+	const list = [...profileImages.value];
+	[list[idx], list[target]] = [list[target], list[idx]];
+	profileImages.value = list;
 }
 
 async function onDetailFilesInput(ev: Event) {
@@ -659,7 +691,8 @@ async function save() {
 			spoilerNotice: spoilerNotice.value.trim() || null,
 			spoilerBody: spoilerBody.value.trim() || null,
 			externalUrls: externalUrls.value.filter(u => u.url.trim().length > 0),
-			avatarFileId: avatarFile.value?.id ?? null,
+			avatarFileId: profileImages.value[0]?.id ?? null,
+			profileFileIds: profileImages.value.slice(1, MOON_MAX_PROFILE_IMAGES).map(f => f.id),
 			backgroundFileId: null,
 			detailFileIds: detailFiles.value.map(f => f.id),
 			memo: memo.value.trim() || null,
@@ -764,27 +797,42 @@ async function save() {
 	gap: 6px;
 }
 
-.avatarEditorRow {
-	display: flex;
-	align-items: flex-end;
-	gap: 14px;
-	flex-wrap: wrap;
+.profileImgGrid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+	gap: 10px;
 }
 
-.avatarPreviewBox {
+.profileImgCard {
+	border-radius: 10px;
+	overflow: hidden;
 	display: flex;
 	flex-direction: column;
-	gap: 6px;
-	width: 150px;
 }
 
-.avatarPreviewImg {
-	width: 150px;
-	height: 180px;
+.profileThumbWrap {
+	position: relative;
+	background: var(--MI_THEME-bg);
+}
+
+.profilePreviewImg {
+	width: 100%;
+	aspect-ratio: 4 / 5;
 	object-fit: cover;
 	object-position: center top;
-	border-radius: 12px;
-	background: var(--MI_THEME-bg);
+	display: block;
+}
+
+.mainBadge {
+	position: absolute;
+	top: 6px;
+	left: 6px;
+	padding: 2px 7px;
+	border-radius: 6px;
+	background: var(--MI_THEME-accent);
+	color: var(--MI_THEME-fgOnAccent);
+	font-size: 0.72em;
+	font-weight: 700;
 }
 
 .birthdayRow {

@@ -17,6 +17,7 @@ export const MOON_ARCHIVE_LIMITS = {
 	maxProfileFieldsPerCharacter: 30,
 	maxDetailImagesPerSession: 4,
 	maxDetailImagesPerCharacter: 4,
+	maxExtraProfileImagesPerCharacter: 2,
 	maxParticipantsPerSession: 100,
 	maxSchedulesPerSession: 100,
 	maxUrlsPerSession: 20,

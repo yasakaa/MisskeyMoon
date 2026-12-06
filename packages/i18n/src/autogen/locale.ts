@@ -14596,5 +14596,25 @@ export interface Locale extends ILocale {
          * 絵文字
          */
         "fmtEmoji": string;
+        /**
+         * 立ち絵・プロフィール画像
+         */
+        "profileImagesTitle": string;
+        /**
+         * 最大3枚・1枚目が一覧サムネイルになります（静止画のみ・各400KB以下へ自動圧縮）
+         */
+        "profileImagesHint": string;
+        /**
+         * プロフィール画像は最大3枚まで登録できます。
+         */
+        "profileImagesLimitReached": string;
+        /**
+         * メイン
+         */
+        "mainThumbnailBadge": string;
+        /**
+         * 元画像を別タブで開く
+         */
+        "openOriginalImage": string;
     };
 }
