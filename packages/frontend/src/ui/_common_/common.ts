@@ -11,6 +11,10 @@ import { instance } from '@/instance.js';
 import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
 
+export function canAccessCustomEmojiManager(me: typeof $i = $i): boolean {
+	return me != null && (me.isAdmin || me.policies.canManageCustomEmojis || me.policies.moonCanManageOwnCustomEmojis);
+}
+
 function toolsMenuItems(): MenuItem[] {
 	const items: MenuItem[] = [{
 		type: 'link',
@@ -29,7 +33,7 @@ function toolsMenuItems(): MenuItem[] {
 		icon: 'ti ti-cookie',
 	}];
 
-	if ($i && ($i.isAdmin || $i.policies.canManageCustomEmojis || $i.policies.moonCanManageOwnCustomEmojis)) {
+	if (canAccessCustomEmojiManager($i)) {
 		items.push({
 			type: 'link',
 			to: '/custom-emojis-manager',
