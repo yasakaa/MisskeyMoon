@@ -99,6 +99,40 @@ const io: StorageProvider = {
 	},
 };
 
+function migrateMoonDefaultCompressionToHigh(): void {
+	const flagKey = 'moon:prefMigration:compressionDefaultHighV1';
+	try {
+		if (window.localStorage.getItem(flagKey) === '1') return;
+		const savedRaw = miLocalStorage.getItem('preferences');
+		if (savedRaw != null) {
+			const parsed = JSON.parse(savedRaw);
+			const prefs = parsed?.preferences;
+			if (prefs && typeof prefs === 'object') {
+				let changed = false;
+				for (const prefKey of ['defaultImageCompressionLevel', 'defaultVideoCompressionLevel'] as const) {
+					const records = prefs[prefKey];
+					if (Array.isArray(records)) {
+						for (const rec of records) {
+							if (Array.isArray(rec) && (rec[1] === 2 || rec[1] === 4)) {
+								rec[1] = 3;
+								changed = true;
+							}
+						}
+					}
+				}
+				if (changed) {
+					miLocalStorage.setItem('preferences', JSON.stringify(parsed));
+				}
+			}
+		}
+		window.localStorage.setItem(flagKey, '1');
+	} catch {
+		// ignore storage errors
+	}
+}
+
+migrateMoonDefaultCompressionToHigh();
+
 export const prefer = new PreferencesManager(io, $i);
 
 //#region タブ間同期
