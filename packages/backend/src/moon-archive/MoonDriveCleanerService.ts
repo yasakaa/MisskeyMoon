@@ -6,8 +6,8 @@
 import { randomUUID } from 'node:crypto';
 import * as fs from 'node:fs';
 import { Inject, Injectable } from '@nestjs/common';
+import FFmpeg from 'fluent-ffmpeg';
 import sharp from 'sharp';
-import type { PutObjectCommandInput } from '@aws-sdk/client-s3';
 import { DI } from '@/di-symbols.js';
 import type { DriveFilesRepository, MiMeta } from '@/models/_.js';
 import type { MiLocalUser } from '@/models/User.js';
@@ -23,11 +23,19 @@ import { createTemp } from '@/misc/create-temp.js';
 import { correctFilename } from '@/misc/correct-filename.js';
 import { contentDisposition } from '@/misc/content-disposition.js';
 import Logger from '@/logger.js';
-
-export const MOON_CLEANER_DEFAULT_MAX_BYTES = 400 * 1024;
+import type { PutObjectCommandInput } from '@aws-sdk/client-s3';
 
 /**
- * 静止画のみを圧縮対象とする。動画・音声・GIF・SVG・APNG は一切対象外。
+ * Misskey 標準「圧縮：高（レベル 3）」と同じ静止画設定 (2000 * 0.75 * 0.75 = 1125px / WebP quality 85)。
+ */
+export const MOON_HIGH_IMAGE_MAX_EDGE = 1125;
+export const MOON_HIGH_IMAGE_QUALITY = 85;
+export const MOON_CLEANER_DEFAULT_MIN_IMAGE_BYTES = 200 * 1024;
+export const MOON_CLEANER_DEFAULT_MIN_VIDEO_BYTES = 1024 * 1024;
+export const MOON_CLEANER_MAX_VIDEO_INPUT_BYTES = 250 * 1024 * 1024;
+
+/**
+ * 静止画の圧縮対象。音声・GIF・SVG・APNG は対象外。
  */
 export const MOON_COMPRESSIBLE_STATIC_IMAGE_MIMES = [
 	'image/jpeg',
@@ -37,68 +45,95 @@ export const MOON_COMPRESSIBLE_STATIC_IMAGE_MIMES = [
 	'image/bmp',
 ] as const;
 
+/**
+ * 動画の圧縮対象 (Misskey 標準アップローダー対象形式 + WebM)。音声ファイルは対象外。
+ */
+export const MOON_COMPRESSIBLE_VIDEO_MIMES = [
+	'video/mp4',
+	'video/quicktime',
+	'video/x-matroska',
+	'video/webm',
+] as const;
+
+export type MoonCleanerMediaType = 'all' | 'image' | 'video';
+
 export type MoonBufferCompressResult =
-	| { skipped: true; reason: 'animated' | 'not_smaller' }
+	| { skipped: true; reason: 'animated' | 'not_smaller' | 'already_optimal' }
 	| { skipped: false; buffer: Buffer; width: number; height: number };
 
 /**
- * 静止画バッファを WebP で maxBytes 以下になるまで段階的にリサイズ＋圧縮する。
+ * 静止画バッファを Misskey 標準「圧縮：高」（長辺最大 1125px / WebP 品質 85）で圧縮する。
  * アニメーション画像 (pages > 1) や圧縮しても小さくならない画像はスキップする。
  */
-export async function compressStaticImageBufferToWebp(
+export async function compressStaticImageBufferToHighWebp(
 	inputBuffer: Buffer,
-	maxBytes: number = MOON_CLEANER_DEFAULT_MAX_BYTES,
+	sourceMime?: string,
 ): Promise<MoonBufferCompressResult> {
 	const meta = await sharp(inputBuffer, { animated: true }).metadata();
 	if (meta.pages != null && meta.pages > 1) {
 		return { skipped: true, reason: 'animated' };
 	}
 
-	const maxEdgeSteps = [1600, 1280, 1024, 800, 640];
-	const qualitySteps = [82, 72, 62, 52, 42, 32];
+	const { data, info } = await sharp(inputBuffer)
+		.rotate()
+		.resize(MOON_HIGH_IMAGE_MAX_EDGE, MOON_HIGH_IMAGE_MAX_EDGE, {
+			fit: 'inside',
+			withoutEnlargement: true,
+		})
+		.webp({
+			quality: MOON_HIGH_IMAGE_QUALITY,
+			smartSubsample: true,
+			effort: 4,
+		})
+		.toBuffer({ resolveWithObject: true });
 
-	let best: { buffer: Buffer; width: number; height: number } | null = null;
-
-	for (const maxEdge of maxEdgeSteps) {
-		for (const quality of qualitySteps) {
-			const { data, info } = await sharp(inputBuffer)
-				.rotate()
-				.resize(maxEdge, maxEdge, { fit: 'inside', withoutEnlargement: true })
-				.webp({
-					quality,
-					smartSubsample: true,
-					effort: 4,
-				})
-				.toBuffer({ resolveWithObject: true });
-
-			if (!best || data.length < best.buffer.length) {
-				best = { buffer: data, width: info.width, height: info.height };
-			}
-
-			if (data.length <= maxBytes) {
-				if (data.length >= inputBuffer.length) {
-					return { skipped: true, reason: 'not_smaller' };
-				}
-				return {
-					skipped: false,
-					buffer: data,
-					width: info.width,
-					height: info.height,
-				};
-			}
-		}
+	if (data.length >= inputBuffer.length) {
+		return { skipped: true, reason: 'not_smaller' };
 	}
 
-	if (best && best.buffer.length < inputBuffer.length) {
-		return {
-			skipped: false,
-			buffer: best.buffer,
-			width: best.width,
-			height: best.height,
-		};
+	// すでに WebP かつ 1125px 以内で削減率が 5% 未満なら不要な再劣化を避けてスキップ
+	const origW = meta.width ?? 0;
+	const origH = meta.height ?? 0;
+	if (
+		sourceMime === 'image/webp'
+		&& origW > 0 && origW <= MOON_HIGH_IMAGE_MAX_EDGE
+		&& origH > 0 && origH <= MOON_HIGH_IMAGE_MAX_EDGE
+		&& data.length >= Math.floor(inputBuffer.length * 0.95)
+	) {
+		return { skipped: true, reason: 'already_optimal' };
 	}
 
-	return { skipped: true, reason: 'not_smaller' };
+	return {
+		skipped: false,
+		buffer: data,
+		width: info.width,
+		height: info.height,
+	};
+}
+
+/**
+ * 動画ファイルを Misskey 標準「圧縮：高」相当の省容量 MP4 (H.264 CRF 30 / 最大長辺 1280px / AAC 96k) に変換する。
+ */
+export async function compressVideoFileToHighMp4(inputPath: string, outputPath: string): Promise<void> {
+	await new Promise<void>((resolve, reject) => {
+		FFmpeg(inputPath)
+			.outputOptions([
+				'-c:v libx264',
+				'-preset veryfast',
+				'-crf 30',
+				'-vf scale=\'min(1280,iw)\':\'min(1280,ih)\':force_original_aspect_ratio=decrease:force_divisible_by=2',
+				'-pix_fmt yuv420p',
+				'-movflags +faststart',
+				'-c:a aac',
+				'-b:a 96k',
+				'-sn',
+			])
+			.format('mp4')
+			.output(outputPath)
+			.on('end', () => resolve())
+			.on('error', (err) => reject(err))
+			.run();
+	});
 }
 
 @Injectable()
@@ -124,17 +159,51 @@ export class MoonDriveCleanerService {
 	}
 
 	public async listLargeStaticImages(userId: string, opts?: {
-		minBytes?: number;
+		mediaType?: MoonCleanerMediaType;
+		minImageBytes?: number;
+		minVideoBytes?: number;
 		limit?: number;
 	}) {
-		const thresholdBytes = Math.max(50 * 1024, Math.min(20 * 1024 * 1024, Math.trunc(opts?.minBytes ?? MOON_CLEANER_DEFAULT_MAX_BYTES)));
+		const mediaType: MoonCleanerMediaType = opts?.mediaType ?? 'all';
+		const minImageBytes = Math.max(50 * 1024, Math.min(20 * 1024 * 1024, Math.trunc(opts?.minImageBytes ?? MOON_CLEANER_DEFAULT_MIN_IMAGE_BYTES)));
+		const minVideoBytes = Math.max(256 * 1024, Math.min(200 * 1024 * 1024, Math.trunc(opts?.minVideoBytes ?? MOON_CLEANER_DEFAULT_MIN_VIDEO_BYTES)));
 		const limit = Math.max(1, Math.min(200, Math.trunc(opts?.limit ?? 50)));
+
+		const nonWebpImageMimes = ['image/jpeg', 'image/png', 'image/avif', 'image/bmp'];
+		const imageCondition = `(
+			(file.type IN (:...nonWebpImageMimes) AND file.size > :minImageBytes)
+			OR (
+				file.type = 'image/webp'
+				AND (
+					file.size > :webpThresholdBytes
+					OR COALESCE((file.properties->>'width')::int, 0) > :highMaxEdge
+					OR COALESCE((file.properties->>'height')::int, 0) > :highMaxEdge
+				)
+			)
+		)`;
+		const videoCondition = `(file.type IN (:...videoMimes) AND file.size > :minVideoBytes AND file.size <= :maxVideoInputBytes)`;
+
+		const params = {
+			userId,
+			nonWebpImageMimes,
+			minImageBytes,
+			webpThresholdBytes: Math.max(400 * 1024, minImageBytes),
+			highMaxEdge: MOON_HIGH_IMAGE_MAX_EDGE,
+			videoMimes: [...MOON_COMPRESSIBLE_VIDEO_MIMES],
+			minVideoBytes,
+			maxVideoInputBytes: MOON_CLEANER_MAX_VIDEO_INPUT_BYTES,
+		};
+
+		const filterCondition = mediaType === 'image'
+			? imageCondition
+			: mediaType === 'video'
+				? videoCondition
+				: `(${imageCondition} OR ${videoCondition})`;
 
 		const baseQb = this.driveFilesRepository.createQueryBuilder('file')
 			.where('file.userId = :userId', { userId })
 			.andWhere('file.isLink = FALSE')
-			.andWhere('file.type IN (:...types)', { types: [...MOON_COMPRESSIBLE_STATIC_IMAGE_MIMES] })
-			.andWhere('file.size > :thresholdBytes', { thresholdBytes });
+			.andWhere(filterCondition, params);
 
 		const [rows, agg] = await Promise.all([
 			baseQb.clone()
@@ -145,20 +214,26 @@ export class MoonDriveCleanerService {
 			baseQb.clone()
 				.select('COUNT(file.id)', 'cnt')
 				.addSelect('COALESCE(SUM(file.size), 0)', 'totalSize')
-				.getRawOne<{ cnt: string; totalSize: string }>(),
+				.addSelect(`SUM(CASE WHEN file.type LIKE 'image/%' THEN 1 ELSE 0 END)`, 'imageCount')
+				.addSelect(`SUM(CASE WHEN file.type LIKE 'video/%' THEN 1 ELSE 0 END)`, 'videoCount')
+				.getRawOne<{ cnt: string; totalSize: string; imageCount: string; videoCount: string }>(),
 		]);
 
 		const packedFiles = await this.driveFileEntityService.packMany(rows, { self: true });
 
 		return {
-			thresholdBytes,
+			mediaType,
+			minImageBytes,
+			minVideoBytes,
 			totalCount: Number(agg?.cnt ?? 0),
 			totalSize: Number(agg?.totalSize ?? 0),
+			imageCount: Number(agg?.imageCount ?? 0),
+			videoCount: Number(agg?.videoCount ?? 0),
 			files: packedFiles,
 		};
 	}
 
-	private async uploadObjectStrict(key: string, body: Buffer, contentType: string, filename: string): Promise<void> {
+	private async uploadObjectStrict(key: string, body: fs.ReadStream | Buffer, contentType: string, filename: string): Promise<void> {
 		const params: PutObjectCommandInput = {
 			Bucket: this.meta.objectStorageBucket ?? undefined,
 			Key: key,
@@ -196,41 +271,28 @@ export class MoonDriveCleanerService {
 		return deletedCount;
 	}
 
-	/**
-	 * 既存ドライブファイル (本人の所有する静止画のみ) を WebP (<= maxBytes) へインプレース再圧縮し、
-	 * 新しいオブジェクトの保存と DB 更新が完了した後に旧オブジェクトをストレージ（クラウド含む）から削除する。
-	 * drive_file.id を維持するため、既存ノート・アイコン・卓報告・キャラ詳細からのリンクは一切切れない。
-	 */
-	public async compressDriveFileInPlace(me: MiLocalUser, fileId: string, maxBytes: number = MOON_CLEANER_DEFAULT_MAX_BYTES) {
-		const targetMaxBytes = Math.max(50 * 1024, Math.min(5 * 1024 * 1024, Math.trunc(maxBytes)));
-
-		const file = await this.driveFilesRepository.findOneBy({ id: fileId, userId: me.id });
-		if (!file) {
-			throw new ApiError({
-				message: 'No such file.',
-				code: 'NO_SUCH_FILE',
-				id: '9f38b46d-3ef5-4b11-94c8-2f179eb7d801',
-			});
-		}
-
-		const packedOriginal = await this.driveFileEntityService.pack(file, { self: true });
-
-		if (file.isLink) {
-			return { skipped: true, reason: 'remote_link' as const, oldSize: file.size, newSize: file.size, savedBytes: 0, deletedOldObjectCount: 0, file: packedOriginal };
-		}
-
-		if (!(MOON_COMPRESSIBLE_STATIC_IMAGE_MIMES as readonly string[]).includes(file.type)) {
-			return { skipped: true, reason: 'unsupported_type' as const, oldSize: file.size, newSize: file.size, savedBytes: 0, deletedOldObjectCount: 0, file: packedOriginal };
-		}
-
-		if (file.size <= targetMaxBytes) {
-			return { skipped: true, reason: 'already_small' as const, oldSize: file.size, newSize: file.size, savedBytes: 0, deletedOldObjectCount: 0, file: packedOriginal };
-		}
-
-		if (!file.accessKey) {
-			return { skipped: true, reason: 'missing_access_key' as const, oldSize: file.size, newSize: file.size, savedBytes: 0, deletedOldObjectCount: 0, file: packedOriginal };
-		}
-
+	private async replaceStoredFileAtomically(opts: {
+		file: {
+			id: string;
+			userId: string | null;
+			name: string;
+			size: number;
+			storedInternal: boolean;
+			accessKey: string | null;
+			webpublicUrl: string | null;
+			webpublicAccessKey: string | null;
+			thumbnailUrl: string | null;
+			thumbnailAccessKey: string | null;
+			blurhash: string | null;
+		};
+		compressedPath: string;
+		compressedSize: number;
+		targetMime: 'image/webp' | 'video/mp4';
+		targetExt: 'webp' | 'mp4';
+		fallbackWidth?: number;
+		fallbackHeight?: number;
+	}) {
+		const { file, compressedPath, compressedSize, targetMime, targetExt, fallbackWidth, fallbackHeight } = opts;
 		const oldSize = file.size;
 		const oldStoredInternal = file.storedInternal;
 		const oldKeys = [
@@ -239,56 +301,33 @@ export class MoonDriveCleanerService {
 			file.thumbnailUrl ? file.thumbnailAccessKey : null,
 		].filter((k): k is string => Boolean(k));
 
-		let inputBuffer: Buffer;
-		if (oldStoredInternal) {
-			inputBuffer = await fs.promises.readFile(this.internalStorageService.resolvePath(file.accessKey));
-		} else {
-			inputBuffer = await this.s3Service.getObjectBuffer(this.meta, file.accessKey);
-		}
+		const info = await this.fileInfoService.getFileInfo(compressedPath, {
+			fileName: file.name,
+			skipSensitiveDetection: true,
+		});
 
-		const compressed = await compressStaticImageBufferToWebp(inputBuffer, targetMaxBytes);
-		if (compressed.skipped) {
-			return {
-				skipped: true,
-				reason: compressed.reason,
-				oldSize,
-				newSize: oldSize,
-				savedBytes: 0,
-				deletedOldObjectCount: 0,
-				file: packedOriginal,
-			};
-		}
+		const alts = await this.driveService.generateAlts(compressedPath, targetMime, true);
+		const newName = correctFilename(file.name, targetExt);
 
-		const [tmpPath, cleanup] = await createTemp();
 		const newUploadedKeys: string[] = [];
 		const useObjectStorage = Boolean(this.meta.useObjectStorage);
 
+		let newUrl: string;
+		let newAccessKey: string;
+		let newWebpublicUrl: string | null = null;
+		let newWebpublicAccessKey: string | null = null;
+		let newThumbnailUrl: string | null = null;
+		let newThumbnailAccessKey: string | null = null;
+
 		try {
-			await fs.promises.writeFile(tmpPath, compressed.buffer);
-
-			const info = await this.fileInfoService.getFileInfo(tmpPath, {
-				fileName: file.name,
-				skipSensitiveDetection: true,
-			});
-
-			const alts = await this.driveService.generateAlts(tmpPath, 'image/webp', true);
-			const newName = correctFilename(file.name, 'webp');
-
-			let newUrl: string;
-			let newAccessKey: string;
-			let newWebpublicUrl: string | null = null;
-			let newWebpublicAccessKey: string | null = null;
-			let newThumbnailUrl: string | null = null;
-			let newThumbnailAccessKey: string | null = null;
-
 			if (useObjectStorage) {
 				const baseUrl = this.meta.objectStorageBaseUrl
 					?? `${this.meta.objectStorageUseSSL ? 'https' : 'http'}://${this.meta.objectStorageEndpoint}${this.meta.objectStoragePort ? `:${this.meta.objectStoragePort}` : ''}/${this.meta.objectStorageBucket}`;
 				const prefix = this.meta.objectStoragePrefix ? `${this.meta.objectStoragePrefix}/` : '';
 
-				newAccessKey = `${prefix}${randomUUID()}.webp`;
+				newAccessKey = `${prefix}${randomUUID()}.${targetExt}`;
 				newUrl = `${baseUrl}/${newAccessKey}`;
-				await this.uploadObjectStrict(newAccessKey, compressed.buffer, 'image/webp', newName);
+				await this.uploadObjectStrict(newAccessKey, fs.createReadStream(compressedPath), targetMime, newName);
 				newUploadedKeys.push(newAccessKey);
 
 				if (alts.webpublic) {
@@ -306,7 +345,7 @@ export class MoonDriveCleanerService {
 				}
 			} else {
 				newAccessKey = randomUUID();
-				newUrl = this.internalStorageService.saveFromBuffer(newAccessKey, compressed.buffer);
+				newUrl = this.internalStorageService.saveFromPath(newAccessKey, compressedPath);
 				newUploadedKeys.push(newAccessKey);
 
 				if (alts.webpublic) {
@@ -322,55 +361,160 @@ export class MoonDriveCleanerService {
 				}
 			}
 
-			const newProperties: { width?: number; height?: number } = {
-				width: info.width ?? compressed.width,
-				height: info.height ?? compressed.height,
-			};
+			const newProperties: { width?: number; height?: number } = {};
+			const w = info.width ?? fallbackWidth;
+			const h = info.height ?? fallbackHeight;
+			if (w && h) {
+				newProperties.width = w;
+				newProperties.height = h;
+			}
 
+			await this.driveFilesRepository.update(file.id, {
+				name: newName,
+				type: targetMime,
+				md5: info.md5,
+				size: compressedSize,
+				url: newUrl,
+				accessKey: newAccessKey,
+				webpublicUrl: newWebpublicUrl,
+				webpublicAccessKey: newWebpublicAccessKey,
+				webpublicType: alts.webpublic?.type ?? null,
+				thumbnailUrl: newThumbnailUrl,
+				thumbnailAccessKey: newThumbnailAccessKey,
+				blurhash: info.blurhash ?? file.blurhash,
+				properties: newProperties,
+				storedInternal: !useObjectStorage,
+			});
+		} catch (err) {
+			await this.deleteOldStorageKeys(!useObjectStorage, newUploadedKeys).catch(() => {});
+			throw err;
+		}
+
+		// DB 更新完了後、旧オブジェクトをクラウド / ローカルストレージから削除する
+		const deletedOldObjectCount = await this.deleteOldStorageKeys(oldStoredInternal, oldKeys);
+
+		const packedUpdated = await this.driveFileEntityService.pack(file.id, { self: true });
+		if (file.userId) {
+			this.globalEventService.publishDriveStream(file.userId, 'fileUpdated', packedUpdated);
+		}
+
+		this.logger.succ(`Compressed drive file ${file.id} (${targetMime}): ${oldSize} -> ${compressedSize} bytes (deleted ${deletedOldObjectCount} old object(s))`);
+
+		return {
+			skipped: false,
+			oldSize,
+			newSize: compressedSize,
+			savedBytes: Math.max(0, oldSize - compressedSize),
+			deletedOldObjectCount,
+			file: packedUpdated,
+		};
+	}
+
+	/**
+	 * 既存ドライブファイル (本人の所有する静止画・動画) を Misskey 標準「圧縮：高」相当へインプレース再圧縮し、
+	 * 新しいオブジェクトの保存と DB 更新が完了した後に旧オブジェクトをストレージ（クラウド含む）から削除する。
+	 * drive_file.id を維持するため、既存ノート・アイコン・卓報告・キャラ詳細からのリンクは一切切れない。
+	 */
+	public async compressDriveFileInPlace(me: MiLocalUser, fileId: string) {
+		const file = await this.driveFilesRepository.findOneBy({ id: fileId, userId: me.id });
+		if (!file) {
+			throw new ApiError({
+				message: 'No such file.',
+				code: 'NO_SUCH_FILE',
+				id: '9f38b46d-3ef5-4b11-94c8-2f179eb7d801',
+			});
+		}
+
+		const packedOriginal = await this.driveFileEntityService.pack(file, { self: true });
+
+		if (file.isLink) {
+			return { skipped: true, reason: 'remote_link' as const, oldSize: file.size, newSize: file.size, savedBytes: 0, deletedOldObjectCount: 0, file: packedOriginal };
+		}
+
+		if (!file.accessKey) {
+			return { skipped: true, reason: 'missing_access_key' as const, oldSize: file.size, newSize: file.size, savedBytes: 0, deletedOldObjectCount: 0, file: packedOriginal };
+		}
+
+		const isStaticImage = (MOON_COMPRESSIBLE_STATIC_IMAGE_MIMES as readonly string[]).includes(file.type);
+		const isVideo = (MOON_COMPRESSIBLE_VIDEO_MIMES as readonly string[]).includes(file.type);
+
+		if (!isStaticImage && !isVideo) {
+			return { skipped: true, reason: 'unsupported_type' as const, oldSize: file.size, newSize: file.size, savedBytes: 0, deletedOldObjectCount: 0, file: packedOriginal };
+		}
+
+		if (isStaticImage) {
+			const inputBuffer = file.storedInternal
+				? await fs.promises.readFile(this.internalStorageService.resolvePath(file.accessKey))
+				: await this.s3Service.getObjectBuffer(this.meta, file.accessKey);
+
+			const compressed = await compressStaticImageBufferToHighWebp(inputBuffer, file.type);
+			if (compressed.skipped) {
+				return {
+					skipped: true,
+					reason: compressed.reason,
+					oldSize: file.size,
+					newSize: file.size,
+					savedBytes: 0,
+					deletedOldObjectCount: 0,
+					file: packedOriginal,
+				};
+			}
+
+			const [tmpOutPath, cleanupOut] = await createTemp();
 			try {
-				await this.driveFilesRepository.update(file.id, {
-					name: newName,
-					type: 'image/webp',
-					md5: info.md5,
-					size: compressed.buffer.length,
-					url: newUrl,
-					accessKey: newAccessKey,
-					webpublicUrl: newWebpublicUrl,
-					webpublicAccessKey: newWebpublicAccessKey,
-					webpublicType: alts.webpublic?.type ?? null,
-					thumbnailUrl: newThumbnailUrl,
-					thumbnailAccessKey: newThumbnailAccessKey,
-					blurhash: info.blurhash ?? file.blurhash,
-					properties: newProperties,
-					storedInternal: !useObjectStorage,
+				await fs.promises.writeFile(tmpOutPath, compressed.buffer);
+				return await this.replaceStoredFileAtomically({
+					file,
+					compressedPath: tmpOutPath,
+					compressedSize: compressed.buffer.length,
+					targetMime: 'image/webp',
+					targetExt: 'webp',
+					fallbackWidth: compressed.width,
+					fallbackHeight: compressed.height,
 				});
-			} catch (dbErr) {
-				// DB 更新に失敗した場合は新しく保存したオブジェクトをロールバック削除し、旧オブジェクトを保護する
-				await this.deleteOldStorageKeys(!useObjectStorage, newUploadedKeys).catch(() => {});
-				throw dbErr;
+			} finally {
+				cleanupOut();
+			}
+		}
+
+		// Video compression (High / compact MP4)
+		if (file.size > MOON_CLEANER_MAX_VIDEO_INPUT_BYTES) {
+			return { skipped: true, reason: 'too_large_video' as const, oldSize: file.size, newSize: file.size, savedBytes: 0, deletedOldObjectCount: 0, file: packedOriginal };
+		}
+
+		const [tmpInPath, cleanupIn] = await createTemp();
+		const [tmpOutPath, cleanupOut] = await createTemp();
+		try {
+			const inputPath = file.storedInternal
+				? this.internalStorageService.resolvePath(file.accessKey)
+				: (await this.s3Service.downloadObjectToFile(this.meta, file.accessKey, tmpInPath), tmpInPath);
+
+			await compressVideoFileToHighMp4(inputPath, tmpOutPath);
+
+			const outStat = await fs.promises.stat(tmpOutPath);
+			// 動画は 10% 以上削減できる場合のみ置き換える（すでに十分圧縮済みの動画の再劣化を防ぐ）
+			if (outStat.size <= 0 || outStat.size >= Math.floor(file.size * 0.90)) {
+				return {
+					skipped: true,
+					reason: 'already_optimal' as const,
+					oldSize: file.size,
+					newSize: file.size,
+					savedBytes: 0,
+					deletedOldObjectCount: 0,
+					file: packedOriginal,
+				};
 			}
 
-			// DB 更新完了後、旧オブジェクトをクラウド / ローカルストレージから削除する
-			const deletedOldObjectCount = await this.deleteOldStorageKeys(oldStoredInternal, oldKeys);
-
-			const packedUpdated = await this.driveFileEntityService.pack(file.id, { self: true });
-			if (file.userId) {
-				this.globalEventService.publishDriveStream(file.userId, 'fileUpdated', packedUpdated);
-			}
-
-			const newSize = compressed.buffer.length;
-			this.logger.succ(`Compressed drive file ${file.id}: ${oldSize} -> ${newSize} bytes (deleted ${deletedOldObjectCount} old object(s))`);
-
-			return {
-				skipped: false,
-				oldSize,
-				newSize,
-				savedBytes: Math.max(0, oldSize - newSize),
-				deletedOldObjectCount,
-				file: packedUpdated,
-			};
+			return await this.replaceStoredFileAtomically({
+				file,
+				compressedPath: tmpOutPath,
+				compressedSize: outStat.size,
+				targetMime: 'video/mp4',
+				targetExt: 'mp4',
+			});
 		} finally {
-			cleanup();
+			cleanupIn();
+			cleanupOut();
 		}
 	}
 }

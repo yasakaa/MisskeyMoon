@@ -18,7 +18,6 @@ export const paramDef = {
 	type: 'object',
 	properties: {
 		fileId: { type: 'string', format: 'misskey:id' },
-		maxBytes: { type: 'integer', minimum: 51200, maximum: 5242880, default: 409600 },
 	},
 	required: ['fileId'],
 } as const;
@@ -27,7 +26,7 @@ export const paramDef = {
 export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-disable-line import/no-default-export
 	constructor(private moonDriveCleanerService: MoonDriveCleanerService) {
 		super(meta, paramDef, async (ps, me) => {
-			return await this.moonDriveCleanerService.compressDriveFileInPlace(me, ps.fileId, ps.maxBytes);
+			return await this.moonDriveCleanerService.compressDriveFileInPlace(me, ps.fileId);
 		});
 	}
 }

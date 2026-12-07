@@ -4,8 +4,11 @@
  */
 
 import { URL } from 'node:url';
+import * as fs from 'node:fs';
 import * as http from 'node:http';
 import * as https from 'node:https';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { Injectable } from '@nestjs/common';
 import { DeleteObjectCommand, GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { Upload } from '@aws-sdk/lib-storage';
@@ -81,5 +84,23 @@ export class S3Service {
 		}
 		const bytes = await res.Body.transformToByteArray();
 		return Buffer.from(bytes);
+	}
+
+	@bindThis
+	public async downloadObjectToFile(meta: MiMeta, key: string, destPath: string): Promise<void> {
+		const client = this.getS3Client(meta);
+		const res = await client.send(new GetObjectCommand({
+			Bucket: meta.objectStorageBucket ?? undefined,
+			Key: key,
+		}));
+		if (!res.Body) {
+			throw new Error(`Empty object body for key: ${key}`);
+		}
+		if (res.Body instanceof Readable) {
+			await pipeline(res.Body, fs.createWriteStream(destPath));
+		} else {
+			const bytes = await res.Body.transformToByteArray();
+			await fs.promises.writeFile(destPath, Buffer.from(bytes));
+		}
 	}
 }

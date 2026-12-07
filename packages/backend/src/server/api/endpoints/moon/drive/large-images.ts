@@ -17,7 +17,9 @@ export const meta = {
 export const paramDef = {
 	type: 'object',
 	properties: {
-		minBytes: { type: 'integer', minimum: 51200, maximum: 20971520, default: 409600 },
+		mediaType: { type: 'string', enum: ['all', 'image', 'video'], default: 'all' },
+		minImageBytes: { type: 'integer', minimum: 51200, maximum: 20971520, default: 204800 },
+		minVideoBytes: { type: 'integer', minimum: 262144, maximum: 209715200, default: 1048576 },
 		limit: { type: 'integer', minimum: 1, maximum: 200, default: 50 },
 	},
 	required: [],
@@ -28,7 +30,9 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 	constructor(private moonDriveCleanerService: MoonDriveCleanerService) {
 		super(meta, paramDef, async (ps, me) => {
 			return await this.moonDriveCleanerService.listLargeStaticImages(me.id, {
-				minBytes: ps.minBytes,
+				mediaType: ps.mediaType,
+				minImageBytes: ps.minImageBytes,
+				minVideoBytes: ps.minVideoBytes,
 				limit: ps.limit,
 			});
 		});

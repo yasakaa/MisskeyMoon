@@ -14653,31 +14653,47 @@ export interface Locale extends ILocale {
          */
         "originalQuality": string;
         /**
-         * 過去画像の一括圧縮（400KB以下 WebP化＆旧ファイル自動削除）
+         * 過去画像・動画の一括圧縮（圧縮：高へ置き換え＆旧ファイル自動削除）
          */
         "driveCleanerCompressTitle": string;
         /**
-         * 400KBを超える静止画（PNG/JPEG/WebP/AVIF/BMP）をリサイズ＋WebP圧縮して400KB以下へ置き換え、クラウドストレージを含む旧ファイルを自動削除します。動画・音声・GIF・アニメーション画像は対象外です。既存ノートや卓報告・キャラ詳細のリンクは維持されます。
+         * 静止画はMisskey標準「圧縮：高」（長辺最大1125px・WebP）、動画は省容量MP4（最大1280px・H.264/AAC）へ再圧縮して置き換え、クラウドストレージを含む旧ファイルを自動削除します。音声・GIF・アニメーション画像は対象外です。既存ノートや卓報告・キャラ詳細のリンクは維持されます。
          */
         "driveCleanerCompressDesc": string;
         /**
-         * 400KB超の圧縮対象静止画: {count}件（合計 {size}）
+         * 対象メディア
          */
-        "driveCleanerLargeSummary": ParameterizedString<"count" | "size">;
+        "driveCleanerMediaFilter": string;
         /**
-         * 400KBを超える圧縮対象の静止画はありません。
+         * すべて（画像＋動画）
+         */
+        "driveCleanerMediaAll": string;
+        /**
+         * 画像のみ
+         */
+        "driveCleanerMediaImageOnly": string;
+        /**
+         * 動画のみ
+         */
+        "driveCleanerMediaVideoOnly": string;
+        /**
+         * 圧縮対象: {count}件（画像 {images}件 / 動画 {videos}件・合計 {size}）
+         */
+        "driveCleanerLargeSummary": ParameterizedString<"count" | "images" | "videos" | "size">;
+        /**
+         * 圧縮対象の画像・動画はありません。
          */
         "driveCleanerNoLargeImages": string;
         /**
-         * 一括圧縮を開始
+         * 一括圧縮（高）を開始
          */
         "driveCleanerCompressAll": string;
         /**
-         * 圧縮
+         * 圧縮（高）
          */
         "driveCleanerCompressOne": string;
         /**
-         * 「{name}」（{size}）を400KB以下のWebPへ圧縮し、旧ファイルをストレージから削除しますか？
+         * 「{name}」（{size}）を圧縮（高）で置き換え、旧ファイルをストレージから削除しますか？
          */
         "driveCleanerCompressOneConfirm": ParameterizedString<"name" | "size">;
         /**
@@ -14685,11 +14701,11 @@ export interface Locale extends ILocale {
          */
         "driveCleanerCompressOneDone": ParameterizedString<"oldSize" | "newSize" | "saved">;
         /**
-         * アニメーション画像またはこれ以上小さくならないためスキップされました。
+         * アニメーション画像、またはすでに十分圧縮済みのためスキップされました。
          */
         "driveCleanerCompressSkipped": string;
         /**
-         * {count}件（合計 {size}）の静止画を順次400KB以下のWebPへ圧縮し、旧ファイルをクラウド／ストレージから削除します。よろしいですか？
+         * {count}件（合計 {size}）の画像・動画を順次「圧縮：高」で再圧縮し、旧ファイルをクラウド／ストレージから削除します。動画の変換には時間がかかる場合があります。よろしいですか？
          */
         "driveCleanerCompressAllConfirm": ParameterizedString<"count" | "size">;
         /**
@@ -14697,7 +14713,7 @@ export interface Locale extends ILocale {
          */
         "driveCleanerBulkProgress": ParameterizedString<"done" | "total" | "saved">;
         /**
-         * スキップ: {count}件（アニメーション画像または圧縮不要）
+         * スキップ: {count}件（アニメーション画像またはすでに圧縮済み）
          */
         "driveCleanerBulkSkipped": ParameterizedString<"count">;
         /**

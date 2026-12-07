@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <div class="_gaps">
-	<!-- Large static image smart-compression tool (<=400KB WebP & delete old storage objects) -->
+	<!-- Large image/video High-compression tool & delete old storage objects -->
 	<div class="_panel" :class="$style.compressPanel">
 		<div :class="$style.compressHeader">
 			<div>
@@ -35,10 +35,23 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 		</div>
 
+		<div :class="$style.filterRow">
+			<MkSelect v-model="mediaTypeSelect" :items="mediaTypeSelectDef" :disabled="bulkRunning" style="min-width: 220px;">
+				<template #label>{{ i18n.ts._moonArchive.driveCleanerMediaFilter }}</template>
+			</MkSelect>
+		</div>
+
 		<div :class="$style.compressSummary">
 			<span v-if="loadingLarge">{{ i18n.ts.loading }}</span>
 			<template v-else-if="largeTotalCount > 0">
-				<strong>{{ i18n.tsx._moonArchive.driveCleanerLargeSummary({ count: largeTotalCount, size: bytes(largeTotalSize) }) }}</strong>
+				<strong>
+					{{ i18n.tsx._moonArchive.driveCleanerLargeSummary({
+						count: largeTotalCount,
+						images: largeImageCount,
+						videos: largeVideoCount,
+						size: bytes(largeTotalSize),
+					}) }}
+				</strong>
 			</template>
 			<span v-else>{{ i18n.ts._moonArchive.driveCleanerNoLargeImages }}</span>
 		</div>
@@ -62,7 +75,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div v-for="file in largeFiles" :key="file.id" :class="$style.largeRow">
 				<MkDriveFileThumbnail :class="$style.largeThumb" :file="file" fit="contain"/>
 				<div :class="$style.largeBody">
-					<div :class="$style.largeName">{{ file.name }}</div>
+					<div :class="$style.largeNameRow">
+						<span :class="file.type.startsWith('video/') ? $style.videoBadge : $style.imageBadge">
+							<i :class="file.type.startsWith('video/') ? 'ti ti-movie' : 'ti ti-photo'"></i>
+							{{ file.type.startsWith('video/') ? i18n.ts.video : i18n.ts.image }}
+						</span>
+						<span :class="$style.largeName">{{ file.name }}</span>
+					</div>
 					<div :class="$style.largeMeta">
 						<span>{{ file.type }}</span>
 						<strong>{{ bytes(file.size) }}</strong>
@@ -151,10 +170,16 @@ import { useGlobalEvent } from '@/events.js';
 import { getDriveFileMenu } from '@/utility/get-drive-file-menu.js';
 import { Paginator } from '@/utility/paginator.js';
 
+type MediaFilterType = 'all' | 'image' | 'video';
+
 type LargeImagesResponse = {
-	thresholdBytes: number;
+	mediaType: MediaFilterType;
+	minImageBytes: number;
+	minVideoBytes: number;
 	totalCount: number;
 	totalSize: number;
+	imageCount: number;
+	videoCount: number;
 	files: Misskey.entities.DriveFile[];
 };
 
@@ -181,6 +206,8 @@ const fetching = ref(true);
 const loadingLarge = ref(true);
 const largeFiles = ref<Misskey.entities.DriveFile[]>([]);
 const largeTotalCount = ref(0);
+const largeImageCount = ref(0);
+const largeVideoCount = ref(0);
 const largeTotalSize = ref(0);
 const compressingFileId = ref<string | null>(null);
 const bulkRunning = ref(false);
@@ -190,6 +217,18 @@ const bulkTargetTotal = ref(0);
 const bulkSavedBytes = ref(0);
 const bulkSkipped = ref(0);
 const bulkCurrentName = ref('');
+
+const {
+	model: mediaTypeSelect,
+	def: mediaTypeSelectDef,
+} = useMkSelect({
+	items: [
+		{ label: i18n.ts._moonArchive.driveCleanerMediaAll, value: 'all' as MediaFilterType },
+		{ label: i18n.ts._moonArchive.driveCleanerMediaImageOnly, value: 'image' as MediaFilterType },
+		{ label: i18n.ts._moonArchive.driveCleanerMediaVideoOnly, value: 'video' as MediaFilterType },
+	],
+	initialValue: 'all' as MediaFilterType,
+});
 
 const {
 	model: sortModeSelect,
@@ -204,6 +243,10 @@ const {
 
 fetchDriveInfo();
 fetchLargeImages();
+
+watch(mediaTypeSelect, () => {
+	fetchLargeImages();
+});
 
 watch(sortModeSelect, () => {
 	switch (sortModeSelect.value) {
@@ -232,14 +275,16 @@ async function fetchLargeImages(): Promise<void> {
 	loadingLarge.value = true;
 	try {
 		const res = await (misskeyApi as any)('moon/drive/large-images', {
-			minBytes: 400 * 1024,
+			mediaType: mediaTypeSelect.value,
 			limit: 50,
 		}) as LargeImagesResponse;
 		largeFiles.value = res.files;
 		largeTotalCount.value = res.totalCount;
+		largeImageCount.value = res.imageCount;
+		largeVideoCount.value = res.videoCount;
 		largeTotalSize.value = res.totalSize;
 	} catch (err) {
-		console.error('Failed to fetch large images', err);
+		console.error('Failed to fetch compressible media', err);
 	} finally {
 		loadingLarge.value = false;
 	}
@@ -256,7 +301,6 @@ async function compressSingleFile(file: Misskey.entities.DriveFile): Promise<voi
 	try {
 		const res = await (misskeyApi as any)('moon/drive/compress-file', {
 			fileId: file.id,
-			maxBytes: 400 * 1024,
 		}) as CompressFileResponse;
 
 		if (res.skipped) {
@@ -297,9 +341,7 @@ async function deleteSingleFile(file: Misskey.entities.DriveFile): Promise<void>
 
 	try {
 		await misskeyApi('drive/files/delete', { fileId: file.id });
-		largeFiles.value = largeFiles.value.filter(f => f.id !== file.id);
-		largeTotalCount.value = Math.max(0, largeTotalCount.value - 1);
-		largeTotalSize.value = Math.max(0, largeTotalSize.value - file.size);
+		await fetchLargeImages();
 		paginator.removeItem(file.id);
 		fetchDriveInfo();
 		os.success();
@@ -336,7 +378,7 @@ async function startBulkCompress(): Promise<void> {
 	try {
 		while (!bulkCancelRequested.value) {
 			const res = await (misskeyApi as any)('moon/drive/large-images', {
-				minBytes: 400 * 1024,
+				mediaType: mediaTypeSelect.value,
 				limit: 50,
 			}) as LargeImagesResponse;
 
@@ -350,7 +392,6 @@ async function startBulkCompress(): Promise<void> {
 				try {
 					const compressed = await (misskeyApi as any)('moon/drive/compress-file', {
 						fileId: file.id,
-						maxBytes: 400 * 1024,
 					}) as CompressFileResponse;
 					if (compressed.skipped) {
 						bulkSkipped.value += 1;
@@ -450,6 +491,13 @@ definePage(() => ({
 	flex-wrap: wrap;
 }
 
+.filterRow {
+	display: flex;
+	gap: 10px;
+	flex-wrap: wrap;
+	align-items: flex-end;
+}
+
 .compressSummary {
 	font-size: 0.92em;
 }
@@ -511,6 +559,35 @@ definePage(() => ({
 .largeBody {
 	flex: 1;
 	min-width: 0;
+}
+
+.largeNameRow {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+}
+
+.imageBadge,
+.videoBadge {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	font-size: 0.74em;
+	font-weight: 700;
+	padding: 1px 6px;
+	border-radius: 999px;
+	flex-shrink: 0;
+}
+
+.imageBadge {
+	background: var(--MI_THEME-accentedBg);
+	color: var(--MI_THEME-accent);
+}
+
+.videoBadge {
+	background: rgba(235, 130, 50, 0.16);
+	color: #d97706;
 }
 
 .largeName {
