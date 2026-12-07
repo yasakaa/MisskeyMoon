@@ -3831,3 +3831,7 @@ _moonArchive:
   postNoteOnCalendarAdd: "Also post a note when saving this event"
   postNoteOnCalendarAddCaption: "Off by default. Turn on only if you want to publish a note right away."
   saveSchedule: "Save Schedule"
+  privateCalendarLockedHint: "Because a private calendar is selected, visibility is locked to Private (only you). It will never appear on public archive lists, public URLs, or to other users."
+  privateCalendarNoNoteHint: "To prevent accidental leaks, entries in a private calendar cannot be posted as notes or shared externally (visible only when signed in as yourself, plus your private .ics URL for Google Calendar)."
+  savePrivateOnly: "Save as Private"
+  calendarUnassigned: "Unassigned"

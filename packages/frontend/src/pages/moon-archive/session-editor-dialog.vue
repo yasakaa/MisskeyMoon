@@ -35,12 +35,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<MkSelect v-model="status" :items="statusSelectDef">
 					<template #label>{{ i18n.ts._moonArchive.status }}</template>
 				</MkSelect>
-				<MkSelect v-model="visibility" :items="visibilitySelectDef">
+				<MkSelect v-model="visibility" :items="visibilitySelectDef" :disabled="isPrivateCalendar">
 					<template #label>{{ i18n.ts._moonArchive.visibility }}</template>
 				</MkSelect>
 				<MkSelect v-model="calendarId" :items="calendarSelectDef">
 					<template #label>{{ i18n.ts._moonArchive.calendar }}</template>
 				</MkSelect>
+			</div>
+
+			<div v-if="isPrivateCalendar" :class="$style.privateCalendarNotice">
+				<i class="ti ti-lock"></i> {{ i18n.ts._moonArchive.privateCalendarLockedHint }}
 			</div>
 
 			<div :class="$style.grid2">
@@ -352,14 +356,18 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 			</div>
 
-			<div v-if="props.calendarMode" class="_panel" :class="$style.calendarPostToggleBox">
+			<div v-if="isPrivateCalendar" class="_panel" :class="$style.privateCalendarNotice">
+				<i class="ti ti-lock"></i> {{ i18n.ts._moonArchive.privateCalendarNoNoteHint }}
+			</div>
+
+			<div v-else-if="props.calendarMode" class="_panel" :class="$style.calendarPostToggleBox">
 				<MkSwitch v-model="postNoteOnSave">
 					<template #label>{{ i18n.ts._moonArchive.postNoteOnCalendarAdd }}</template>
 					<template #caption>{{ i18n.ts._moonArchive.postNoteOnCalendarAddCaption }}</template>
 				</MkSwitch>
 			</div>
 
-			<MkFolder v-if="!props.calendarMode || postNoteOnSave" :defaultOpen="true">
+			<MkFolder v-if="!isPrivateCalendar && (!props.calendarMode || postNoteOnSave)" :defaultOpen="true">
 				<template #label>{{ i18n.ts._moonArchive.notePublishSection }}</template>
 				<div class="_gaps_s">
 					<div :class="$style.grid2">
@@ -397,7 +405,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</div>
 
 		<div :class="$style.footer">
-			<template v-if="props.calendarMode">
+			<template v-if="isPrivateCalendar">
+				<MkButton primary :disabled="saving" @click="saveOnly">
+					<i class="ti ti-lock"></i> {{ i18n.ts._moonArchive.savePrivateOnly }}
+				</MkButton>
+			</template>
+			<template v-else-if="props.calendarMode">
 				<MkButton v-if="!postNoteOnSave" primary :disabled="saving" @click="saveOnly">
 					<i class="ti ti-calendar-check"></i> {{ i18n.ts._moonArchive.saveSchedule }}
 				</MkButton>
@@ -623,10 +636,16 @@ const { model: visibility, def: visibilitySelectDef } = useMkSelect({
 const { model: calendarId, def: calendarSelectDef } = useMkSelect({
 	items: computed(() => [
 		{ label: i18n.ts._moonArchive.noCalendar, value: '' },
-		...props.calendars.map(c => ({ label: c.name, value: c.id })),
+		...props.calendars.map(c => ({
+			label: c.visibility === 'private' ? `🔒 ${c.name}` : c.name,
+			value: c.id,
+		})),
 	]),
 	initialValue: props.session?.calendarId ?? (props.calendarMode ? (props.calendars[0]?.id ?? '') : ''),
 });
+
+const selectedCalendar = computed(() => props.calendars.find(c => c.id === calendarId.value) ?? null);
+const isPrivateCalendar = computed(() => selectedCalendar.value?.visibility === 'private');
 
 const { model: playStyle, def: playStyleSelectDef } = useMkSelect({
 	items: [
@@ -696,6 +715,14 @@ const renderedPreview = computed(() => renderMoonReportPreview({
 	sessionUrl: previewSessionUrl.value,
 }, activeFormatTemplate.value));
 
+watch(isPrivateCalendar, (priv) => {
+	if (priv) {
+		visibility.value = 'private';
+		postNoteOnSave.value = false;
+		includeSessionUrl.value = false;
+	}
+}, { immediate: true });
+
 watch(selectedTemplateId, (newId) => {
 	if (!newId) {
 		activeFormatTemplate.value = DEFAULT_MOON_REPORT_TEMPLATE;
@@ -705,7 +732,9 @@ watch(selectedTemplateId, (newId) => {
 	if (!tpl) return;
 	if (tpl.defaultSystem) system.value = tpl.defaultSystem;
 	activeFormatTemplate.value = tpl.formatTemplate || DEFAULT_MOON_REPORT_TEMPLATE;
-	visibility.value = tpl.defaultVisibility;
+	if (!isPrivateCalendar.value) {
+		visibility.value = tpl.defaultVisibility;
+	}
 	if (tpl.defaultClipId) clipId.value = tpl.defaultClipId;
 	if (tpl.defaultRoles.length > 0 && participants.value.every(p => !p.pcName && !p.plName && !p.user)) {
 		participants.value = tpl.defaultRoles.map(role => ({ role, pcName: '', plName: '', user: null }));
@@ -1063,7 +1092,9 @@ async function saveRecord(): Promise<MoonPackedSession | null> {
 		return null;
 	}
 	const payload = buildPayload();
-	saveDefaultVisibility('session', visibility.value);
+	if (!isPrivateCalendar.value) {
+		saveDefaultVisibility('session', visibility.value);
+	}
 	if (props.session) {
 		return await (misskeyApi as any)('moon/archive/sessions/update', {
 			id: props.session.id,
@@ -1214,6 +1245,17 @@ async function saveAndPost() {
 .calendarPostToggleBox {
 	padding: 12px 14px;
 	border-radius: 10px;
+}
+
+.privateCalendarNotice {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 10px 12px;
+	border-radius: 8px;
+	font-size: 0.85em;
+	background: rgba(187, 128, 9, 0.14);
+	border: 1px solid rgba(187, 128, 9, 0.35);
 }
 
 .scheduleCard {

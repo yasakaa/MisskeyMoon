@@ -226,6 +226,7 @@ export type MoonPackedSession = {
 	userId: string;
 	owner: MoonPackedSessionOwner | null;
 	calendarId: string | null;
+	calendarVisibility: MoonArchiveVisibility | null;
 	visibility: MoonArchiveVisibility;
 	effectiveVisibility: MoonArchiveVisibility;
 	status: MoonSessionStatus;
@@ -453,29 +454,37 @@ export class MoonArchiveService {
 	// ---- Tags ----
 
 	public async listTags(ownerId: string, viewer: MiUser | null | undefined): Promise<MoonPackedTag[]> {
-		const isOwnerOrLocal = viewer != null && (viewer.id === ownerId || viewer.host == null);
-		if (isOwnerOrLocal) {
+		const isOwner = viewer?.id === ownerId;
+		if (isOwner) {
 			const tags = await this.tagRepo.find({
 				where: { userId: ownerId },
 				order: { sortOrder: 'ASC', name: 'ASC' },
 			});
 			return tags.map(t => this.packTag(t));
 		}
-		// ゲスト・リモート閲覧者には public な卓またはキャラに紐づくタグのみ公開する
+		const isLocalViewer = viewer != null && viewer.host == null;
+		const allowedVis: MoonArchiveVisibility[] = isLocalViewer ? ['public', 'local'] : ['public'];
+		// 本人以外には、閲覧可能な卓（非公開カレンダー配下を除く）またはキャラに紐づくタグのみ公開する
 		const tags = await this.tagRepo.createQueryBuilder('t')
 			.where('t."userId" = :ownerId', { ownerId })
 			.andWhere(`(
 				EXISTS (
 					SELECT 1 FROM "moon_entity_tag" et
 					INNER JOIN "moon_session" s ON s.id = et."entityId"
-					WHERE et."tagId" = t.id AND et."entityType" = 'session' AND s.visibility = 'public'
+					LEFT JOIN "moon_calendar" cal ON cal.id = s."calendarId"
+					WHERE et."tagId" = t.id
+						AND et."entityType" = 'session'
+						AND s.visibility IN (:...allowedVis)
+						AND (cal.id IS NULL OR cal.visibility IN (:...allowedVis))
 				)
 				OR EXISTS (
 					SELECT 1 FROM "moon_entity_tag" et
 					INNER JOIN "moon_character" c ON c.id = et."entityId"
-					WHERE et."tagId" = t.id AND et."entityType" = 'character' AND c.visibility = 'public'
+					WHERE et."tagId" = t.id
+						AND et."entityType" = 'character'
+						AND c.visibility IN (:...allowedVis)
 				)
-			)`)
+			)`, { allowedVis })
 			.orderBy('t."sortOrder"', 'ASC')
 			.addOrderBy('t.name', 'ASC')
 			.getMany();
@@ -585,7 +594,30 @@ export class MoonArchiveService {
 		if (input.regenerateToken) cal.icalToken = crypto.randomBytes(24).toString('hex');
 		cal.updatedAt = new Date();
 
-		await this.calendarRepo.save(cal);
+		await this.db.transaction(async manager => {
+			await manager.save(MoonCalendar, cal);
+			if (cal.visibility === 'private') {
+				await manager.createQueryBuilder()
+					.update(MoonSession)
+					.set({ visibility: 'private' })
+					.where('"userId" = :userId AND "calendarId" = :calId AND visibility != :priv', {
+						userId: me.id,
+						calId: cal.id,
+						priv: 'private',
+					})
+					.execute();
+			} else if (cal.visibility === 'local') {
+				await manager.createQueryBuilder()
+					.update(MoonSession)
+					.set({ visibility: 'local' })
+					.where('"userId" = :userId AND "calendarId" = :calId AND visibility = :pub', {
+						userId: me.id,
+						calId: cal.id,
+						pub: 'public',
+					})
+					.execute();
+			}
+		});
 		return this.packCalendar(cal, true);
 	}
 
@@ -809,6 +841,7 @@ export class MoonArchiveService {
 				userId: s.userId,
 				owner: ownerMap.get(s.userId) ?? null,
 				calendarId: s.calendarId,
+				calendarVisibility: cal?.visibility ?? null,
 				visibility: s.visibility,
 				effectiveVisibility,
 				status: s.status,
@@ -932,10 +965,13 @@ export class MoonArchiveService {
 		}
 
 		if (!isOwner) {
+			qb.leftJoin(MoonCalendar, 'cal', 'cal.id = s."calendarId"');
 			if (isLocalViewer) {
 				qb.andWhere('s.visibility IN (:...vis)', { vis: ['public', 'local'] });
+				qb.andWhere('(cal.id IS NULL OR cal.visibility IN (:...calVis))', { calVis: ['public', 'local'] });
 			} else {
 				qb.andWhere('s.visibility = :vis', { vis: 'public' });
+				qb.andWhere('(cal.id IS NULL OR cal.visibility = :calVis)', { calVis: 'public' });
 			}
 		}
 
@@ -1036,7 +1072,7 @@ export class MoonArchiveService {
 			id: sessionId,
 			userId: me.id,
 			calendarId: calendar?.id ?? null,
-			visibility: input.visibility ?? calendar?.visibility ?? 'public',
+			visibility: resolveEffectiveVisibility(input.visibility ?? calendar?.visibility ?? 'public', calendar?.visibility ?? null),
 			status: input.status ?? (scheduleRows.length > 0 ? 'planned' : 'done'),
 			system: (input.system ?? '').trim().slice(0, 128),
 			playStyle: input.playStyle ?? '',
@@ -1123,11 +1159,15 @@ export class MoonArchiveService {
 			if (!title) this.fail('INVALID_SCENARIO_TITLE', 'Scenario title is required.', '87e8be0d-7f3f-4eb2-a0e1-03cb7ad05c17');
 			session.scenarioTitle = title;
 		}
+		let resolvedCalendar: MoonCalendar | null = null;
 		if (input.calendarId !== undefined) {
-			const cal = await this.assertOwnedCalendar(me.id, input.calendarId);
-			session.calendarId = cal?.id ?? null;
+			resolvedCalendar = await this.assertOwnedCalendar(me.id, input.calendarId);
+			session.calendarId = resolvedCalendar?.id ?? null;
+		} else if (session.calendarId) {
+			resolvedCalendar = await this.calendarRepo.findOneBy({ id: session.calendarId, userId: me.id });
 		}
 		if (input.visibility !== undefined) session.visibility = input.visibility;
+		session.visibility = resolveEffectiveVisibility(session.visibility, resolvedCalendar?.visibility ?? null);
 		if (input.status !== undefined) session.status = input.status;
 		if (input.system !== undefined) session.system = input.system.trim().slice(0, 128);
 		if (input.playStyle !== undefined) session.playStyle = input.playStyle;
@@ -1213,6 +1253,13 @@ export class MoonArchiveService {
 	}): Promise<{ noteId: string; session: MoonPackedSession }> {
 		const session = await this.sessionRepo.findOneBy({ id: input.sessionId, userId: me.id });
 		if (!session) this.fail('NO_SUCH_SESSION', 'No such session.', '1cf4589d-b472-46c1-80f5-830dc2094d16');
+
+		if (session.calendarId) {
+			const cal = await this.calendarRepo.findOneBy({ id: session.calendarId, userId: me.id });
+			if (cal?.visibility === 'private') {
+				this.fail('PRIVATE_CALENDAR_NO_NOTE', 'Cannot post a note for a session belonging to a private calendar.', '5b9f6e1c-6c30-4c9a-9f88-1d7e0b42c8a1');
+			}
+		}
 
 		let templateStr = DEFAULT_MOON_REPORT_TEMPLATE;
 		if (input.templateId) {
@@ -1798,8 +1845,8 @@ export class MoonArchiveService {
 			}),
 		]);
 
-		const isOwnerOrLocal = opts.viewer != null && (opts.viewer.id === opts.ownerId || opts.viewer.host == null);
-		if (!isOwnerOrLocal && sessions.length === 0 && characters.length === 0) {
+		const isOwner = opts.viewer?.id === opts.ownerId;
+		if (!isOwner && sessions.length === 0 && characters.length === 0) {
 			return { tag: null, sessions: [], characters: [] };
 		}
 

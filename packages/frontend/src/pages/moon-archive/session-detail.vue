@@ -26,7 +26,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<span v-if="session.playStyle" :class="$style.badgeStyle">{{ playStyleLabel(session.playStyle) }}</span>
 				<span v-if="session.participationRole" :class="$style.badgeRole">{{ participationRoleLabel(session.participationRole) }}</span>
 				<span :class="$style.badge">{{ statusLabel(session.status) }}</span>
-				<span :class="$style.visBadge">{{ visibilityLabel(session.effectiveVisibility) }}</span>
+				<span :class="$style.visBadge">
+					<i v-if="session.effectiveVisibility === 'private'" class="ti ti-lock"></i>
+					{{ visibilityLabel(session.effectiveVisibility) }}
+				</span>
 			</div>
 
 			<h2 :class="$style.title">「{{ session.scenarioTitle }}」</h2>
@@ -390,7 +393,7 @@ onMounted(() => {
 
 const headerActions = computed(() => {
 	const actions: { icon: string; text: string; handler: () => void }[] = [];
-	if (session.value && $i != null) {
+	if (session.value && $i != null && session.value.calendarVisibility !== 'private') {
 		actions.push({
 			icon: 'ti ti-share',
 			text: i18n.ts._moonArchive.shareEvent,

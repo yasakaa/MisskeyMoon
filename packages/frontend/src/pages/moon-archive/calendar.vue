@@ -24,6 +24,40 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 		</div>
 
+		<!-- Calendar visibility toggle checkboxes (shared by Month & Upcoming) -->
+		<div v-if="(tab === 'month' || tab === 'upcoming') && calendars.length > 0" class="_panel" :class="$style.calToggleBar">
+			<span :class="$style.calToggleLabel">
+				<i class="ti ti-filter"></i> {{ i18n.ts._moonArchive.calendarFilter }}
+			</span>
+			<div :class="$style.calToggleList">
+				<label
+					v-for="cal in calendars"
+					:key="cal.id"
+					:class="[$style.calToggleChip, visibleCalendarIds.has(cal.id) ? $style.calToggleActive : null]"
+				>
+					<input
+						type="checkbox"
+						:checked="visibleCalendarIds.has(cal.id)"
+						@change="toggleCalendarVisible(cal.id)"
+					/>
+					<span :class="$style.colorDot" :style="{ background: cal.color || 'var(--MI_THEME-accent)' }"></span>
+					<i v-if="cal.visibility === 'private'" class="ti ti-lock" :title="i18n.ts._moonArchive.visibilityPrivate"></i>
+					<span>{{ cal.name }}</span>
+				</label>
+				<label
+					:class="[$style.calToggleChip, visibleCalendarIds.has(UNASSIGNED_CALENDAR_KEY) ? $style.calToggleActive : null]"
+				>
+					<input
+						type="checkbox"
+						:checked="visibleCalendarIds.has(UNASSIGNED_CALENDAR_KEY)"
+						@change="toggleCalendarVisible(UNASSIGNED_CALENDAR_KEY)"
+					/>
+					<span :class="$style.colorDot" style="background: var(--MI_THEME-divider);"></span>
+					<span>{{ i18n.ts._moonArchive.calendarUnassigned }}</span>
+				</label>
+			</div>
+		</div>
+
 		<!-- TAB 1: Month Calendar View -->
 		<div v-if="tab === 'month'" class="_gaps_m">
 			<div class="_panel" :class="$style.controlsPanel">
@@ -34,9 +68,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<MkButton inline @click="goToday">{{ i18n.ts._moonArchive.calendarToday }}</MkButton>
 				</div>
 				<div :class="$style.monthFilters">
-					<MkSelect v-if="calendars.length > 0" v-model="selectedCalendarId" :items="calendarFilterDef" style="min-width: 170px;">
-						<template #label>{{ i18n.ts._moonArchive.calendarFilter }}</template>
-					</MkSelect>
 					<MkSwitch v-model="showBirthdays">
 						<template #label><i class="ti ti-cake"></i> {{ i18n.ts._moonArchive.showBirthdaysToggle }}</template>
 					</MkSwitch>
@@ -92,6 +123,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 								:class="[$style.eventPill, ev.kind === 'played' ? $style.playedPill : null]"
 								:style="ev.color ? { borderLeftColor: ev.color } : undefined"
 							>
+								<i v-if="ev.calendarVisibility === 'private'" class="ti ti-lock"></i>
 								<span v-if="!ev.allDay && ev.kind === 'schedule'" :class="$style.pillTime">{{ formatShortTime(ev.startAt) }}</span>
 								<span>{{ ev.scenarioTitle }}</span>
 							</div>
@@ -140,7 +172,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 								</MkA>
 								<div :class="$style.detailSub">
 									<span>{{ formatEventRange(ev) }}</span>
-									<span v-if="ev.calendarName"> / {{ ev.calendarName }}</span>
+									<span v-if="ev.calendarName"> / <i v-if="ev.calendarVisibility === 'private'" class="ti ti-lock"></i>{{ ev.calendarName }}</span>
 									<span v-if="ev.kp"> / KP: {{ ev.kp }}</span>
 									<span v-if="ev.kind === 'played'" :class="$style.kindBadge">{{ i18n.ts._moonArchive.statusDone }}</span>
 								</div>
@@ -162,7 +194,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							</div>
 						</div>
 						<div :class="$style.detailActions">
-							<MkButton v-if="$i != null" inline @click="shareEvent(ev)">
+							<MkButton v-if="$i != null && ev.calendarVisibility !== 'private'" inline @click="shareEvent(ev)">
 								<i class="ti ti-share"></i> {{ i18n.ts._moonArchive.shareEvent }}
 							</MkButton>
 							<a
@@ -185,11 +217,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div v-if="loadingUpcoming" :class="$style.centerBox">
 				<MkLoading/>
 			</div>
-			<div v-else-if="upcomingEvents.length === 0" class="_panel" :class="$style.emptyPanel">
+			<div v-else-if="filteredUpcomingEvents.length === 0" class="_panel" :class="$style.emptyPanel">
 				{{ i18n.ts._moonArchive.noUpcomingSchedules }}
 			</div>
 			<div v-else class="_gaps_s">
-				<div v-for="ev in upcomingEvents" :key="ev.id" class="_panel" :class="$style.agendaCard">
+				<div v-for="ev in filteredUpcomingEvents" :key="ev.id" class="_panel" :class="$style.agendaCard">
 					<div :class="$style.agendaDateCol">
 						<span :class="$style.countdownBadge">{{ formatCountdown(ev.startAt) }}</span>
 						<span :class="$style.agendaDateText">{{ formatEventRange(ev) }}</span>
@@ -199,7 +231,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 							{{ ev.system ? `[${ev.system}] ` : '' }}{{ ev.scenarioTitle }}{{ ev.label ? ` (${ev.label})` : '' }}
 						</MkA>
 						<div :class="$style.detailSub">
-							<span v-if="ev.calendarName" :class="$style.calPill" :style="ev.color ? { borderColor: ev.color } : undefined">{{ ev.calendarName }}</span>
+							<span v-if="ev.calendarName" :class="$style.calPill" :style="ev.color ? { borderColor: ev.color } : undefined">
+								<i v-if="ev.calendarVisibility === 'private'" class="ti ti-lock"></i> {{ ev.calendarName }}
+							</span>
 							<span v-if="ev.kp">KP: {{ ev.kp }}</span>
 							<span v-if="ev.remindMinutesBefore.length > 0">
 								<i class="ti ti-bell"></i> {{ i18n.ts._moonArchive.reminderEnabled }}
@@ -222,19 +256,19 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</div>
 					</div>
 					<div :class="$style.detailActions">
-							<MkButton v-if="$i != null" inline @click="shareEvent(ev)">
-								<i class="ti ti-share"></i> {{ i18n.ts._moonArchive.shareEvent }}
-							</MkButton>
-							<a
-								:href="googleCalUrl(ev)"
-								target="_blank"
-								rel="noopener noreferrer"
-								class="_link"
-								:class="$style.gcalBtn"
-							>
-								<i class="ti ti-calendar-plus"></i> {{ i18n.ts._moonArchive.addToGoogleCalendar }}
-							</a>
-						</div>
+						<MkButton v-if="$i != null && ev.calendarVisibility !== 'private'" inline @click="shareEvent(ev)">
+							<i class="ti ti-share"></i> {{ i18n.ts._moonArchive.shareEvent }}
+						</MkButton>
+						<a
+							:href="googleCalUrl(ev)"
+							target="_blank"
+							rel="noopener noreferrer"
+							class="_link"
+							:class="$style.gcalBtn"
+						>
+							<i class="ti ti-calendar-plus"></i> {{ i18n.ts._moonArchive.addToGoogleCalendar }}
+						</a>
+					</div>
 				</div>
 			</div>
 		</div>
@@ -324,7 +358,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<div :class="$style.detailMain">
 							<span :class="$style.colorDot" :style="{ background: cal.color || 'var(--MI_THEME-accent)' }"></span>
 							<div>
-								<strong>{{ cal.name }}</strong>
+								<strong><i v-if="cal.visibility === 'private'" class="ti ti-lock"></i> {{ cal.name }}</strong>
 								<div :class="$style.detailSub">{{ visibilityLabel(cal.visibility) }}</div>
 							</div>
 						</div>
@@ -447,13 +481,46 @@ const exportingFormat = ref<MoonExportFormat | null>(null);
 
 const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
 
-const { model: selectedCalendarId, def: calendarFilterDef } = useMkSelect({
-	items: computed(() => [
-		{ label: i18n.ts.all, value: '' as string },
-		...calendars.value.map(c => ({ label: c.name, value: c.id })),
-	]),
-	initialValue: '' as string,
-});
+const UNASSIGNED_CALENDAR_KEY = '__unassigned__';
+const visibleCalendarIds = ref<Set<string>>(new Set([UNASSIGNED_CALENDAR_KEY]));
+const knownCalendarIds = new Set<string>();
+
+function syncVisibleCalendars(cals: MoonPackedCalendar[]) {
+	const next = new Set(visibleCalendarIds.value);
+	for (const cal of cals) {
+		if (!knownCalendarIds.has(cal.id)) {
+			knownCalendarIds.add(cal.id);
+			next.add(cal.id);
+		}
+	}
+	const validIds = new Set(cals.map(c => c.id));
+	for (const id of [...next]) {
+		if (id !== UNASSIGNED_CALENDAR_KEY && !validIds.has(id)) {
+			next.delete(id);
+			knownCalendarIds.delete(id);
+		}
+	}
+	visibleCalendarIds.value = next;
+}
+
+function toggleCalendarVisible(key: string) {
+	const next = new Set(visibleCalendarIds.value);
+	if (next.has(key)) {
+		next.delete(key);
+	} else {
+		next.add(key);
+	}
+	visibleCalendarIds.value = next;
+}
+
+function isEventVisibleByCalendarFilter(ev: MoonCalendarScheduleEvent): boolean {
+	if (calendars.value.length === 0) return true;
+	const key = ev.calendarId ?? UNASSIGNED_CALENDAR_KEY;
+	return visibleCalendarIds.value.has(key);
+}
+
+const filteredMonthSchedules = computed(() => monthSchedules.value.filter(isEventVisibleByCalendarFilter));
+const filteredUpcomingEvents = computed(() => upcomingEvents.value.filter(isEventVisibleByCalendarFilter));
 
 const { model: newCalVisibility, def: visibilitySelectDef } = useMkSelect({
 	items: [
@@ -487,7 +554,7 @@ const calendarCells = computed(() => {
 	const todayKey = toDateKey(new Date());
 
 	const schedByDay = new Map<string, MoonCalendarScheduleEvent[]>();
-	for (const ev of monthSchedules.value) {
+	for (const ev of filteredMonthSchedules.value) {
 		const k = eventDateKey(ev.startAt);
 		if (!k) continue;
 		const list = schedByDay.get(k) ?? [];
@@ -522,7 +589,7 @@ const calendarCells = computed(() => {
 	return cells;
 });
 
-const selectedDaySchedules = computed(() => monthSchedules.value.filter(ev => eventDateKey(ev.startAt) === selectedDateKey.value));
+const selectedDaySchedules = computed(() => filteredMonthSchedules.value.filter(ev => eventDateKey(ev.startAt) === selectedDateKey.value));
 const selectedDayBirthdays = computed(() => monthBirthdays.value.filter(b => b.date === selectedDateKey.value));
 
 function shiftMonth(delta: number) {
@@ -614,6 +681,7 @@ function googleSubscribeUrl(cal: MoonPackedCalendar): string {
 }
 
 async function shareEvent(ev: MoonCalendarScheduleEvent) {
+	if (ev.calendarVisibility === 'private') return;
 	if (ev.visibility === 'private') {
 		const { canceled } = await os.confirm({
 			type: 'warning',
@@ -640,7 +708,6 @@ async function fetchMonthEvents() {
 			includeBirthdays: showBirthdays.value,
 		};
 		if (props.username) params.username = props.username;
-		if (selectedCalendarId.value) params.calendarId = selectedCalendarId.value;
 
 		const res = await (misskeyApi as any)('moon/archive/calendar/events', params) as MoonCalendarEventsResult;
 		monthSchedules.value = res.schedules;
@@ -694,11 +761,14 @@ async function fetchMetaData() {
 			(misskeyApi as any)('moon/archive/characters/list', { limit: 200 }) as Promise<MoonPackedCharacter[]>,
 		]);
 		calendars.value = cals;
+		syncVisibleCalendars(cals);
 		tags.value = tgs;
 		templates.value = tmpls;
 		characters.value = chars;
 	} else {
-		calendars.value = await calPromise;
+		const cals = await calPromise;
+		calendars.value = cals;
+		syncVisibleCalendars(cals);
 	}
 }
 
@@ -770,7 +840,6 @@ async function deleteCalendar(cal: MoonPackedCalendar) {
 	if (canceled) return;
 	try {
 		await (misskeyApi as any)('moon/archive/calendars/delete', { id: cal.id });
-		if (selectedCalendarId.value === cal.id) selectedCalendarId.value = '';
 		await fetchMetaData();
 		await fetchMonthEvents();
 		os.success();
@@ -804,7 +873,7 @@ async function runExport(format: MoonExportFormat) {
 	}
 }
 
-watch([currentYear, currentMonth, selectedCalendarId, showBirthdays], () => {
+watch([currentYear, currentMonth, showBirthdays], () => {
 	fetchMonthEvents();
 });
 
@@ -1326,6 +1395,56 @@ definePage(() => ({
 	font-weight: 600;
 	padding: 5px 10px;
 	border-radius: 999px;
+	background: var(--MI_THEME-accentedBg);
+}
+
+.calToggleBar {
+	padding: 10px 14px;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-wrap: wrap;
+}
+
+.calToggleLabel {
+	font-size: 0.84em;
+	font-weight: 700;
+	opacity: 0.8;
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.calToggleList {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+}
+
+.calToggleChip {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 4px 10px;
+	border-radius: 999px;
+	font-size: 0.85em;
+	cursor: pointer;
+	user-select: none;
+	background: var(--MI_THEME-bg);
+	border: 1px solid var(--MI_THEME-divider);
+	opacity: 0.58;
+	transition: opacity 0.15s ease, border-color 0.15s ease;
+
+	> input {
+		margin: 0;
+		cursor: pointer;
+	}
+}
+
+.calToggleActive {
+	opacity: 1;
+	border-color: var(--MI_THEME-accent);
 	background: var(--MI_THEME-accentedBg);
 }
 </style>

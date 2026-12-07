@@ -156,6 +156,7 @@ export type MoonCalendarScheduleEvent = {
 	allDay: boolean;
 	calendarId: string | null;
 	calendarName: string | null;
+	calendarVisibility: MoonArchiveVisibility | null;
 	color: string | null;
 	playStyle: string;
 	participationRole: string;
@@ -304,6 +305,7 @@ export type MoonPackedSession = {
 	userId: string;
 	owner: MoonPackedSessionOwner | null;
 	calendarId: string | null;
+	calendarVisibility: MoonArchiveVisibility | null;
 	visibility: MoonArchiveVisibility;
 	effectiveVisibility: MoonArchiveVisibility;
 	status: MoonSessionStatus;

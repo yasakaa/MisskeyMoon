@@ -14,7 +14,7 @@ import { NotificationService } from '@/core/NotificationService.js';
 import { ApiError } from '@/server/api/error.js';
 import { MiDriveFile } from '@/models/DriveFile.js';
 import type { MiLocalUser, MiUser } from '@/models/User.js';
-import { MoonCalendar } from '@/models/moon-archive/MoonCalendar.js';
+import { MoonCalendar, type MoonArchiveVisibility } from '@/models/moon-archive/MoonCalendar.js';
 import { MoonCharacter } from '@/models/moon-archive/MoonCharacter.js';
 import { MoonSession, type MoonLinkedFediUser, type MoonSessionParticipant } from '@/models/moon-archive/MoonSession.js';
 import { MoonSessionSchedule } from '@/models/moon-archive/MoonSessionSchedule.js';
@@ -45,6 +45,7 @@ export type MoonCalendarScheduleEvent = {
 	allDay: boolean;
 	calendarId: string | null;
 	calendarName: string | null;
+	calendarVisibility: MoonArchiveVisibility | null;
 	color: string | null;
 	playStyle: string;
 	participationRole: string;
@@ -163,6 +164,7 @@ export class MoonCalendarExportService {
 				allDay: sc.allDay,
 				calendarId: s.calendarId,
 				calendarName: cal?.name ?? null,
+				calendarVisibility: cal?.visibility ?? null,
 				color: cal?.color ?? null,
 				playStyle: s.playStyle ?? '',
 				participationRole: s.participationRole ?? '',
@@ -194,6 +196,7 @@ export class MoonCalendarExportService {
 				allDay: false,
 				calendarId: s.calendarId,
 				calendarName: cal?.name ?? null,
+				calendarVisibility: cal?.visibility ?? null,
 				color: cal?.color ?? null,
 				playStyle: s.playStyle ?? '',
 				participationRole: s.participationRole ?? '',

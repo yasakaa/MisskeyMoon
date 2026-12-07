@@ -5,7 +5,9 @@
 
 import { describe, expect, test } from 'vitest';
 import {
+	canViewMoonArchiveVisibility,
 	renderMoonSessionReportText,
+	resolveEffectiveVisibility,
 	sanitizeLinkedFediUser,
 	sanitizeParticipants,
 } from '@/moon-archive/moon-archive-formatter.js';
@@ -115,6 +117,7 @@ describe('moon-calendar-export utilities', () => {
 				userId: 'u1',
 				owner: null,
 				calendarId: null,
+				calendarVisibility: null,
 				visibility: 'public',
 				effectiveVisibility: 'public',
 				status: 'done',
@@ -233,5 +236,14 @@ describe('moon-calendar-export utilities', () => {
 		}, '{{participantsBlock}}');
 		expect(rendered).toContain('ボブ');
 		expect(rendered).not.toContain('@bob@misskey.io');
+	});
+
+	test('private calendar clamps session visibility to private and hides from non-owners', () => {
+		const eff = resolveEffectiveVisibility('public', 'private');
+		expect(eff).toBe('private');
+		expect(canViewMoonArchiveVisibility(eff, 'owner1', { id: 'owner1', host: null })).toBe(true);
+		expect(canViewMoonArchiveVisibility(eff, 'owner1', { id: 'otherLocal', host: null })).toBe(false);
+		expect(canViewMoonArchiveVisibility(eff, 'owner1', { id: 'remote1', host: 'example.com' })).toBe(false);
+		expect(canViewMoonArchiveVisibility(eff, 'owner1', null)).toBe(false);
 	});
 });

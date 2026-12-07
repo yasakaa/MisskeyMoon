@@ -3973,3 +3973,7 @@ _moonArchive:
   postNoteOnCalendarAdd: "予定の追加と同時にノートへ投稿する"
   postNoteOnCalendarAddCaption: "既定ではオフです。卓報告や告知を同時に投稿したい場合のみオンにしてください。"
   saveSchedule: "予定を保存"
+  privateCalendarLockedHint: "非公開カレンダーが選択されているため、公開範囲は「非公開（自分のみ）」に固定されます。外部公開一覧・公開URL・他ユーザーからは一切表示されません。"
+  privateCalendarNoNoteHint: "誤爆防止のため、非公開カレンダーに登録された予定・卓報告はノート投稿や外部共有ができません（本人ログイン時のみ閲覧可・秘密 .ics URL 経由で Googleカレンダー同期のみ可能）。"
+  savePrivateOnly: "非公開で保存"
+  calendarUnassigned: "未分類"

@@ -14916,5 +14916,21 @@ export interface Locale extends ILocale {
          * 予定を保存
          */
         "saveSchedule": string;
+        /**
+         * 非公開カレンダーが選択されているため、公開範囲は「非公開（自分のみ）」に固定されます。外部公開一覧・公開URL・他ユーザーからは一切表示されません。
+         */
+        "privateCalendarLockedHint": string;
+        /**
+         * 誤爆防止のため、非公開カレンダーに登録された予定・卓報告はノート投稿や外部共有ができません（本人ログイン時のみ閲覧可・秘密 .ics URL 経由で Googleカレンダー同期のみ可能）。
+         */
+        "privateCalendarNoNoteHint": string;
+        /**
+         * 非公開で保存
+         */
+        "savePrivateOnly": string;
+        /**
+         * 未分類
+         */
+        "calendarUnassigned": string;
     };
 }
