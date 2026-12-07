@@ -20,11 +20,6 @@ import type { Content } from '@/components/MkLightbox.item.vue';
 import * as os from '@/os.js';
 import { isPreviewable, getType } from '@/utility/lightbox.js';
 import { ensureSignin } from '@/i.js';
-import {
-	compressImageBlobToMaxBytes,
-	MOON_MAX_IMAGE_BYTES,
-	MOON_SMART_COMPRESSION_LEVEL,
-} from '@/utility/moon-image-compress.js';
 
 export type UploaderFeatures = {
 	imageEditing?: boolean;
@@ -45,11 +40,6 @@ const IMAGE_EDITING_SUPPORTED_TYPES = [
 	'image/webp',
 ];
 
-const IMAGE_SMART_COMPRESSION_SUPPORTED_TYPES = [
-	...IMAGE_EDITING_SUPPORTED_TYPES,
-	'image/avif',
-];
-
 const VIDEO_COMPRESSION_SUPPORTED_TYPES = [ // TODO
 	'video/mp4',
 	'video/quicktime',
@@ -57,7 +47,7 @@ const VIDEO_COMPRESSION_SUPPORTED_TYPES = [ // TODO
 ];
 
 const IMAGE_PREPROCESS_NEEDED_TYPES = [
-	...IMAGE_SMART_COMPRESSION_SUPPORTED_TYPES,
+	...IMAGE_EDITING_SUPPORTED_TYPES,
 ];
 
 const VIDEO_PREPROCESS_NEEDED_TYPES = [
@@ -82,7 +72,7 @@ export type UploaderItem = {
 	uploaded: Misskey.entities.DriveFile | null;
 	uploadFailed: boolean;
 	aborted: boolean;
-	compressionLevel: 0 | 1 | 2 | 3 | 4;
+	compressionLevel: 0 | 1 | 2 | 3;
 	compressedSize?: number | null;
 	preprocessedFile?: Blob | null;
 	file: File;
@@ -159,7 +149,7 @@ export function useUploader(options: {
 			aborted: false,
 			uploaded: null,
 			uploadFailed: false,
-			compressionLevel: IMAGE_SMART_COMPRESSION_SUPPORTED_TYPES.includes(file.type) ? prefer.s.defaultImageCompressionLevel : VIDEO_COMPRESSION_SUPPORTED_TYPES.includes(file.type) ? prefer.s.defaultVideoCompressionLevel : 0,
+			compressionLevel: IMAGE_EDITING_SUPPORTED_TYPES.includes(file.type) ? prefer.s.defaultImageCompressionLevel : VIDEO_COMPRESSION_SUPPORTED_TYPES.includes(file.type) ? prefer.s.defaultVideoCompressionLevel : 0,
 			watermarkPreset,
 			watermarkLayers: watermarkPreset?.layers ?? null,
 			imageFrameParams: null,
@@ -460,14 +450,12 @@ export function useUploader(options: {
 		}
 
 		if (
-			(IMAGE_SMART_COMPRESSION_SUPPORTED_TYPES.includes(item.file.type) || VIDEO_COMPRESSION_SUPPORTED_TYPES.includes(item.file.type)) &&
+			(IMAGE_EDITING_SUPPORTED_TYPES.includes(item.file.type) || VIDEO_COMPRESSION_SUPPORTED_TYPES.includes(item.file.type)) &&
 			!item.preprocessing &&
 			!item.uploading &&
 			!item.uploaded
 		) {
-			const isImageForCompress = IMAGE_SMART_COMPRESSION_SUPPORTED_TYPES.includes(item.file.type);
-
-			function changeCompressionLevel(level: 0 | 1 | 2 | 3 | 4) {
+			function changeCompressionLevel(level: 0 | 1 | 2 | 3) {
 				item.compressionLevel = level;
 				preprocess(item).then(() => {
 					triggerRef(items);
@@ -481,8 +469,6 @@ export function useUploader(options: {
 
 					if (item.compressionLevel === 0 || item.compressionLevel == null) {
 						text += `: ${i18n.ts.none}`;
-					} else if (item.compressionLevel === MOON_SMART_COMPRESSION_LEVEL) {
-						text += `: ${i18n.ts._moonArchive.smartCompress400kbShort}`;
 					} else if (item.compressionLevel === 1) {
 						text += `: ${i18n.ts.low}`;
 					} else if (item.compressionLevel === 2) {
@@ -494,36 +480,29 @@ export function useUploader(options: {
 					return text;
 				}),
 				type: 'parent',
-				children: [
-					...(isImageForCompress ? [{
-						type: 'radioOption' as const,
-						text: i18n.ts._moonArchive.smartCompress400kb,
-						active: computed(() => item.compressionLevel === MOON_SMART_COMPRESSION_LEVEL),
-						action: () => changeCompressionLevel(MOON_SMART_COMPRESSION_LEVEL),
-					}] : []),
-					{
-						type: 'radioOption',
-						text: isImageForCompress ? `${i18n.ts.none} (${i18n.ts._moonArchive.originalQuality})` : i18n.ts.none,
-						active: computed(() => item.compressionLevel === 0 || item.compressionLevel == null),
-						action: () => changeCompressionLevel(0),
-					}, {
-						type: 'divider',
-					}, {
-						type: 'radioOption',
-						text: i18n.ts.low,
-						active: computed(() => item.compressionLevel === 1),
-						action: () => changeCompressionLevel(1),
-					}, {
-						type: 'radioOption',
-						text: i18n.ts.medium,
-						active: computed(() => item.compressionLevel === 2),
-						action: () => changeCompressionLevel(2),
-					}, {
-						type: 'radioOption',
-						text: i18n.ts.high,
-						active: computed(() => item.compressionLevel === 3),
-						action: () => changeCompressionLevel(3),
-					}],
+				children: [{
+					type: 'radioOption',
+					text: `${i18n.ts.none} (${i18n.ts._moonArchive.originalQuality})`,
+					active: computed(() => item.compressionLevel === 0 || item.compressionLevel == null),
+					action: () => changeCompressionLevel(0),
+				}, {
+					type: 'divider',
+				}, {
+					type: 'radioOption',
+					text: i18n.ts.low,
+					active: computed(() => item.compressionLevel === 1),
+					action: () => changeCompressionLevel(1),
+				}, {
+					type: 'radioOption',
+					text: i18n.ts.medium,
+					active: computed(() => item.compressionLevel === 2),
+					action: () => changeCompressionLevel(2),
+				}, {
+					type: 'radioOption',
+					text: i18n.ts.high,
+					active: computed(() => item.compressionLevel === 3),
+					action: () => changeCompressionLevel(3),
+				}],
 			});
 		}
 
@@ -736,53 +715,32 @@ export function useUploader(options: {
 			});
 		}
 
-		const isSmartCompress = item.compressionLevel === MOON_SMART_COMPRESSION_LEVEL;
-		const isStaticSupported = IMAGE_SMART_COMPRESSION_SUPPORTED_TYPES.includes(preprocessedFile.type) && !(await isAnimated(preprocessedFile));
+		const compressionSettings = getCompressionSettings(item.compressionLevel);
+		const needsCompress = item.compressionLevel !== 0 && compressionSettings && IMAGE_EDITING_SUPPORTED_TYPES.includes(preprocessedFile.type) && !(await isAnimated(preprocessedFile));
 
-		if (isSmartCompress && isStaticSupported) {
+		if (needsCompress) {
+			const config = {
+				mimeType: (isWebpSupported() ? 'image/webp' : 'image/jpeg') as 'image/webp' | 'image/jpeg',
+				maxWidth: compressionSettings.maxWidth,
+				maxHeight: compressionSettings.maxHeight,
+				quality: isWebpSupported() ? 0.85 : 0.8,
+			};
+
 			try {
-				const result = await compressImageBlobToMaxBytes(preprocessedFile, MOON_MAX_IMAGE_BYTES);
-				if (result) {
-					preprocessedFile = result.blob;
-					item.compressedSize = result.blob.size;
-					item.suffix = '.' + result.ext;
-				} else {
-					item.compressedSize = null;
-					item.suffix = '';
+				const result = await readAndCompressImage(preprocessedFile, config);
+				if (result.size < preprocessedFile.size || preprocessedFile.type === 'image/webp') {
+					// The compression may not always reduce the file size
+					// (and WebP is not browser safe yet)
+					preprocessedFile = result;
+					item.compressedSize = result.size;
+					item.suffix = '.' + mimeTypeMap[config.mimeType];
 				}
 			} catch (err) {
-				console.error('Failed to smart-compress image', err);
-				item.compressedSize = null;
-				item.suffix = '';
+				console.error('Failed to resize image', err);
 			}
 		} else {
-			const compressionSettings = getCompressionSettings(item.compressionLevel as 0 | 1 | 2 | 3);
-			const needsCompress = item.compressionLevel !== 0 && compressionSettings && IMAGE_EDITING_SUPPORTED_TYPES.includes(preprocessedFile.type) && isStaticSupported;
-
-			if (needsCompress) {
-				const config = {
-					mimeType: (isWebpSupported() ? 'image/webp' : 'image/jpeg') as 'image/webp' | 'image/jpeg',
-					maxWidth: compressionSettings.maxWidth,
-					maxHeight: compressionSettings.maxHeight,
-					quality: isWebpSupported() ? 0.85 : 0.8,
-				};
-
-				try {
-					const result = await readAndCompressImage(preprocessedFile, config);
-					if (result.size < preprocessedFile.size || preprocessedFile.type === 'image/webp') {
-						// The compression may not always reduce the file size
-						// (and WebP is not browser safe yet)
-						preprocessedFile = result;
-						item.compressedSize = result.size;
-						item.suffix = '.' + mimeTypeMap[config.mimeType];
-					}
-				} catch (err) {
-					console.error('Failed to resize image', err);
-				}
-			} else {
-				item.compressedSize = null;
-				item.suffix = '';
-			}
+			item.compressedSize = null;
+			item.suffix = '';
 		}
 
 		imageBitmap.close();

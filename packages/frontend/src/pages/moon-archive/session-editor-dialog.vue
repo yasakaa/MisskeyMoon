@@ -359,17 +359,14 @@ import MkSwitch from '@/components/MkSwitch.vue';
 import MkFolder from '@/components/MkFolder.vue';
 import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
-import { chooseDriveFile, uploadFile } from '@/utility/drive.js';
+import { chooseDriveFile } from '@/utility/drive.js';
 import { i18n } from '@/i18n.js';
 import { useMkSelect } from '@/composables/use-mkselect.js';
-import {
-	compressMoonArchiveImage,
-	MOON_ALLOWED_IMAGE_TYPES,
-} from './image-compress.js';
 import MoonFormatToolbar from './MoonFormatToolbar.vue';
 import {
 	DEFAULT_MOON_REPORT_TEMPLATE,
 	getSavedDefaultVisibility,
+	MOON_ALLOWED_IMAGE_TYPES,
 	MOON_MAX_DETAIL_IMAGES,
 	renderMoonReportPreview,
 	saveDefaultVisibility,
@@ -641,11 +638,20 @@ async function onCoverFileInput(ev: Event) {
 	input.value = '';
 	if (!rawFile) return;
 
+	if (!(MOON_ALLOWED_IMAGE_TYPES as readonly string[]).includes(rawFile.type)) {
+		await os.alert({ type: 'error', text: i18n.ts._moonArchive.coverUnsupportedType });
+		return;
+	}
+
 	uploadingCover.value = true;
 	try {
-		const compressed = await compressMoonArchiveImage(rawFile);
-		const { filePromise } = uploadFile(compressed, { name: compressed.name });
-		const uploaded = await filePromise;
+		const uploadedFiles = await os.launchUploader([rawFile], { multiple: false });
+		const uploaded = uploadedFiles[0];
+		if (!uploaded) return;
+		if (!(MOON_ALLOWED_IMAGE_TYPES as readonly string[]).includes(uploaded.type)) {
+			await os.alert({ type: 'error', text: i18n.ts._moonArchive.coverUnsupportedType });
+			return;
+		}
 		coverFileId.value = uploaded.id;
 		coverFile.value = {
 			id: uploaded.id,
@@ -658,12 +664,7 @@ async function onCoverFileInput(ev: Event) {
 			isSensitive: uploaded.isSensitive,
 		};
 	} catch (err: any) {
-		const code = err?.message;
-		if (code === 'UNSUPPORTED_MEDIA_TYPE') {
-			await os.alert({ type: 'error', text: i18n.ts._moonArchive.coverUnsupportedType });
-		} else if (code === 'IMAGE_TOO_LARGE') {
-			await os.alert({ type: 'error', text: i18n.ts._moonArchive.coverTooLarge });
-		} else {
+		if (err != null) {
 			await os.alert({ type: 'error', text: err?.message ?? String(err) });
 		}
 	} finally {
@@ -713,12 +714,20 @@ async function onDetailFilesInput(ev: Event) {
 		return;
 	}
 
+	const validFiles = rawFiles
+		.slice(0, remaining)
+		.filter(f => (MOON_ALLOWED_IMAGE_TYPES as readonly string[]).includes(f.type));
+	if (validFiles.length === 0) {
+		await os.alert({ type: 'error', text: i18n.ts._moonArchive.coverUnsupportedType });
+		return;
+	}
+
 	uploadingDetail.value = true;
 	try {
-		for (const rawFile of rawFiles.slice(0, remaining)) {
-			const compressed = await compressMoonArchiveImage(rawFile);
-			const { filePromise } = uploadFile(compressed, { name: compressed.name });
-			const uploaded = await filePromise;
+		const uploadedFiles = await os.launchUploader(validFiles, { multiple: true });
+		for (const uploaded of uploadedFiles) {
+			if (detailFiles.value.length >= MOON_MAX_DETAIL_IMAGES) break;
+			if (!(MOON_ALLOWED_IMAGE_TYPES as readonly string[]).includes(uploaded.type)) continue;
 			if (!detailFiles.value.some(f => f.id === uploaded.id)) {
 				detailFiles.value = [...detailFiles.value, {
 					id: uploaded.id,
@@ -733,12 +742,7 @@ async function onDetailFilesInput(ev: Event) {
 			}
 		}
 	} catch (err: any) {
-		const code = err?.message;
-		if (code === 'UNSUPPORTED_MEDIA_TYPE') {
-			await os.alert({ type: 'error', text: i18n.ts._moonArchive.coverUnsupportedType });
-		} else if (code === 'IMAGE_TOO_LARGE') {
-			await os.alert({ type: 'error', text: i18n.ts._moonArchive.coverTooLarge });
-		} else {
+		if (err != null) {
 			await os.alert({ type: 'error', text: err?.message ?? String(err) });
 		}
 	} finally {

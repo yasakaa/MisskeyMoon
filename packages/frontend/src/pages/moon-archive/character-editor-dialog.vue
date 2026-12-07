@@ -308,19 +308,16 @@ import MkSwitch from '@/components/MkSwitch.vue';
 import MkFolder from '@/components/MkFolder.vue';
 import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
-import { chooseDriveFile, uploadFile } from '@/utility/drive.js';
+import { chooseDriveFile } from '@/utility/drive.js';
 import { i18n } from '@/i18n.js';
 import { useMkSelect } from '@/composables/use-mkselect.js';
-import {
-	compressMoonArchiveImage,
-	MOON_ALLOWED_IMAGE_TYPES,
-} from './image-compress.js';
 import MoonFormatToolbar from './MoonFormatToolbar.vue';
 import MoonRichText from './MoonRichText.vue';
 import {
 	getSavedDefaultVisibility,
 	getSavedProfileFieldKeys,
 	getWesternZodiac,
+	MOON_ALLOWED_IMAGE_TYPES,
 	MOON_MAJOR_ARCANA,
 	MOON_MAX_DETAIL_IMAGES,
 	MOON_MAX_PROFILE_IMAGES,
@@ -494,31 +491,25 @@ function parseOptionalNum(raw: string): number | null {
 	return Number.isFinite(n) ? n : null;
 }
 
-async function uploadCompressed(rawFile: File): Promise<MoonPackedCoverFile> {
-	const compressed = await compressMoonArchiveImage(rawFile);
-	const { filePromise } = uploadFile(compressed, { name: compressed.name });
-	const uploaded = await filePromise;
-	return {
-		id: uploaded.id,
-		url: uploaded.url,
-		thumbnailUrl: uploaded.thumbnailUrl ?? null,
-		name: uploaded.name,
-		type: uploaded.type,
-		size: uploaded.size,
-		blurhash: uploaded.blurhash ?? null,
-		isSensitive: uploaded.isSensitive,
-	};
-}
-
-async function handleImageError(err: any) {
-	const code = err?.message;
-	if (code === 'UNSUPPORTED_MEDIA_TYPE') {
+async function uploadWithNativeUploader(rawFiles: File[]): Promise<MoonPackedCoverFile[]> {
+	const validFiles = rawFiles.filter(f => (MOON_ALLOWED_IMAGE_TYPES as readonly string[]).includes(f.type));
+	if (validFiles.length === 0) {
 		await os.alert({ type: 'error', text: i18n.ts._moonArchive.coverUnsupportedType });
-	} else if (code === 'IMAGE_TOO_LARGE') {
-		await os.alert({ type: 'error', text: i18n.ts._moonArchive.coverTooLarge });
-	} else {
-		await os.alert({ type: 'error', text: err?.message ?? String(err) });
+		return [];
 	}
+	const uploadedFiles = await os.launchUploader(validFiles, { multiple: validFiles.length > 1 });
+	return uploadedFiles
+		.filter(f => (MOON_ALLOWED_IMAGE_TYPES as readonly string[]).includes(f.type))
+		.map(uploaded => ({
+			id: uploaded.id,
+			url: uploaded.url,
+			thumbnailUrl: uploaded.thumbnailUrl ?? null,
+			name: uploaded.name,
+			type: uploaded.type,
+			size: uploaded.size,
+			blurhash: uploaded.blurhash ?? null,
+			isSensitive: uploaded.isSensitive,
+		}));
 }
 
 async function onProfileImagesInput(ev: Event) {
@@ -533,14 +524,17 @@ async function onProfileImagesInput(ev: Event) {
 	}
 	uploading.value = true;
 	try {
-		for (const rawFile of rawFiles.slice(0, remaining)) {
-			const packed = await uploadCompressed(rawFile);
+		const uploaded = await uploadWithNativeUploader(rawFiles.slice(0, remaining));
+		for (const packed of uploaded) {
+			if (profileImages.value.length >= MOON_MAX_PROFILE_IMAGES) break;
 			if (!profileImages.value.some(f => f.id === packed.id)) {
 				profileImages.value = [...profileImages.value, packed];
 			}
 		}
-	} catch (err) {
-		await handleImageError(err);
+	} catch (err: any) {
+		if (err != null) {
+			await os.alert({ type: 'error', text: err?.message ?? String(err) });
+		}
 	} finally {
 		uploading.value = false;
 	}
@@ -589,14 +583,17 @@ async function onDetailFilesInput(ev: Event) {
 	}
 	uploading.value = true;
 	try {
-		for (const rawFile of rawFiles.slice(0, remaining)) {
-			const packed = await uploadCompressed(rawFile);
+		const uploaded = await uploadWithNativeUploader(rawFiles.slice(0, remaining));
+		for (const packed of uploaded) {
+			if (detailFiles.value.length >= MOON_MAX_DETAIL_IMAGES) break;
 			if (!detailFiles.value.some(f => f.id === packed.id)) {
 				detailFiles.value = [...detailFiles.value, packed];
 			}
 		}
-	} catch (err) {
-		await handleImageError(err);
+	} catch (err: any) {
+		if (err != null) {
+			await os.alert({ type: 'error', text: err?.message ?? String(err) });
+		}
 	} finally {
 		uploading.value = false;
 	}

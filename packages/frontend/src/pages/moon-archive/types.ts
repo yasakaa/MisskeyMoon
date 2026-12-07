@@ -144,6 +144,7 @@ export type MoonTagHubResult = {
 
 export const MOON_MAX_DETAIL_IMAGES = 4;
 export const MOON_MAX_PROFILE_IMAGES = 3;
+export const MOON_ALLOWED_IMAGE_TYPES = ['image/webp', 'image/png', 'image/jpeg', 'image/avif'] as const;
 
 export type MoonPackedCoverFile = {
 	id: string;

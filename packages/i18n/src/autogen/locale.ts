@@ -14017,11 +14017,11 @@ export interface Locale extends ILocale {
          */
         "coverImage": string;
         /**
-         * 静止画のみ・新規アップロード時は400KB以下へ自動WebP圧縮（ドライブ選択は容量制限なし・公開設定時はOGP画像にも使用）
+         * 静止画のみ・Misskey標準アップローダーを使用（既定で圧縮「高」／オリジナル画質も選択可・公開設定時はOGP画像にも使用）
          */
         "coverImageLimitHint": string;
         /**
-         * 画像をアップロード（自動圧縮）
+         * 画像をアップロード
          */
         "uploadCoverImage": string;
         /**
@@ -14117,7 +14117,7 @@ export interface Locale extends ILocale {
          */
         "detailImages": string;
         /**
-         * 最大4枚・静止画のみ・新規アップロード時は各400KB以下へ自動WebP圧縮（ドライブ選択は容量制限なし）
+         * 最大4枚・静止画のみ（Misskey標準アップローダーを使用・既定で圧縮「高」／オリジナル画質も選択可）
          */
         "detailImagesLimitHint": string;
         /**
@@ -14601,7 +14601,7 @@ export interface Locale extends ILocale {
          */
         "profileImagesTitle": string;
         /**
-         * 最大3枚・1枚目が一覧サムネイルになります（静止画のみ・新規アップロード時は各400KB以下へ自動圧縮）
+         * 最大3枚・1枚目が一覧サムネイルになります（静止画のみ・Misskey標準アップローダーを使用／既定で圧縮「高」）
          */
         "profileImagesHint": string;
         /**
@@ -14648,14 +14648,6 @@ export interface Locale extends ILocale {
          * その他
          */
         "genderOther": string;
-        /**
-         * 省容量・自動圧縮 (400KB以下・WebP / 標準)
-         */
-        "smartCompress400kb": string;
-        /**
-         * 400KB以下 (自動WebP)
-         */
-        "smartCompress400kbShort": string;
         /**
          * オリジナル画質
          */

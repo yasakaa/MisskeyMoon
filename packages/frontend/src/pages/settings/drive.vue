@@ -156,7 +156,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<MkPreferenceContainer k="defaultImageCompressionLevel">
 							<MkSelect
 								v-model="defaultImageCompressionLevel" :items="[
-									{ label: `${i18n.ts._moonArchive.smartCompress400kb}`, value: 4 },
 									{ label: `${i18n.ts.none} (${i18n.ts._moonArchive.originalQuality})`, value: 0 },
 									{ label: `${i18n.ts.low} (${i18n.ts._compression._quality.high}; ${i18n.ts._compression._size.large})`, value: 1 },
 									{ label: `${i18n.ts.medium} (${i18n.ts._compression._quality.medium}; ${i18n.ts._compression._size.medium})`, value: 2 },
@@ -181,7 +180,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<MkPreferenceContainer k="defaultVideoCompressionLevel">
 							<MkSelect
 								v-model="defaultVideoCompressionLevel" :items="[
-									{ label: i18n.ts.none, value: 0 },
+									{ label: `${i18n.ts.none} (${i18n.ts._moonArchive.originalQuality})`, value: 0 },
 									{ label: `${i18n.ts.low} (${i18n.ts._compression._quality.high}; ${i18n.ts._compression._size.large})`, value: 1 },
 									{ label: `${i18n.ts.medium} (${i18n.ts._compression._quality.medium}; ${i18n.ts._compression._size.medium})`, value: 2 },
 									{ label: `${i18n.ts.high} (${i18n.ts._compression._quality.low}; ${i18n.ts._compression._size.small})`, value: 3 },
