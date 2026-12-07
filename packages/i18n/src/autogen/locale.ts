@@ -14864,5 +14864,57 @@ export interface Locale extends ILocale {
          * JSON バックアップ
          */
         "exportJsonBackup": string;
+        /**
+         * 予定を追加
+         */
+        "addScheduleEvent": string;
+        /**
+         * 予定タイトル / シナリオ名
+         */
+        "eventOrScenarioTitle": string;
+        /**
+         * 任意（TRPGの場合は CoC6 等）
+         */
+        "systemOptionalPlaceholder": string;
+        /**
+         * この予定を共有
+         */
+        "shareEvent": string;
+        /**
+         * この予定の公開範囲は「非公開（自分のみ）」です。リンクを共有しても他の人は詳細ページを閲覧できません。このまま投稿画面を開きますか？
+         */
+        "sharePrivateWarning": string;
+        /**
+         * Googleカレンダーで丸ごと購読
+         */
+        "subscribeInGoogleCalendar": string;
+        /**
+         * Googleカレンダー側で外部カレンダー全体を表示するには、下の「Googleカレンダーで丸ごと購読」を押すか、Googleカレンダーの「他のカレンダー → ＋ → URLで追加」に .ics URL を貼り付けてください（※公開HTTPSドメインでの運用時に同期されます。localhost環境ではGoogleサーバーから接続できません）。
+         */
+        "googleSubscribeGuide": string;
+        /**
+         * ※Fediverseアカウント（自鯖・他鯖とも可）を紐づけても、先方への通知やメンションは一切送信されません（管理・プロフィールリンク専用）。
+         */
+        "fediLinkNoNotifyHint": string;
+        /**
+         * Fediユーザーを紐づけ（通知なし）
+         */
+        "linkFediUser": string;
+        /**
+         * Fediユーザーから参加者を追加（通知なし）
+         */
+        "addFediAttendee": string;
+        /**
+         * 予定の追加と同時にノートへ投稿する
+         */
+        "postNoteOnCalendarAdd": string;
+        /**
+         * 既定ではオフです。卓報告や告知を同時に投稿したい場合のみオンにしてください。
+         */
+        "postNoteOnCalendarAddCaption": string;
+        /**
+         * 予定を保存
+         */
+        "saveSchedule": string;
     };
 }

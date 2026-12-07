@@ -5,6 +5,11 @@
 
 import { describe, expect, test } from 'vitest';
 import {
+	renderMoonSessionReportText,
+	sanitizeLinkedFediUser,
+	sanitizeParticipants,
+} from '@/moon-archive/moon-archive-formatter.js';
+import {
 	buildCharactersCsv,
 	buildIcsCalendar,
 	buildOfflineArchiveHtml,
@@ -120,7 +125,9 @@ describe('moon-calendar-export utilities', () => {
 				playedEndAt: null,
 				scenarioTitle: '=DangerousTitle',
 				kp: '月夜',
+				kpUser: null,
 				skp: null,
+				skpUser: null,
 				participants: [{ role: 'HO1', pcName: '灰谷 尋', plName: '夜坂' }],
 				characters: [],
 				outcome: '全生還',
@@ -203,5 +210,28 @@ describe('moon-calendar-export utilities', () => {
 		});
 		expect(html).not.toContain('<script>alert(1)</script>');
 		expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+	});
+
+	test('linked Fediverse users sanitize safely and never leak @mentions into note text', () => {
+		const remote = sanitizeLinkedFediUser({
+			acct: 'bob@misskey.io',
+			name: 'ボブ',
+			avatarUrl: 'https://misskey.io/avatar.png',
+		});
+		expect(remote?.acct).toBe('@bob@misskey.io');
+
+		const participants = sanitizeParticipants([
+			{ role: '', pcName: '', plName: 'ボブ', user: remote },
+		]);
+		expect(participants).toHaveLength(1);
+		expect(participants[0].user?.acct).toBe('@bob@misskey.io');
+
+		const rendered = renderMoonSessionReportText({
+			system: '',
+			scenarioTitle: 'イベント',
+			participants,
+		}, '{{participantsBlock}}');
+		expect(rendered).toContain('ボブ');
+		expect(rendered).not.toContain('@bob@misskey.io');
 	});
 });

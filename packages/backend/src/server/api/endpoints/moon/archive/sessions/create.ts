@@ -27,7 +27,29 @@ export const paramDef = {
 		playedEndAt: { type: 'string', maxLength: 64, nullable: true },
 		scenarioTitle: { type: 'string', minLength: 1, maxLength: 256 },
 		kp: { type: 'string', maxLength: 256, nullable: true },
+		kpUser: {
+			type: 'object',
+			nullable: true,
+			properties: {
+				userId: { type: 'string', maxLength: 32, nullable: true },
+				acct: { type: 'string', maxLength: 256 },
+				name: { type: 'string', maxLength: 128, nullable: true },
+				avatarUrl: { type: 'string', maxLength: 2048, nullable: true },
+			},
+			required: ['acct'],
+		},
 		skp: { type: 'string', maxLength: 256, nullable: true },
+		skpUser: {
+			type: 'object',
+			nullable: true,
+			properties: {
+				userId: { type: 'string', maxLength: 32, nullable: true },
+				acct: { type: 'string', maxLength: 256 },
+				name: { type: 'string', maxLength: 128, nullable: true },
+				avatarUrl: { type: 'string', maxLength: 2048, nullable: true },
+			},
+			required: ['acct'],
+		},
 		participants: {
 			type: 'array',
 			maxItems: 100,
@@ -37,6 +59,17 @@ export const paramDef = {
 					role: { type: 'string', maxLength: 64 },
 					pcName: { type: 'string', maxLength: 128 },
 					plName: { type: 'string', maxLength: 128 },
+					user: {
+						type: 'object',
+						nullable: true,
+						properties: {
+							userId: { type: 'string', maxLength: 32, nullable: true },
+							acct: { type: 'string', maxLength: 256 },
+							name: { type: 'string', maxLength: 128, nullable: true },
+							avatarUrl: { type: 'string', maxLength: 2048, nullable: true },
+						},
+						required: ['acct'],
+					},
 				},
 				required: ['role', 'pcName', 'plName'],
 			},

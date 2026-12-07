@@ -144,9 +144,27 @@ SPDX-License-Identifier: AGPL-3.0-only
 									<span v-if="ev.kp"> / KP: {{ ev.kp }}</span>
 									<span v-if="ev.kind === 'played'" :class="$style.kindBadge">{{ i18n.ts._moonArchive.statusDone }}</span>
 								</div>
+								<div v-if="ev.kpUser || ev.participants.length > 0" :class="$style.attendeeChips">
+									<MkA v-if="ev.kpUser" :to="fediUserProfilePath(ev.kpUser)" :class="$style.attendeeChip">
+										<img v-if="ev.kpUser.avatarUrl" :src="ev.kpUser.avatarUrl" :alt="ev.kpUser.acct" :class="$style.attendeeAvatar"/>
+										<span>KP: {{ ev.kpUser.name || ev.kpUser.acct }}</span>
+									</MkA>
+									<template v-for="(p, idx) in ev.participants" :key="idx">
+										<MkA v-if="p.user" :to="fediUserProfilePath(p.user)" :class="$style.attendeeChip">
+											<img v-if="p.user.avatarUrl" :src="p.user.avatarUrl" :alt="p.user.acct" :class="$style.attendeeAvatar"/>
+											<span>{{ p.plName || p.user.name || p.user.acct }}</span>
+										</MkA>
+										<span v-else-if="p.plName || p.pcName" :class="$style.attendeePlain">
+											{{ [p.role, p.pcName, p.plName].filter(Boolean).join(' ') }}
+										</span>
+									</template>
+								</div>
 							</div>
 						</div>
 						<div :class="$style.detailActions">
+							<MkButton v-if="$i != null" inline @click="shareEvent(ev)">
+								<i class="ti ti-share"></i> {{ i18n.ts._moonArchive.shareEvent }}
+							</MkButton>
 							<a
 								:href="googleCalUrl(ev)"
 								target="_blank"
@@ -187,18 +205,36 @@ SPDX-License-Identifier: AGPL-3.0-only
 								<i class="ti ti-bell"></i> {{ i18n.ts._moonArchive.reminderEnabled }}
 							</span>
 						</div>
+						<div v-if="ev.kpUser || ev.participants.length > 0" :class="$style.attendeeChips">
+							<MkA v-if="ev.kpUser" :to="fediUserProfilePath(ev.kpUser)" :class="$style.attendeeChip">
+								<img v-if="ev.kpUser.avatarUrl" :src="ev.kpUser.avatarUrl" :alt="ev.kpUser.acct" :class="$style.attendeeAvatar"/>
+								<span>KP: {{ ev.kpUser.name || ev.kpUser.acct }}</span>
+							</MkA>
+							<template v-for="(p, idx) in ev.participants" :key="idx">
+								<MkA v-if="p.user" :to="fediUserProfilePath(p.user)" :class="$style.attendeeChip">
+									<img v-if="p.user.avatarUrl" :src="p.user.avatarUrl" :alt="p.user.acct" :class="$style.attendeeAvatar"/>
+									<span>{{ p.plName || p.user.name || p.user.acct }}</span>
+								</MkA>
+								<span v-else-if="p.plName || p.pcName" :class="$style.attendeePlain">
+									{{ [p.role, p.pcName, p.plName].filter(Boolean).join(' ') }}
+								</span>
+							</template>
+						</div>
 					</div>
 					<div :class="$style.detailActions">
-						<a
-							:href="googleCalUrl(ev)"
-							target="_blank"
-							rel="noopener noreferrer"
-							class="_link"
-							:class="$style.gcalBtn"
-						>
-							<i class="ti ti-calendar-plus"></i> {{ i18n.ts._moonArchive.addToGoogleCalendar }}
-						</a>
-					</div>
+							<MkButton v-if="$i != null" inline @click="shareEvent(ev)">
+								<i class="ti ti-share"></i> {{ i18n.ts._moonArchive.shareEvent }}
+							</MkButton>
+							<a
+								:href="googleCalUrl(ev)"
+								target="_blank"
+								rel="noopener noreferrer"
+								class="_link"
+								:class="$style.gcalBtn"
+							>
+								<i class="ti ti-calendar-plus"></i> {{ i18n.ts._moonArchive.addToGoogleCalendar }}
+							</a>
+						</div>
 				</div>
 			</div>
 		</div>
@@ -255,6 +291,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<div :class="$style.hintText">
 					{{ i18n.ts._moonArchive.icalHelpDesc }}
 				</div>
+				<div :class="$style.gcalGuideBox">
+					<i class="ti ti-brand-google"></i>
+					<span>{{ i18n.ts._moonArchive.googleSubscribeGuide }}</span>
+				</div>
 
 				<div :class="$style.createCalRow">
 					<MkInput v-model="newCalName" :placeholder="i18n.ts._moonArchive.calendarNamePlaceholder" style="flex: 1; min-width: 180px;">
@@ -289,6 +329,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 							</div>
 						</div>
 						<div :class="$style.detailActions">
+							<a
+								v-if="cal.icalToken"
+								:href="googleSubscribeUrl(cal)"
+								target="_blank"
+								rel="noopener noreferrer"
+								class="_link"
+								:class="$style.gcalSubscribeLink"
+							>
+								<i class="ti ti-brand-google"></i> {{ i18n.ts._moonArchive.subscribeInGoogleCalendar }}
+							</a>
 							<MkButton v-if="cal.icalToken" inline primary @click="copyIcsUrl(cal)">
 								<i class="ti ti-copy"></i> {{ i18n.ts._moonArchive.copyIcsUrl }}
 							</MkButton>
@@ -344,7 +394,7 @@ import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
 import { useMkSelect } from '@/composables/use-mkselect.js';
-import { buildGoogleCalendarUrl } from './types.js';
+import { buildGoogleCalendarSubscribeUrl, buildGoogleCalendarUrl, fediUserProfilePath } from './types.js';
 import type {
 	MoonArchiveVisibility,
 	MoonCalendarBirthdayEvent,
@@ -545,11 +595,38 @@ function copyPublicCalendarUrl() {
 	os.success();
 }
 
-function copyIcsUrl(cal: MoonPackedCalendar) {
-	if (!cal.icalToken) return;
+function getIcsUrl(cal: MoonPackedCalendar): string {
+	if (!cal.icalToken) return '';
 	const suffix = icalIncludeBirthdays.value ? '?birthdays=1' : '';
-	copyToClipboard(`${window.location.origin}/moon/calendars/${cal.icalToken}.ics${suffix}`);
+	return `${window.location.origin}/moon/calendars/${cal.icalToken}.ics${suffix}`;
+}
+
+function copyIcsUrl(cal: MoonPackedCalendar) {
+	const url = getIcsUrl(cal);
+	if (!url) return;
+	copyToClipboard(url);
 	os.success();
+}
+
+function googleSubscribeUrl(cal: MoonPackedCalendar): string {
+	const url = getIcsUrl(cal);
+	return url ? buildGoogleCalendarSubscribeUrl(url) : '#';
+}
+
+async function shareEvent(ev: MoonCalendarScheduleEvent) {
+	if (ev.visibility === 'private') {
+		const { canceled } = await os.confirm({
+			type: 'warning',
+			text: i18n.ts._moonArchive.sharePrivateWarning,
+		});
+		if (canceled) return;
+	}
+	const prefix = ev.system ? `[${ev.system}] ` : '';
+	const suffix = ev.label ? ` (${ev.label})` : '';
+	const url = `${window.location.origin}/moon/sessions/${ev.sessionId}`;
+	await os.post({
+		initialText: `${prefix}${ev.scenarioTitle}${suffix}\n📅 ${formatEventRange(ev)}\n${url}`,
+	});
 }
 
 async function fetchMonthEvents() {
@@ -635,7 +712,8 @@ async function openSessionEditor(session: MoonPackedSession | null, prefillDate?
 			templates: templates.value,
 			characters: characters.value,
 			clips: [],
-			initialScheduleDate: !session ? (prefillDate ?? null) : null,
+			calendarMode: !session,
+			initialScheduleDate: !session ? (prefillDate ?? selectedDateKey.value) : null,
 		},
 		{
 			saved: async () => {
@@ -741,9 +819,9 @@ onMounted(async () => {
 });
 
 const headerActions = computed(() => isOwnArchive.value ? [{
-	icon: 'ti ti-plus',
-	text: i18n.ts._moonArchive.newSession,
-	handler: () => openSessionEditor(null),
+	icon: 'ti ti-calendar-plus',
+	text: i18n.ts._moonArchive.addScheduleEvent,
+	handler: () => openSessionEditor(null, selectedDateKey.value),
 }] : []);
 
 const headerTabs = computed(() => [
@@ -1194,5 +1272,60 @@ definePage(() => ({
 	display: flex;
 	flex-wrap: wrap;
 	gap: 8px;
+}
+
+.attendeeChips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 5px;
+	margin-top: 5px;
+}
+
+.attendeeChip,
+.attendeePlain {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	font-size: 0.78em;
+	padding: 1px 7px;
+	border-radius: 999px;
+	background: var(--MI_THEME-panel);
+	border: 1px solid var(--MI_THEME-divider);
+	text-decoration: none;
+	color: inherit;
+}
+
+.attendeeChip:hover {
+	border-color: var(--MI_THEME-accent);
+	color: var(--MI_THEME-accent);
+}
+
+.attendeeAvatar {
+	width: 16px;
+	height: 16px;
+	border-radius: 999px;
+	object-fit: cover;
+}
+
+.gcalGuideBox {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	padding: 10px 12px;
+	border-radius: 10px;
+	background: var(--MI_THEME-accentedBg);
+	font-size: 0.84em;
+	line-height: 1.5;
+}
+
+.gcalSubscribeLink {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	font-size: 0.86em;
+	font-weight: 600;
+	padding: 5px 10px;
+	border-radius: 999px;
+	background: var(--MI_THEME-accentedBg);
 }
 </style>

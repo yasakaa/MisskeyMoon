@@ -22,6 +22,7 @@ import { MoonCalendar, type MoonArchiveVisibility } from '@/models/moon-archive/
 import {
 	MoonSession,
 	type MoonExternalUrl,
+	type MoonLinkedFediUser,
 	type MoonSessionParticipant,
 	type MoonSessionParticipationRole,
 	type MoonSessionPlayStyle,
@@ -48,6 +49,7 @@ import {
 	resolveEffectiveVisibility,
 	sanitizeExternalUrls,
 	sanitizeHexColor,
+	sanitizeLinkedFediUser,
 	sanitizeParticipants,
 	sanitizeProfileFields,
 } from './moon-archive-formatter.js';
@@ -234,7 +236,9 @@ export type MoonPackedSession = {
 	playedEndAt: string | null;
 	scenarioTitle: string;
 	kp: string | null;
+	kpUser: MoonLinkedFediUser | null;
 	skp: string | null;
+	skpUser: MoonLinkedFediUser | null;
 	participants: MoonSessionParticipant[];
 	characters: MoonPackedSessionCharacterLink[];
 	outcome: string | null;
@@ -815,7 +819,9 @@ export class MoonArchiveService {
 				playedEndAt: s.playedEndAt ? s.playedEndAt.toISOString() : null,
 				scenarioTitle: s.scenarioTitle,
 				kp: s.kp,
+				kpUser: s.kpUser ?? null,
 				skp: s.skp,
+				skpUser: s.skpUser ?? null,
 				participants: s.participants ?? [],
 				characters: charsBySession.get(s.id) ?? [],
 				outcome: s.outcome,
@@ -980,7 +986,9 @@ export class MoonArchiveService {
 		playedEndAt?: string | null;
 		scenarioTitle: string;
 		kp?: string | null;
+		kpUser?: MoonLinkedFediUser | null;
 		skp?: string | null;
+		skpUser?: MoonLinkedFediUser | null;
 		participants?: MoonSessionParticipant[];
 		outcome?: string | null;
 		quote?: string | null;
@@ -1037,7 +1045,9 @@ export class MoonArchiveService {
 			playedEndAt: playedEndAt ?? scheduleRows[0]?.endAt ?? null,
 			scenarioTitle,
 			kp: input.kp?.trim().slice(0, 256) || null,
+			kpUser: sanitizeLinkedFediUser(input.kpUser),
 			skp: input.skp?.trim().slice(0, 256) || null,
+			skpUser: sanitizeLinkedFediUser(input.skpUser),
 			participants: sanitizeParticipants(input.participants),
 			outcome: input.outcome?.trim().slice(0, 512) || null,
 			quote: input.quote?.trim().slice(0, 4000) || null,
@@ -1087,7 +1097,9 @@ export class MoonArchiveService {
 		playedEndAt?: string | null;
 		scenarioTitle?: string;
 		kp?: string | null;
+		kpUser?: MoonLinkedFediUser | null;
 		skp?: string | null;
+		skpUser?: MoonLinkedFediUser | null;
 		participants?: MoonSessionParticipant[];
 		outcome?: string | null;
 		quote?: string | null;
@@ -1126,7 +1138,9 @@ export class MoonArchiveService {
 			this.fail('INVALID_DATE', 'Played end date must be after start date.', '1f8e76c0-53ba-4982-9a38-ef1dbba41102');
 		}
 		if (input.kp !== undefined) session.kp = input.kp?.trim().slice(0, 256) || null;
+		if (input.kpUser !== undefined) session.kpUser = sanitizeLinkedFediUser(input.kpUser);
 		if (input.skp !== undefined) session.skp = input.skp?.trim().slice(0, 256) || null;
+		if (input.skpUser !== undefined) session.skpUser = sanitizeLinkedFediUser(input.skpUser);
 		if (input.participants !== undefined) session.participants = sanitizeParticipants(input.participants);
 		if (input.outcome !== undefined) session.outcome = input.outcome?.trim().slice(0, 512) || null;
 		if (input.quote !== undefined) session.quote = input.quote?.trim().slice(0, 4000) || null;

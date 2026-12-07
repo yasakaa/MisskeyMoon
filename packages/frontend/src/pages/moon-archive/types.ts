@@ -159,7 +159,10 @@ export type MoonCalendarScheduleEvent = {
 	color: string | null;
 	playStyle: string;
 	participationRole: string;
+	visibility: MoonArchiveVisibility;
 	kp: string | null;
+	kpUser: MoonLinkedFediUser | null;
+	participants: MoonSessionParticipant[];
 	remindMinutesBefore: number[];
 };
 
@@ -239,11 +242,28 @@ export type MoonPackedSessionOwner = {
 	name: string | null;
 };
 
+export type MoonLinkedFediUser = {
+	userId?: string | null;
+	acct: string;
+	name?: string | null;
+	avatarUrl?: string | null;
+};
+
 export type MoonSessionParticipant = {
 	role: string;
 	pcName: string;
 	plName: string;
+	user?: MoonLinkedFediUser | null;
 };
+
+export function fediUserProfilePath(u: MoonLinkedFediUser): string {
+	const clean = u.acct.replace(/^@+/, '');
+	return `/@${clean}`;
+}
+
+export function buildGoogleCalendarSubscribeUrl(icsUrl: string): string {
+	return `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(icsUrl)}`;
+}
 
 export type MoonExternalUrl = {
 	label: string;
@@ -294,7 +314,9 @@ export type MoonPackedSession = {
 	playedEndAt: string | null;
 	scenarioTitle: string;
 	kp: string | null;
+	kpUser: MoonLinkedFediUser | null;
 	skp: string | null;
+	skpUser: MoonLinkedFediUser | null;
 	participants: MoonSessionParticipant[];
 	characters: MoonPackedSessionCharacterLink[];
 	outcome: string | null;

@@ -12,7 +12,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	@close="windowEl?.close()"
 	@closed="emit('closed')"
 >
-	<template #header>{{ props.session ? i18n.ts._moonArchive.editSession : i18n.ts._moonArchive.newSession }}</template>
+	<template #header>{{ props.session ? i18n.ts._moonArchive.editSession : props.calendarMode ? i18n.ts._moonArchive.addScheduleEvent : i18n.ts._moonArchive.newSession }}</template>
 
 	<div :class="$style.root">
 		<div :class="$style.body" class="_gaps_m">
@@ -23,11 +23,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 
 			<div :class="$style.grid2">
-				<MkInput v-model="system" placeholder="CoC6">
+				<MkInput v-model="system" :placeholder="props.calendarMode ? i18n.ts._moonArchive.systemOptionalPlaceholder : 'CoC6'">
 					<template #label>{{ i18n.ts._moonArchive.system }}</template>
 				</MkInput>
 				<MkInput v-model="scenarioTitle" required>
-					<template #label>{{ i18n.ts._moonArchive.scenarioTitle }}</template>
+					<template #label>{{ props.calendarMode ? i18n.ts._moonArchive.eventOrScenarioTitle : i18n.ts._moonArchive.scenarioTitle }}</template>
 				</MkInput>
 			</div>
 
@@ -182,32 +182,74 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</MkFolder>
 
 			<div :class="$style.grid2">
-				<MkInput v-model="kp">
-					<template #label>KP / GM</template>
-				</MkInput>
-				<MkInput v-model="skp">
-					<template #label>SKP / Sub-GM</template>
-				</MkInput>
+				<div :class="$style.fediFieldBlock">
+					<MkInput v-model="kp">
+						<template #label>KP / GM</template>
+					</MkInput>
+					<div :class="$style.fediLinkRow">
+						<span v-if="kpUser" :class="$style.fediChip">
+							<img v-if="kpUser.avatarUrl" :src="kpUser.avatarUrl" :alt="kpUser.acct" :class="$style.fediAvatar"/>
+							<span>{{ kpUser.acct }}</span>
+							<button type="button" class="_button" :class="$style.fediClearBtn" @click="kpUser = null"><i class="ti ti-x"></i></button>
+						</span>
+						<MkButton inline @click="pickKpUser">
+							<i class="ti ti-user-search"></i> {{ i18n.ts._moonArchive.linkFediUser }}
+						</MkButton>
+					</div>
+				</div>
+				<div :class="$style.fediFieldBlock">
+					<MkInput v-model="skp">
+						<template #label>SKP / Sub-GM</template>
+					</MkInput>
+					<div :class="$style.fediLinkRow">
+						<span v-if="skpUser" :class="$style.fediChip">
+							<img v-if="skpUser.avatarUrl" :src="skpUser.avatarUrl" :alt="skpUser.acct" :class="$style.fediAvatar"/>
+							<span>{{ skpUser.acct }}</span>
+							<button type="button" class="_button" :class="$style.fediClearBtn" @click="skpUser = null"><i class="ti ti-x"></i></button>
+						</span>
+						<MkButton inline @click="pickSkpUser">
+							<i class="ti ti-user-search"></i> {{ i18n.ts._moonArchive.linkFediUser }}
+						</MkButton>
+					</div>
+				</div>
 			</div>
 
 			<MkFolder :defaultOpen="true">
 				<template #label>{{ i18n.ts._moonArchive.participants }} ({{ participants.length }})</template>
 				<div class="_gaps_s">
-					<div v-for="(p, idx) in participants" :key="idx" :class="$style.participantRow">
-						<MkInput v-model="p.role" placeholder="HO壱" style="width: 110px;"/>
-						<MkInput v-model="p.pcName" placeholder="PC" style="flex: 1;"/>
-						<MkInput v-model="p.plName" placeholder="PL" style="flex: 1;"/>
-						<MkButton inline :disabled="idx === 0" @click="moveParticipant(idx, -1)"><i class="ti ti-arrow-up"></i></MkButton>
-						<MkButton inline :disabled="idx === participants.length - 1" @click="moveParticipant(idx, 1)"><i class="ti ti-arrow-down"></i></MkButton>
-						<MkButton inline danger @click="removeParticipant(idx)"><i class="ti ti-trash"></i></MkButton>
+					<div :class="$style.noNotifyNotice">
+						<i class="ti ti-bell-off"></i> {{ i18n.ts._moonArchive.fediLinkNoNotifyHint }}
 					</div>
-					<div>
+					<div v-for="(p, idx) in participants" :key="idx" :class="$style.participantCard" class="_panel">
+						<div :class="$style.participantRow">
+							<MkInput v-model="p.role" placeholder="HO / 役割" style="width: 110px;"/>
+							<MkInput v-model="p.pcName" placeholder="PC (任意)" style="flex: 1;"/>
+							<MkInput v-model="p.plName" placeholder="PL / 参加者名" style="flex: 1;"/>
+							<MkButton inline :disabled="idx === 0" @click="moveParticipant(idx, -1)"><i class="ti ti-arrow-up"></i></MkButton>
+							<MkButton inline :disabled="idx === participants.length - 1" @click="moveParticipant(idx, 1)"><i class="ti ti-arrow-down"></i></MkButton>
+							<MkButton inline danger @click="removeParticipant(idx)"><i class="ti ti-trash"></i></MkButton>
+						</div>
+						<div :class="$style.fediLinkRow">
+							<span v-if="p.user" :class="$style.fediChip">
+								<img v-if="p.user.avatarUrl" :src="p.user.avatarUrl" :alt="p.user.acct" :class="$style.fediAvatar"/>
+								<span>{{ p.user.acct }}</span>
+								<button type="button" class="_button" :class="$style.fediClearBtn" @click="p.user = null"><i class="ti ti-x"></i></button>
+							</span>
+							<MkButton inline @click="pickParticipantUser(idx)">
+								<i class="ti ti-user-search"></i> {{ i18n.ts._moonArchive.linkFediUser }}
+							</MkButton>
+						</div>
+					</div>
+					<div :class="$style.coverActions">
+						<MkButton inline primary @click="addParticipantFromFediUser">
+							<i class="ti ti-user-plus"></i> {{ i18n.ts._moonArchive.addFediAttendee }}
+						</MkButton>
 						<MkButton inline @click="addParticipant"><i class="ti ti-plus"></i> {{ i18n.ts._moonArchive.addParticipant }}</MkButton>
 					</div>
 				</div>
 			</MkFolder>
 
-			<MkFolder :defaultOpen="schedules.length > 0">
+			<MkFolder :defaultOpen="schedules.length > 0 || Boolean(props.calendarMode)">
 				<template #label>{{ i18n.ts._moonArchive.schedules }} ({{ schedules.length }})</template>
 				<div class="_gaps_s">
 					<div v-for="(sc, idx) in schedules" :key="idx" :class="$style.scheduleCard" class="_panel">
@@ -310,7 +352,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 			</div>
 
-			<MkFolder :defaultOpen="true">
+			<div v-if="props.calendarMode" class="_panel" :class="$style.calendarPostToggleBox">
+				<MkSwitch v-model="postNoteOnSave">
+					<template #label>{{ i18n.ts._moonArchive.postNoteOnCalendarAdd }}</template>
+					<template #caption>{{ i18n.ts._moonArchive.postNoteOnCalendarAddCaption }}</template>
+				</MkSwitch>
+			</div>
+
+			<MkFolder v-if="!props.calendarMode || postNoteOnSave" :defaultOpen="true">
 				<template #label>{{ i18n.ts._moonArchive.notePublishSection }}</template>
 				<div class="_gaps_s">
 					<div :class="$style.grid2">
@@ -348,8 +397,18 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</div>
 
 		<div :class="$style.footer">
-			<MkButton :disabled="saving" @click="saveOnly">{{ i18n.ts._moonArchive.saveOnly }}</MkButton>
-			<MkButton primary :disabled="saving" @click="saveAndPost">{{ i18n.ts._moonArchive.saveAndPost }}</MkButton>
+			<template v-if="props.calendarMode">
+				<MkButton v-if="!postNoteOnSave" primary :disabled="saving" @click="saveOnly">
+					<i class="ti ti-calendar-check"></i> {{ i18n.ts._moonArchive.saveSchedule }}
+				</MkButton>
+				<MkButton v-else primary :disabled="saving" @click="saveAndPost">
+					<i class="ti ti-send"></i> {{ i18n.ts._moonArchive.saveAndPost }}
+				</MkButton>
+			</template>
+			<template v-else>
+				<MkButton :disabled="saving" @click="saveOnly">{{ i18n.ts._moonArchive.saveOnly }}</MkButton>
+				<MkButton primary :disabled="saving" @click="saveAndPost">{{ i18n.ts._moonArchive.saveAndPost }}</MkButton>
+			</template>
 		</div>
 	</div>
 </MkWindow>
@@ -382,6 +441,7 @@ import {
 import type {
 	MoonArchiveVisibility,
 	MoonExternalUrl,
+	MoonLinkedFediUser,
 	MoonPackedCalendar,
 	MoonPackedCharacter,
 	MoonPackedCoverFile,
@@ -401,6 +461,7 @@ const props = defineProps<{
 	templates: MoonPackedTemplate[];
 	clips: Misskey.entities.Clip[];
 	characters?: MoonPackedCharacter[];
+	calendarMode?: boolean;
 	initialScheduleDate?: string | null;
 }>();
 
@@ -433,9 +494,11 @@ function fromLocalInput(val: string, allDay: boolean): string | null {
 	return d.toISOString();
 }
 
-const defaultTemplate = !props.session ? props.templates.find(t => t.isDefault) ?? null : null;
+const defaultTemplate = (!props.session && !props.calendarMode)
+	? (props.templates.find(t => t.isDefault) ?? null)
+	: null;
 
-const system = ref(props.session?.system ?? defaultTemplate?.defaultSystem ?? 'CoC6');
+const system = ref(props.session?.system ?? (props.calendarMode ? '' : (defaultTemplate?.defaultSystem ?? 'CoC6')));
 const scenarioTitle = ref(props.session?.scenarioTitle ?? '');
 const playedAtLocal = ref(toLocalInput(props.session?.playedAt ?? null, false));
 const playedEndAtLocal = ref(toLocalInput(props.session?.playedEndAt ?? null, false));
@@ -471,13 +534,17 @@ const coverMetaText = computed(() => {
 	return `${coverFile.value.name} (${kb} KB)`;
 });
 const kp = ref(props.session?.kp ?? '');
+const kpUser = ref<MoonLinkedFediUser | null>(props.session?.kpUser ? { ...props.session.kpUser } : null);
 const skp = ref(props.session?.skp ?? '');
+const skpUser = ref<MoonLinkedFediUser | null>(props.session?.skpUser ? { ...props.session.skpUser } : null);
 const participants = ref<MoonSessionParticipant[]>(
 	props.session?.participants.length
-		? props.session.participants.map(p => ({ ...p }))
-		: defaultTemplate?.defaultRoles.length
-			? defaultTemplate.defaultRoles.map(role => ({ role, pcName: '', plName: '' }))
-			: [{ role: 'HO1', pcName: '', plName: '' }],
+		? props.session.participants.map(p => ({ ...p, user: p.user ? { ...p.user } : null }))
+		: props.calendarMode
+			? []
+			: defaultTemplate?.defaultRoles.length
+				? defaultTemplate.defaultRoles.map(role => ({ role, pcName: '', plName: '', user: null }))
+				: [{ role: 'HO1', pcName: '', plName: '', user: null }],
 );
 const schedules = ref(
 	props.session?.schedules.length
@@ -539,7 +606,7 @@ const { model: status, def: statusSelectDef } = useMkSelect({
 		{ label: i18n.ts._moonArchive.statusWant, value: 'want' as MoonSessionStatus },
 		{ label: i18n.ts._moonArchive.statusCanceled, value: 'canceled' as MoonSessionStatus },
 	],
-	initialValue: (props.session?.status ?? (props.initialScheduleDate ? 'planned' : 'done')) as MoonSessionStatus,
+	initialValue: (props.session?.status ?? (props.calendarMode || props.initialScheduleDate ? 'planned' : 'done')) as MoonSessionStatus,
 });
 
 const initialSessionVisibility: MoonArchiveVisibility = props.session?.visibility ?? getSavedDefaultVisibility('session');
@@ -558,7 +625,7 @@ const { model: calendarId, def: calendarSelectDef } = useMkSelect({
 		{ label: i18n.ts._moonArchive.noCalendar, value: '' },
 		...props.calendars.map(c => ({ label: c.name, value: c.id })),
 	]),
-	initialValue: props.session?.calendarId ?? '',
+	initialValue: props.session?.calendarId ?? (props.calendarMode ? (props.calendars[0]?.id ?? '') : ''),
 });
 
 const { model: playStyle, def: playStyleSelectDef } = useMkSelect({
@@ -602,6 +669,7 @@ const { model: clipId, def: clipSelectDef } = useMkSelect({
 	initialValue: props.session?.clipId ?? defaultTemplate?.defaultClipId ?? '',
 });
 
+const postNoteOnSave = ref(!props.calendarMode && !props.initialScheduleDate);
 const noteLocalOnly = ref(false);
 const includeSessionUrl = ref(initialSessionVisibility !== 'private');
 const attachCoverFile = ref(true);
@@ -639,8 +707,8 @@ watch(selectedTemplateId, (newId) => {
 	activeFormatTemplate.value = tpl.formatTemplate || DEFAULT_MOON_REPORT_TEMPLATE;
 	visibility.value = tpl.defaultVisibility;
 	if (tpl.defaultClipId) clipId.value = tpl.defaultClipId;
-	if (tpl.defaultRoles.length > 0 && participants.value.every(p => !p.pcName && !p.plName)) {
-		participants.value = tpl.defaultRoles.map(role => ({ role, pcName: '', plName: '' }));
+	if (tpl.defaultRoles.length > 0 && participants.value.every(p => !p.pcName && !p.plName && !p.user)) {
+		participants.value = tpl.defaultRoles.map(role => ({ role, pcName: '', plName: '', user: null }));
 	}
 });
 
@@ -850,8 +918,63 @@ function addCharacterLink() {
 	characterToAddId.value = '';
 }
 
+function toLinkedFediUser(u: Misskey.entities.UserLite): MoonLinkedFediUser {
+	const acct = u.host ? `@${u.username}@${u.host}` : `@${u.username}`;
+	return {
+		userId: u.id,
+		acct,
+		name: u.name ?? null,
+		avatarUrl: u.avatarUrl ?? null,
+	};
+}
+
+function sanitizeDisplayNameForPlainText(u: Misskey.entities.UserLite): string {
+	return (u.name || u.username).replace(/^@+/, '').trim() || u.username;
+}
+
+async function pickKpUser() {
+	const u = await os.selectUser({ includeSelf: true, localOnly: false });
+	kpUser.value = toLinkedFediUser(u);
+	if (!kp.value.trim()) {
+		kp.value = sanitizeDisplayNameForPlainText(u);
+	}
+}
+
+async function pickSkpUser() {
+	const u = await os.selectUser({ includeSelf: true, localOnly: false });
+	skpUser.value = toLinkedFediUser(u);
+	if (!skp.value.trim()) {
+		skp.value = sanitizeDisplayNameForPlainText(u);
+	}
+}
+
+async function pickParticipantUser(idx: number) {
+	const u = await os.selectUser({ includeSelf: true, localOnly: false });
+	const target = participants.value[idx];
+	if (!target) return;
+	target.user = toLinkedFediUser(u);
+	if (!target.plName.trim()) {
+		target.plName = sanitizeDisplayNameForPlainText(u);
+	}
+}
+
+async function addParticipantFromFediUser() {
+	const u = await os.selectUser({ includeSelf: true, localOnly: false });
+	participants.value.push({
+		role: '',
+		pcName: '',
+		plName: sanitizeDisplayNameForPlainText(u),
+		user: toLinkedFediUser(u),
+	});
+}
+
 function addParticipant() {
-	participants.value.push({ role: `HO${participants.value.length + 1}`, pcName: '', plName: '' });
+	participants.value.push({
+		role: props.calendarMode ? '' : `HO${participants.value.length + 1}`,
+		pcName: '',
+		plName: '',
+		user: null,
+	});
 }
 
 function removeParticipant(idx: number) {
@@ -907,8 +1030,15 @@ function buildPayload() {
 		playedEndAt: fromLocalInput(playedEndAtLocal.value, false),
 		scenarioTitle: scenarioTitle.value.trim(),
 		kp: kp.value.trim() || null,
+		kpUser: kpUser.value,
 		skp: skp.value.trim() || null,
-		participants: participants.value,
+		skpUser: skpUser.value,
+		participants: participants.value.map(p => ({
+			role: p.role,
+			pcName: p.pcName,
+			plName: p.plName,
+			user: p.user ?? null,
+		})),
 		outcome: outcome.value.trim() || null,
 		quote: quote.value.trim() || null,
 		comment: comment.value.trim() || null,
@@ -1014,11 +1144,76 @@ async function saveAndPost() {
 	gap: 10px;
 }
 
+.participantCard {
+	padding: 8px 10px;
+	border-radius: 8px;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
 .participantRow {
 	display: flex;
 	gap: 6px;
 	align-items: center;
 	flex-wrap: wrap;
+}
+
+.fediFieldBlock {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.fediLinkRow {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex-wrap: wrap;
+}
+
+.fediChip {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 2px 6px 2px 4px;
+	border-radius: 999px;
+	font-size: 0.8em;
+	background: var(--MI_THEME-bg);
+	border: 1px solid var(--MI_THEME-divider);
+}
+
+.fediAvatar {
+	width: 18px;
+	height: 18px;
+	border-radius: 999px;
+	object-fit: cover;
+}
+
+.fediClearBtn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding: 0 2px;
+	opacity: 0.7;
+
+	&:hover {
+		opacity: 1;
+	}
+}
+
+.noNotifyNotice {
+	font-size: 0.8em;
+	padding: 7px 10px;
+	border-radius: 8px;
+	background: var(--MI_THEME-bg);
+	border: 1px solid var(--MI_THEME-divider);
+	opacity: 0.88;
+}
+
+.calendarPostToggleBox {
+	padding: 12px 14px;
+	border-radius: 10px;
 }
 
 .scheduleCard {

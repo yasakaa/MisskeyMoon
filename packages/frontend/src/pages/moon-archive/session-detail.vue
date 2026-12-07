@@ -45,9 +45,21 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</span>
 			</div>
 
-			<div v-if="session.kp || session.skp" :class="$style.metaLine">
-				<span v-if="session.kp">KP：{{ session.kp }}</span>
-				<span v-if="session.skp">SKP：{{ session.skp }}</span>
+			<div v-if="session.kp || session.kpUser || session.skp || session.skpUser" :class="$style.metaLine">
+				<span v-if="session.kp || session.kpUser" :class="$style.userMetaInline">
+					<span>KP：{{ session.kp || session.kpUser?.name || '' }}</span>
+					<MkA v-if="session.kpUser" :to="fediUserProfilePath(session.kpUser)" :class="$style.fediUserChip">
+						<img v-if="session.kpUser.avatarUrl" :src="session.kpUser.avatarUrl" :alt="session.kpUser.acct" :class="$style.fediAvatar"/>
+						<span>{{ session.kpUser.acct }}</span>
+					</MkA>
+				</span>
+				<span v-if="session.skp || session.skpUser" :class="$style.userMetaInline">
+					<span>SKP：{{ session.skp || session.skpUser?.name || '' }}</span>
+					<MkA v-if="session.skpUser" :to="fediUserProfilePath(session.skpUser)" :class="$style.fediUserChip">
+						<img v-if="session.skpUser.avatarUrl" :src="session.skpUser.avatarUrl" :alt="session.skpUser.acct" :class="$style.fediAvatar"/>
+						<span>{{ session.skpUser.acct }}</span>
+					</MkA>
+				</span>
 			</div>
 
 			<div v-if="session.schedules.length > 0" :class="$style.schedulesSection">
@@ -89,9 +101,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 
 			<div v-if="session.participants.length > 0" :class="$style.participants">
-				<div :class="$style.sectionTitle">PC / PL</div>
-				<div v-for="(p, i) in session.participants" :key="i">
-					{{ p.role ? `${p.role}：` : '' }}{{ [p.pcName, p.plName].filter(Boolean).join('/') }}
+				<div :class="$style.sectionTitle">{{ i18n.ts._moonArchive.participants }}</div>
+				<div v-for="(p, i) in session.participants" :key="i" :class="$style.participantDisplayRow">
+					<span>{{ p.role ? `${p.role}：` : '' }}{{ [p.pcName, p.plName].filter(Boolean).join('/') || (p.user?.name ?? '') }}</span>
+					<MkA v-if="p.user" :to="fediUserProfilePath(p.user)" :class="$style.fediUserChip">
+						<img v-if="p.user.avatarUrl" :src="p.user.avatarUrl" :alt="p.user.acct" :class="$style.fediAvatar"/>
+						<span>{{ p.user.acct }}</span>
+					</MkA>
 				</div>
 			</div>
 
@@ -184,7 +200,7 @@ import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
 import MoonRichText from './MoonRichText.vue';
 import MoonImageLightbox from './MoonImageLightbox.vue';
-import { buildGoogleCalendarUrl, formatMoonSessionDateRange } from './types.js';
+import { buildGoogleCalendarUrl, fediUserProfilePath, formatMoonSessionDateRange } from './types.js';
 import type {
 	MoonArchiveVisibility,
 	MoonPackedCalendar,
@@ -350,15 +366,46 @@ async function openEdit() {
 	});
 }
 
+async function shareSessionLink() {
+	if (!session.value) return;
+	if (session.value.effectiveVisibility === 'private') {
+		const { canceled } = await os.confirm({
+			type: 'warning',
+			text: i18n.ts._moonArchive.sharePrivateWarning,
+		});
+		if (canceled) return;
+	}
+	const s = session.value;
+	const prefix = s.system ? `[${s.system}] ` : '';
+	const schedLine = s.schedules.length > 0 ? `\n📅 ${formatScheduleItem(s.schedules[0])}` : '';
+	const url = `${window.location.origin}/moon/sessions/${s.id}`;
+	await os.post({
+		initialText: `${prefix}${s.scenarioTitle}${schedLine}\n${url}`,
+	});
+}
+
 onMounted(() => {
 	fetchSession();
 });
 
-const headerActions = computed(() => isOwner.value ? [{
-	icon: 'ti ti-pencil',
-	text: i18n.ts.edit,
-	handler: openEdit,
-}] : []);
+const headerActions = computed(() => {
+	const actions: { icon: string; text: string; handler: () => void }[] = [];
+	if (session.value && $i != null) {
+		actions.push({
+			icon: 'ti ti-share',
+			text: i18n.ts._moonArchive.shareEvent,
+			handler: shareSessionLink,
+		});
+	}
+	if (isOwner.value) {
+		actions.push({
+			icon: 'ti ti-pencil',
+			text: i18n.ts.edit,
+			handler: openEdit,
+		});
+	}
+	return actions;
+});
 
 definePage(() => ({
 	title: session.value ? `「${session.value.scenarioTitle}」` : i18n.ts._moonArchive.title,
@@ -486,6 +533,39 @@ definePage(() => ({
 	display: inline-flex;
 	align-items: center;
 	gap: 4px;
+}
+
+.userMetaInline,
+.participantDisplayRow {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	flex-wrap: wrap;
+}
+
+.fediUserChip {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 1px 8px 1px 4px;
+	border-radius: 999px;
+	font-size: 0.82em;
+	background: var(--MI_THEME-bg);
+	border: 1px solid var(--MI_THEME-divider);
+	text-decoration: none;
+	color: inherit;
+
+	&:hover {
+		border-color: var(--MI_THEME-accent);
+		color: var(--MI_THEME-accent);
+	}
+}
+
+.fediAvatar {
+	width: 18px;
+	height: 18px;
+	border-radius: 999px;
+	object-fit: cover;
 }
 
 .linkedCharsSection {

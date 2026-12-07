@@ -16,7 +16,7 @@ import { MiDriveFile } from '@/models/DriveFile.js';
 import type { MiLocalUser, MiUser } from '@/models/User.js';
 import { MoonCalendar } from '@/models/moon-archive/MoonCalendar.js';
 import { MoonCharacter } from '@/models/moon-archive/MoonCharacter.js';
-import { MoonSession } from '@/models/moon-archive/MoonSession.js';
+import { MoonSession, type MoonLinkedFediUser, type MoonSessionParticipant } from '@/models/moon-archive/MoonSession.js';
 import { MoonSessionSchedule } from '@/models/moon-archive/MoonSessionSchedule.js';
 import { MoonArchiveService, type MoonPackedCalendar } from './MoonArchiveService.js';
 import { canViewMoonArchiveVisibility, resolveEffectiveVisibility } from './moon-archive-formatter.js';
@@ -48,7 +48,10 @@ export type MoonCalendarScheduleEvent = {
 	color: string | null;
 	playStyle: string;
 	participationRole: string;
+	visibility: string;
 	kp: string | null;
+	kpUser: MoonLinkedFediUser | null;
+	participants: MoonSessionParticipant[];
 	remindMinutesBefore: number[];
 };
 
@@ -163,7 +166,10 @@ export class MoonCalendarExportService {
 				color: cal?.color ?? null,
 				playStyle: s.playStyle ?? '',
 				participationRole: s.participationRole ?? '',
+				visibility: effVis,
 				kp: s.kp,
+				kpUser: s.kpUser ?? null,
+				participants: s.participants ?? [],
 				remindMinutesBefore: sc.remindMinutesBefore ?? [],
 			});
 		}
@@ -191,7 +197,10 @@ export class MoonCalendarExportService {
 				color: cal?.color ?? null,
 				playStyle: s.playStyle ?? '',
 				participationRole: s.participationRole ?? '',
+				visibility: effVis,
 				kp: s.kp,
+				kpUser: s.kpUser ?? null,
+				participants: s.participants ?? [],
 				remindMinutesBefore: [],
 			});
 		}

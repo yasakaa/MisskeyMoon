@@ -17,10 +17,18 @@ export type MoonSessionPlayStyle = '' | 'voice' | 'semi_text' | 'text' | 'offlin
 
 export type MoonSessionParticipationRole = '' | 'pl' | 'gm' | 'skp' | 'spectator';
 
+export type MoonLinkedFediUser = {
+	userId?: string | null;
+	acct: string;
+	name?: string | null;
+	avatarUrl?: string | null;
+};
+
 export type MoonSessionParticipant = {
 	role: string;
 	pcName: string;
 	plName: string;
+	user?: MoonLinkedFediUser | null;
 };
 
 export type MoonExternalUrl = {
@@ -78,8 +86,14 @@ export class MoonSession {
 	@Column('varchar', { length: 256, nullable: true })
 	public kp: string | null;
 
+	@Column('jsonb', { nullable: true })
+	public kpUser: MoonLinkedFediUser | null;
+
 	@Column('varchar', { length: 256, nullable: true })
 	public skp: string | null;
+
+	@Column('jsonb', { nullable: true })
+	public skpUser: MoonLinkedFediUser | null;
 
 	@Column('jsonb', { default: [] })
 	public participants: MoonSessionParticipant[];

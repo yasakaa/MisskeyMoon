@@ -5,7 +5,7 @@
 
 import type { MoonArchiveVisibility } from '@/models/moon-archive/MoonCalendar.js';
 import type { MoonCharacterProfileField } from '@/models/moon-archive/MoonCharacter.js';
-import type { MoonExternalUrl, MoonSessionParticipant } from '@/models/moon-archive/MoonSession.js';
+import type { MoonExternalUrl, MoonLinkedFediUser, MoonSessionParticipant } from '@/models/moon-archive/MoonSession.js';
 
 export const MOON_ARCHIVE_LIMITS = {
 	maxCalendarsPerUser: 2,
@@ -78,16 +78,36 @@ export function isSafeHttpUrl(raw: string): boolean {
 	}
 }
 
+/**
+ * Fediverse アカウント参照をサニタイズする（管理用リンクのみ。通知・メンションには一切使用しない）。
+ */
+export function sanitizeLinkedFediUser(user: MoonLinkedFediUser | null | undefined): MoonLinkedFediUser | null {
+	if (!user || typeof user !== 'object') return null;
+	const rawAcct = (user.acct ?? '').trim().replace(/^@+/, '');
+	if (!rawAcct || rawAcct.length > 250 || /[\s<>"'`]/.test(rawAcct)) return null;
+	const avatarUrl = user.avatarUrl?.trim() || null;
+	return {
+		userId: user.userId?.trim().slice(0, 32) || null,
+		acct: `@${rawAcct}`,
+		name: user.name?.trim().slice(0, 128) || null,
+		avatarUrl: avatarUrl && isSafeHttpUrl(avatarUrl) ? avatarUrl.slice(0, 2048) : null,
+	};
+}
+
 export function sanitizeParticipants(items: MoonSessionParticipant[] | undefined): MoonSessionParticipant[] {
 	if (!items) return [];
 	return items
 		.slice(0, MOON_ARCHIVE_LIMITS.maxParticipantsPerSession)
-		.map(item => ({
-			role: (item.role ?? '').trim().slice(0, 64),
-			pcName: (item.pcName ?? '').trim().slice(0, 128),
-			plName: (item.plName ?? '').trim().slice(0, 128),
-		}))
-		.filter(item => item.role.length > 0 || item.pcName.length > 0 || item.plName.length > 0);
+		.map(item => {
+			const user = sanitizeLinkedFediUser(item.user);
+			return {
+				role: (item.role ?? '').trim().slice(0, 64),
+				pcName: (item.pcName ?? '').trim().slice(0, 128),
+				plName: (item.plName ?? '').trim().slice(0, 128),
+				...(user ? { user } : {}),
+			};
+		})
+		.filter(item => item.role.length > 0 || item.pcName.length > 0 || item.plName.length > 0 || item.user != null);
 }
 
 export function sanitizeExternalUrls(items: MoonExternalUrl[] | undefined): MoonExternalUrl[] {
