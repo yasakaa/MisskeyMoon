@@ -19,8 +19,11 @@ export const paramDef = {
 	properties: {
 		id: { type: 'string', format: 'misskey:id' },
 		calendarId: { type: 'string', format: 'misskey:id', nullable: true },
+		entryType: { type: 'string', enum: ['memo', 'trpg'] },
 		visibility: { type: 'string', enum: ['public', 'local', 'private'] },
 		status: { type: 'string', enum: ['want', 'planned', 'ongoing', 'done', 'canceled'] },
+		location: { type: 'string', maxLength: 512, nullable: true },
+		isRecurring: { type: 'boolean' },
 		system: { type: 'string', maxLength: 128 },
 		playStyle: { type: 'string', enum: ['', 'voice', 'semi_text', 'text', 'offline', 'other'] },
 		participationRole: { type: 'string', enum: ['', 'pl', 'gm', 'skp', 'spectator'] },
@@ -111,7 +114,7 @@ export const paramDef = {
 		tagIds: { type: 'array', maxItems: 30, items: { type: 'string', format: 'misskey:id' } },
 		schedules: {
 			type: 'array',
-			maxItems: 100,
+			maxItems: 200,
 			items: {
 				type: 'object',
 				properties: {
@@ -119,7 +122,7 @@ export const paramDef = {
 					startAt: { type: 'string', maxLength: 64 },
 					endAt: { type: 'string', maxLength: 64, nullable: true },
 					allDay: { type: 'boolean' },
-					remindMinutesBefore: { type: 'array', maxItems: 5, items: { type: 'integer', minimum: 0 } },
+					remindMinutesBefore: { type: 'array', maxItems: 8, items: { type: 'integer', minimum: 0 } },
 				},
 				required: ['startAt'],
 			},

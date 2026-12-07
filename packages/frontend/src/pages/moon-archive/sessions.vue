@@ -348,7 +348,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</div>
 
 					<div v-if="s.outcome" :class="$style.outcome">{{ s.outcome }}</div>
-					<div v-if="s.quote" :class="$style.highlight">{{ s.quote }}</div>
 					<p v-if="s.comment" :class="$style.comment">{{ s.comment }}</p>
 
 					<MkFolder v-if="s.spoilerComment">
@@ -376,6 +375,53 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</div>
 					</div>
 				</article>
+			</div>
+		</div>
+
+		<div v-else-if="tab === 'want'" class="_gaps_m">
+			<div v-if="isOwnArchive" class="_panel" :class="$style.wantTopBar">
+				<div>
+					<strong><i class="ti ti-bookmark"></i> {{ i18n.ts._moonArchive.wantListTab }}</strong>
+					<div :class="$style.wantTopHint">{{ i18n.ts._moonArchive.wantListHint }}</div>
+				</div>
+				<MkButton inline primary @click="openNewWantSession">
+					<i class="ti ti-plus"></i> {{ i18n.ts._moonArchive.addWantScenario }}
+				</MkButton>
+			</div>
+
+			<div v-if="loadingWant" :class="$style.empty">{{ i18n.ts.loading }}</div>
+			<div v-else-if="wantSessions.length === 0" :class="$style.empty" class="_panel">
+				{{ i18n.ts._moonArchive.noWantSessions }}
+			</div>
+			<div v-else :class="$style.wantGrid">
+				<div v-for="s in wantSessions" :key="s.id" class="_panel" :class="$style.wantCard">
+					<div :class="$style.wantCardHeader">
+						<MkA :to="`/moon/sessions/${s.id}`" class="_link" style="font-weight: 700;">
+							{{ s.scenarioTitle }}
+						</MkA>
+						<span v-if="s.system" :class="$style.badgeSystem">{{ s.system }}</span>
+					</div>
+					<div v-if="s.comment" :class="$style.wantComment">{{ s.comment }}</div>
+					<div v-if="s.tags.length > 0" :class="$style.tagBar">
+						<span v-for="t in s.tags" :key="t.id" :class="$style.tagChip">#{{ t.name }}</span>
+					</div>
+					<div v-if="s.externalUrls.length > 0" :class="$style.links">
+						<a v-for="(u, i) in s.externalUrls" :key="i" :href="u.url" target="_blank" rel="noopener noreferrer" class="_link">
+							<i class="ti ti-external-link"></i> {{ u.label || u.url }}
+						</a>
+					</div>
+					<div v-if="isOwnArchive" :class="$style.wantCardFooter">
+						<MkButton inline primary @click="promoteWantToCalendar(s)">
+							<i class="ti ti-calendar-plus"></i> {{ i18n.ts._moonArchive.promoteToCalendarBtn }}
+						</MkButton>
+						<MkButton inline @click="openEditor(s)">
+							<i class="ti ti-pencil"></i>
+						</MkButton>
+						<MkButton inline danger @click="removeWantSession(s)">
+							<i class="ti ti-trash"></i>
+						</MkButton>
+					</div>
+				</div>
 			</div>
 		</div>
 
@@ -537,7 +583,9 @@ const isOwnArchive = computed(() => $i != null && (!props.username || props.user
 const tab = ref('sessions');
 const viewMode = ref<'gallery' | 'table' | 'feed'>('gallery');
 const loading = ref(false);
+const loadingWant = ref(false);
 const sessions = ref<MoonPackedSession[]>([]);
+const wantSessions = ref<MoonPackedSession[]>([]);
 const knownYears = ref<number[]>([]);
 const knownSystems = ref<string[]>([]);
 const tags = ref<MoonPackedTag[]>([]);
@@ -796,6 +844,21 @@ async function fetchSessions() {
 	}
 }
 
+async function fetchWantSessions() {
+	loadingWant.value = true;
+	try {
+		const params: Record<string, any> = {
+			status: 'want',
+			sort: 'created_desc',
+			limit: 200,
+		};
+		if (props.username) params.username = props.username;
+		wantSessions.value = await (misskeyApi as any)('moon/archive/sessions/list', params) as MoonPackedSession[];
+	} finally {
+		loadingWant.value = false;
+	}
+}
+
 async function fetchTemplates() {
 	if (!isOwnArchive.value) return;
 	templates.value = await (misskeyApi as any)('moon/archive/templates/list', {}) as MoonPackedTemplate[];
@@ -834,12 +897,16 @@ watch([
 	fetchSessions();
 });
 
+watch(tab, (next) => {
+	if (next === 'want') fetchWantSessions();
+});
+
 onMounted(async () => {
 	await fetchMeta();
 	await fetchSessions();
 });
 
-async function openEditor(session?: MoonPackedSession) {
+async function openEditor(session?: MoonPackedSession, extraProps: Record<string, any> = {}) {
 	const { dispose } = await os.popupAsyncWithDialog(import('./session-editor-dialog.vue').then(x => x.default), {
 		session: session ?? null,
 		tags: tags.value,
@@ -847,13 +914,37 @@ async function openEditor(session?: MoonPackedSession) {
 		templates: templates.value,
 		clips: clips.value,
 		characters: characters.value,
+		...extraProps,
 	}, {
 		saved: () => {
 			fetchMeta();
 			fetchSessions();
+			if (tab.value === 'want' || extraProps.promoteFromWant || extraProps.defaultStatus === 'want') {
+				fetchWantSessions();
+			}
 		},
 		closed: () => dispose(),
 	});
+}
+
+function openNewWantSession() {
+	openEditor(undefined, { defaultStatus: 'want' });
+}
+
+function promoteWantToCalendar(session: MoonPackedSession) {
+	const d = new Date();
+	const pad2 = (n: number) => String(n).padStart(2, '0');
+	const today = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+	openEditor(session, {
+		calendarMode: true,
+		promoteFromWant: true,
+		initialScheduleDate: today,
+	});
+}
+
+async function removeWantSession(session: MoonPackedSession) {
+	await removeSession(session);
+	wantSessions.value = wantSessions.value.filter(s => s.id !== session.id);
 }
 
 async function removeSession(session: MoonPackedSession) {
@@ -1011,6 +1102,7 @@ const headerActions = computed(() => isOwnArchive.value ? [{
 
 const headerTabs = computed(() => [
 	{ key: 'sessions', title: i18n.ts._moonArchive.sessionsTab, icon: 'ti ti-notebook' },
+	{ key: 'want', title: i18n.ts._moonArchive.wantListTab, icon: 'ti ti-bookmark' },
 	...(isOwnArchive.value ? [
 		{ key: 'templates', title: i18n.ts._moonArchive.templatesTab, icon: 'ti ti-template' },
 		{ key: 'manage', title: i18n.ts._moonArchive.manageTab, icon: 'ti ti-tags' },
@@ -1631,5 +1723,62 @@ definePage(() => ({
 .limitNote {
 	font-size: 0.9em;
 	opacity: 0.8;
+}
+
+.wantTopBar {
+	padding: 14px 16px;
+	border-radius: 12px;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	flex-wrap: wrap;
+}
+
+.wantTopHint {
+	font-size: 0.84em;
+	opacity: 0.78;
+	margin-top: 4px;
+}
+
+.wantGrid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+	gap: 12px;
+}
+
+.wantCard {
+	padding: 14px;
+	border-radius: 12px;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.wantCardHeader {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.wantComment {
+	font-size: 0.88em;
+	opacity: 0.86;
+	white-space: pre-wrap;
+	word-break: break-word;
+	display: -webkit-box;
+	-webkit-line-clamp: 4;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+}
+
+.wantCardFooter {
+	margin-top: auto;
+	padding-top: 6px;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex-wrap: wrap;
 }
 </style>

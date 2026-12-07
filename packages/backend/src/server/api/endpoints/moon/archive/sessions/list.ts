@@ -25,6 +25,7 @@ export const paramDef = {
 	properties: {
 		userId: { type: 'string', format: 'misskey:id' },
 		username: { type: 'string', maxLength: 128 },
+		entryType: { type: 'string', enum: ['memo', 'trpg', 'all'] },
 		status: { type: 'string', enum: ['want', 'planned', 'ongoing', 'done', 'canceled'] },
 		calendarId: { type: 'string', format: 'misskey:id' },
 		system: { type: 'string', maxLength: 128 },
@@ -61,6 +62,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			return await this.moonArchiveService.listSessions({
 				ownerId,
 				viewer: me,
+				entryType: ps.entryType,
 				status: ps.status,
 				calendarId: ps.calendarId,
 				system: ps.system,

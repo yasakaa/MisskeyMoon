@@ -29,6 +29,7 @@ describe('moon-calendar-export utilities', () => {
 				{
 					uid: 'sc-1@example.test',
 					summary: '[CoC6] テスト,シナリオ;第1夜',
+					location: 'https://ccfolia.com/rooms/abc123',
 					description: 'ライン1\nライン2',
 					url: 'https://example.test/moon/sessions/s1',
 					startAt: new Date('2026-12-10T12:00:00Z'),
@@ -59,6 +60,7 @@ describe('moon-calendar-export utilities', () => {
 		expect(ics).toContain('BEGIN:VCALENDAR');
 		expect(ics).toContain('X-WR-CALNAME:卓予定\\;メイン\\,2026');
 		expect(ics).toContain('SUMMARY:[CoC6] テスト\\,シナリオ\\;第1夜');
+		expect(ics).toContain('LOCATION:https://ccfolia.com/rooms/abc123');
 		expect(ics).toContain('DESCRIPTION:ライン1\\nライン2');
 		expect(ics).toContain('DTSTART:20261210T120000Z');
 		expect(ics).toContain('DTEND:20261210T150000Z');
@@ -118,9 +120,12 @@ describe('moon-calendar-export utilities', () => {
 				owner: null,
 				calendarId: null,
 				calendarVisibility: null,
+				entryType: 'trpg',
 				visibility: 'public',
 				effectiveVisibility: 'public',
 				status: 'done',
+				location: null,
+				isRecurring: false,
 				system: 'CoC6',
 				playStyle: 'voice',
 				participationRole: 'pl',

@@ -124,6 +124,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 								:style="ev.color ? { borderLeftColor: ev.color } : undefined"
 							>
 								<i v-if="ev.calendarVisibility === 'private'" class="ti ti-lock"></i>
+								<i :class="ev.entryType === 'trpg' ? 'ti ti-dice-5' : 'ti ti-note'"></i>
+								<i v-if="ev.isRecurring" class="ti ti-repeat"></i>
 								<span v-if="!ev.allDay && ev.kind === 'schedule'" :class="$style.pillTime">{{ formatShortTime(ev.startAt) }}</span>
 								<span>{{ ev.scenarioTitle }}</span>
 							</div>
@@ -168,6 +170,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<span :class="$style.colorDot" :style="{ background: ev.color || 'var(--MI_THEME-accent)' }"></span>
 							<div>
 								<MkA :to="`/moon/sessions/${ev.sessionId}`" class="_link" style="font-weight: 700;">
+									<i :class="ev.entryType === 'trpg' ? 'ti ti-dice-5' : 'ti ti-note'"></i>
+									<i v-if="ev.isRecurring" class="ti ti-repeat"></i>
 									{{ ev.system ? `[${ev.system}] ` : '' }}{{ ev.scenarioTitle }}{{ ev.label ? ` (${ev.label})` : '' }}
 								</MkA>
 								<div :class="$style.detailSub">
@@ -175,6 +179,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 									<span v-if="ev.calendarName"> / <i v-if="ev.calendarVisibility === 'private'" class="ti ti-lock"></i>{{ ev.calendarName }}</span>
 									<span v-if="ev.kp"> / KP: {{ ev.kp }}</span>
 									<span v-if="ev.kind === 'played'" :class="$style.kindBadge">{{ i18n.ts._moonArchive.statusDone }}</span>
+								</div>
+								<div v-if="ev.location" :class="$style.locationLine">
+									<i class="ti ti-map-pin"></i>
+									<a v-if="isHttpUrl(ev.location)" :href="ev.location" target="_blank" rel="noopener noreferrer" class="_link">{{ ev.location }}</a>
+									<span v-else>{{ ev.location }}</span>
 								</div>
 								<div v-if="ev.kpUser || ev.participants.length > 0" :class="$style.attendeeChips">
 									<MkA v-if="ev.kpUser" :to="fediUserProfilePath(ev.kpUser)" :class="$style.attendeeChip">
@@ -228,6 +237,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</div>
 					<div :class="$style.agendaBody">
 						<MkA :to="`/moon/sessions/${ev.sessionId}`" class="_link" :class="$style.agendaTitle">
+							<i :class="ev.entryType === 'trpg' ? 'ti ti-dice-5' : 'ti ti-note'"></i>
+							<i v-if="ev.isRecurring" class="ti ti-repeat"></i>
 							{{ ev.system ? `[${ev.system}] ` : '' }}{{ ev.scenarioTitle }}{{ ev.label ? ` (${ev.label})` : '' }}
 						</MkA>
 						<div :class="$style.detailSub">
@@ -238,6 +249,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<span v-if="ev.remindMinutesBefore.length > 0">
 								<i class="ti ti-bell"></i> {{ i18n.ts._moonArchive.reminderEnabled }}
 							</span>
+						</div>
+						<div v-if="ev.location" :class="$style.locationLine">
+							<i class="ti ti-map-pin"></i>
+							<a v-if="isHttpUrl(ev.location)" :href="ev.location" target="_blank" rel="noopener noreferrer" class="_link">{{ ev.location }}</a>
+							<span v-else>{{ ev.location }}</span>
 						</div>
 						<div v-if="ev.kpUser || ev.participants.length > 0" :class="$style.attendeeChips">
 							<MkA v-if="ev.kpUser" :to="fediUserProfilePath(ev.kpUser)" :class="$style.attendeeChip">
@@ -273,49 +289,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 		</div>
 
-		<!-- TAB 3: Want-to-play / Unplayed Backlog -->
-		<div v-else-if="tab === 'want'" class="_gaps_m">
-			<div v-if="loadingWant" :class="$style.centerBox">
-				<MkLoading/>
-			</div>
-			<div v-else-if="wantSessions.length === 0" class="_panel" :class="$style.emptyPanel">
-				{{ i18n.ts._moonArchive.noWantSessions }}
-			</div>
-			<div v-else :class="$style.wantGrid">
-				<div v-for="s in wantSessions" :key="s.id" class="_panel" :class="$style.wantCard">
-					<div :class="$style.wantHeader">
-						<MkA :to="`/moon/sessions/${s.id}`" class="_link" :class="$style.agendaTitle">
-							{{ s.scenarioTitle }}
-						</MkA>
-						<span v-if="s.system" :class="$style.sysBadge">{{ s.system }}</span>
-					</div>
-					<div v-if="s.comment" :class="$style.wantComment">{{ s.comment }}</div>
-					<div v-if="s.tags.length > 0" :class="$style.tagRow">
-						<span v-for="t in s.tags" :key="t.id" :class="$style.miniTag">#{{ t.name }}</span>
-					</div>
-					<div v-if="s.externalUrls.length > 0" :class="$style.tagRow">
-						<a
-							v-for="(u, idx) in s.externalUrls"
-							:key="idx"
-							:href="u.url"
-							target="_blank"
-							rel="noopener noreferrer"
-							class="_link"
-							style="font-size: 0.82em;"
-						>
-							<i class="ti ti-external-link"></i> {{ u.label || u.url }}
-						</a>
-					</div>
-					<div v-if="isOwnArchive" :class="$style.wantFooter">
-						<MkButton inline primary @click="openSessionEditor(s)">
-							<i class="ti ti-calendar-plus"></i> {{ i18n.ts._moonArchive.planThisSession }}
-						</MkButton>
-					</div>
-				</div>
-			</div>
-		</div>
-
-		<!-- TAB 4: Calendars, iCal (.ics) Sync & Bulk Export (Owner only) -->
+		<!-- TAB 3: Calendars, iCal (.ics) Sync & Bulk Export (Owner only) -->
 		<div v-else-if="tab === 'manage' && isOwnArchive" class="_gaps_m">
 			<!-- Calendars & iCal Subscriptions -->
 			<div class="_panel" :class="$style.managePanel">
@@ -428,7 +402,7 @@ import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
 import { useMkSelect } from '@/composables/use-mkselect.js';
-import { buildGoogleCalendarSubscribeUrl, buildGoogleCalendarUrl, fediUserProfilePath } from './types.js';
+import { buildGoogleCalendarSubscribeUrl, buildGoogleCalendarUrl, fediUserProfilePath, isHttpUrl } from './types.js';
 import type {
 	MoonArchiveVisibility,
 	MoonCalendarBirthdayEvent,
@@ -451,7 +425,7 @@ const isOwnArchive = computed(() => {
 	return $i != null && $i.username.toLowerCase() === props.username.toLowerCase();
 });
 
-const tab = ref<'month' | 'upcoming' | 'want' | 'manage'>('month');
+const tab = ref<'month' | 'upcoming' | 'manage'>('month');
 
 const now = new Date();
 const currentYear = ref(now.getFullYear());
@@ -461,12 +435,10 @@ const selectedDateKey = ref(toDateKey(now));
 
 const loadingMonth = ref(false);
 const loadingUpcoming = ref(false);
-const loadingWant = ref(false);
 
 const monthSchedules = ref<MoonCalendarScheduleEvent[]>([]);
 const monthBirthdays = ref<MoonCalendarBirthdayEvent[]>([]);
 const upcomingEvents = ref<MoonCalendarScheduleEvent[]>([]);
-const wantSessions = ref<MoonPackedSession[]>([]);
 
 const calendars = ref<MoonPackedCalendar[]>([]);
 const tags = ref<MoonPackedTag[]>([]);
@@ -644,6 +616,7 @@ function googleCalUrl(ev: MoonCalendarScheduleEvent): string {
 		startAt: ev.startAt,
 		endAt: ev.endAt,
 		allDay: ev.allDay,
+		location: ev.location,
 		details: `${window.location.origin}/moon/sessions/${ev.sessionId}`,
 	});
 }
@@ -736,20 +709,6 @@ async function fetchUpcomingEvents() {
 	}
 }
 
-async function fetchWantSessions() {
-	loadingWant.value = true;
-	try {
-		const params: Record<string, any> = {
-			status: 'want',
-			limit: 200,
-		};
-		if (props.username) params.username = props.username;
-		wantSessions.value = await (misskeyApi as any)('moon/archive/sessions/list', params) as MoonPackedSession[];
-	} finally {
-		loadingWant.value = false;
-	}
-}
-
 async function fetchMetaData() {
 	const target = props.username ? { username: props.username } : {};
 	const calPromise = (misskeyApi as any)('moon/archive/calendars/list', target) as Promise<MoonPackedCalendar[]>;
@@ -787,7 +746,7 @@ async function openSessionEditor(session: MoonPackedSession | null, prefillDate?
 		},
 		{
 			saved: async () => {
-				await Promise.all([fetchMonthEvents(), fetchUpcomingEvents(), fetchWantSessions()]);
+				await Promise.all([fetchMonthEvents(), fetchUpcomingEvents()]);
 			},
 			closed: () => dispose(),
 		},
@@ -879,7 +838,6 @@ watch([currentYear, currentMonth, showBirthdays], () => {
 
 watch(tab, (next) => {
 	if (next === 'upcoming') fetchUpcomingEvents();
-	if (next === 'want') fetchWantSessions();
 });
 
 onMounted(async () => {
@@ -896,7 +854,6 @@ const headerActions = computed(() => isOwnArchive.value ? [{
 const headerTabs = computed(() => [
 	{ key: 'month', title: i18n.ts._moonArchive.calendarTabMonth, icon: 'ti ti-calendar-month' },
 	{ key: 'upcoming', title: i18n.ts._moonArchive.calendarTabUpcoming, icon: 'ti ti-clock' },
-	{ key: 'want', title: i18n.ts._moonArchive.calendarTabWant, icon: 'ti ti-bookmark' },
 	...(isOwnArchive.value ? [{ key: 'manage', title: i18n.ts._moonArchive.calendarTabManage, icon: 'ti ti-settings' }] : []),
 ]);
 
@@ -1446,5 +1403,15 @@ definePage(() => ({
 	opacity: 1;
 	border-color: var(--MI_THEME-accent);
 	background: var(--MI_THEME-accentedBg);
+}
+
+.locationLine {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	font-size: 0.8em;
+	opacity: 0.85;
+	margin-top: 3px;
+	word-break: break-all;
 }
 </style>

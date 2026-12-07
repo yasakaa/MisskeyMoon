@@ -22,6 +22,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</button>
 
 			<div :class="$style.badges">
+				<span :class="$style.badgeType">
+					<i :class="session.entryType === 'trpg' ? 'ti ti-dice-5' : 'ti ti-note'"></i>
+					{{ session.entryType === 'trpg' ? i18n.ts._moonArchive.entryTypeTrpg : i18n.ts._moonArchive.entryTypeMemo }}
+				</span>
+				<span v-if="session.isRecurring" :class="$style.badge">
+					<i class="ti ti-repeat"></i> {{ i18n.ts._moonArchive.recurringBadge }}
+				</span>
 				<span v-if="session.system" :class="$style.badgeSystem">{{ session.system }}</span>
 				<span v-if="session.playStyle" :class="$style.badgeStyle">{{ playStyleLabel(session.playStyle) }}</span>
 				<span v-if="session.participationRole" :class="$style.badgeRole">{{ participationRoleLabel(session.participationRole) }}</span>
@@ -32,13 +39,58 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</span>
 			</div>
 
-			<h2 :class="$style.title">「{{ session.scenarioTitle }}」</h2>
+			<h2 :class="$style.title">{{ session.entryType === 'trpg' ? `「${session.scenarioTitle}」` : session.scenarioTitle }}</h2>
 
 			<div :class="$style.metaLine">
 				<span><i class="ti ti-clock"></i> {{ formatMoonSessionDateRange(session) }}</span>
-				<MkA v-if="session.owner" :to="`/@${session.owner.username}/sessions`" class="_link">
+				<MkA v-if="session.owner" :to="session.entryType === 'memo' ? `/@${session.owner.username}/calendar` : `/@${session.owner.username}/sessions`" class="_link">
 					<i class="ti ti-user"></i> {{ session.owner.name || `@${session.owner.username}` }}
 				</MkA>
+			</div>
+
+			<div v-if="session.location" :class="$style.locationBox">
+				<i class="ti ti-map-pin"></i>
+				<a v-if="isHttpUrl(session.location)" :href="session.location" target="_blank" rel="noopener noreferrer" class="_link">
+					{{ session.location }}
+				</a>
+				<span v-else>{{ session.location }}</span>
+			</div>
+
+			<div v-if="isOwner && (session.schedules.length > 0 || session.status === 'planned' || session.status === 'ongoing' || session.status === 'canceled')" :class="$style.ownerQuickBar">
+				<MkButton
+					v-if="session.entryType === 'trpg' && (session.status === 'planned' || session.status === 'ongoing')"
+					inline
+					primary
+					:disabled="updatingStatus"
+					@click="openFinishTrpgReport"
+				>
+					<i class="ti ti-notebook"></i> {{ i18n.ts._moonArchive.finishTrpgReportBtn }}
+				</MkButton>
+				<MkButton
+					v-if="session.status !== 'done' && session.status !== 'want'"
+					inline
+					:disabled="updatingStatus"
+					@click="setQuickStatus('done')"
+				>
+					<i class="ti ti-check"></i> {{ i18n.ts._moonArchive.markEventDone }}
+				</MkButton>
+				<MkButton
+					v-if="session.status !== 'canceled'"
+					inline
+					danger
+					:disabled="updatingStatus"
+					@click="setQuickStatus('canceled')"
+				>
+					<i class="ti ti-ban"></i> {{ i18n.ts._moonArchive.markEventCanceled }}
+				</MkButton>
+				<MkButton
+					v-if="session.status === 'canceled' || session.status === 'done'"
+					inline
+					:disabled="updatingStatus"
+					@click="setQuickStatus('planned')"
+				>
+					<i class="ti ti-calendar-event"></i> {{ i18n.ts._moonArchive.restoreEventPlanned }}
+				</MkButton>
 			</div>
 
 			<div v-if="session.schedules.length > 0" :class="$style.metaLine">
@@ -115,7 +167,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 
 			<div v-if="session.outcome" :class="$style.outcome">{{ session.outcome }}</div>
-			<div v-if="session.quote" :class="$style.highlight">{{ session.quote }}</div>
 			<MoonRichText v-if="session.comment" :text="session.comment"/>
 
 			<div v-if="session.detailFiles.length > 0" :class="$style.detailGallerySection">
@@ -178,11 +229,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<MkA v-if="session.noteId" :to="`/notes/${session.noteId}`" class="_link">
 						<i class="ti ti-note"></i> {{ i18n.ts._moonArchive.openLinkedNote }}
 					</MkA>
-					<MkA v-if="session.owner && !isOwner" :to="`/@${session.owner.username}/sessions`" class="_link">
-						<i class="ti ti-list"></i> {{ i18n.ts._moonArchive.viewUserArchive }}
+					<MkA v-if="session.owner && !isOwner" :to="session.entryType === 'memo' ? `/@${session.owner.username}/calendar` : `/@${session.owner.username}/sessions`" class="_link">
+						<i class="ti ti-list"></i> {{ session.entryType === 'memo' ? i18n.ts._moonArchive.calendarTitle : i18n.ts._moonArchive.viewUserArchive }}
 					</MkA>
-					<MkA v-else to="/moon/sessions" class="_link">
-						<i class="ti ti-arrow-left"></i> {{ i18n.ts._moonArchive.backToList }}
+					<MkA v-else :to="session.entryType === 'memo' ? '/moon/calendar' : '/moon/sessions'" class="_link">
+						<i class="ti ti-arrow-left"></i> {{ session.entryType === 'memo' ? i18n.ts._moonArchive.backToCalendar : i18n.ts._moonArchive.backToList }}
 					</MkA>
 				</div>
 			</div>
@@ -195,6 +246,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { computed, onMounted, ref } from 'vue';
 import type * as Misskey from 'misskey-js';
+import MkButton from '@/components/MkButton.vue';
 import MkFolder from '@/components/MkFolder.vue';
 import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
@@ -203,7 +255,7 @@ import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
 import MoonRichText from './MoonRichText.vue';
 import MoonImageLightbox from './MoonImageLightbox.vue';
-import { buildGoogleCalendarUrl, fediUserProfilePath, formatMoonSessionDateRange } from './types.js';
+import { buildGoogleCalendarUrl, fediUserProfilePath, formatMoonSessionDateRange, isHttpUrl } from './types.js';
 import type {
 	MoonArchiveVisibility,
 	MoonPackedCalendar,
@@ -223,6 +275,7 @@ const props = defineProps<{
 }>();
 
 const loading = ref(true);
+const updatingStatus = ref(false);
 const session = ref<MoonPackedSession | null>(null);
 const revealedFileIds = ref<Set<string>>(new Set());
 const lightboxOpen = ref(false);
@@ -278,6 +331,7 @@ function googleCalUrl(s: MoonPackedSession, sc: MoonPackedSchedule): string {
 		startAt: sc.startAt,
 		endAt: sc.endAt,
 		allDay: sc.allDay,
+		location: s.location,
 		details: `${window.location.origin}/moon/sessions/${s.id}`,
 	});
 }
@@ -345,7 +399,7 @@ async function fetchSession() {
 	}
 }
 
-async function openEdit() {
+async function openEditWithOpts(extraProps: Record<string, any> = {}) {
 	if (!session.value || !isOwner.value) return;
 	const [tags, calendars, templates, clips, characters] = await Promise.all([
 		(misskeyApi as any)('moon/archive/tags/list', {}) as Promise<MoonPackedTag[]>,
@@ -361,12 +415,38 @@ async function openEdit() {
 		templates,
 		clips,
 		characters,
+		calendarMode: session.value.entryType === 'memo',
+		...extraProps,
 	}, {
 		saved: (updated: MoonPackedSession) => {
 			session.value = updated;
 		},
 		closed: () => dispose(),
 	});
+}
+
+async function openEdit() {
+	await openEditWithOpts();
+}
+
+async function openFinishTrpgReport() {
+	await openEditWithOpts({ calendarMode: false, finishReportMode: true });
+}
+
+async function setQuickStatus(nextStatus: MoonSessionStatus) {
+	if (!session.value || !isOwner.value) return;
+	updatingStatus.value = true;
+	try {
+		session.value = await (misskeyApi as any)('moon/archive/sessions/update', {
+			id: session.value.id,
+			status: nextStatus,
+		}) as MoonPackedSession;
+		os.success();
+	} catch (err: any) {
+		await os.alert({ type: 'error', text: err?.message ?? String(err) });
+	} finally {
+		updatingStatus.value = false;
+	}
 }
 
 async function shareSessionLink() {
@@ -455,11 +535,39 @@ definePage(() => ({
 	flex-wrap: wrap;
 }
 
-.badge, .visBadge, .badgeSystem, .badgeStyle, .badgeRole {
+.badge, .visBadge, .badgeSystem, .badgeStyle, .badgeRole, .badgeType {
 	font-size: 0.8em;
 	padding: 2px 10px;
 	border-radius: 999px;
 	background: var(--MI_THEME-accentedBg);
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.badgeType {
+	font-weight: 700;
+}
+
+.locationBox {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 7px 12px;
+	border-radius: 8px;
+	background: var(--MI_THEME-bg);
+	font-size: 0.9em;
+	word-break: break-all;
+}
+
+.ownerQuickBar {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+	padding: 8px 10px;
+	border-radius: 10px;
+	background: var(--MI_THEME-bg);
 }
 
 .badgeSystem {

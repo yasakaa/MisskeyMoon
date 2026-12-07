@@ -23,6 +23,7 @@ import {
 	MoonSession,
 	type MoonExternalUrl,
 	type MoonLinkedFediUser,
+	type MoonSessionEntryType,
 	type MoonSessionParticipant,
 	type MoonSessionParticipationRole,
 	type MoonSessionPlayStyle,
@@ -227,9 +228,12 @@ export type MoonPackedSession = {
 	owner: MoonPackedSessionOwner | null;
 	calendarId: string | null;
 	calendarVisibility: MoonArchiveVisibility | null;
+	entryType: MoonSessionEntryType;
 	visibility: MoonArchiveVisibility;
 	effectiveVisibility: MoonArchiveVisibility;
 	status: MoonSessionStatus;
+	location: string | null;
+	isRecurring: boolean;
 	system: string;
 	playStyle: MoonSessionPlayStyle;
 	participationRole: MoonSessionParticipationRole;
@@ -435,7 +439,7 @@ export class MoonArchiveService {
 			}
 			const offsets = [...new Set((item.remindMinutesBefore ?? [])
 				.filter(n => Number.isInteger(n) && n >= 0 && n <= 60 * 24 * 14))]
-				.slice(0, 5);
+				.slice(0, 8);
 			rows.push(Object.assign(new MoonSessionSchedule(), {
 				id: this.idService.gen(),
 				sessionId,
@@ -842,9 +846,12 @@ export class MoonArchiveService {
 				owner: ownerMap.get(s.userId) ?? null,
 				calendarId: s.calendarId,
 				calendarVisibility: cal?.visibility ?? null,
+				entryType: s.entryType ?? 'trpg',
 				visibility: s.visibility,
 				effectiveVisibility,
 				status: s.status,
+				location: s.location ?? null,
+				isRecurring: Boolean(s.isRecurring),
 				system: s.system,
 				playStyle: s.playStyle ?? '',
 				participationRole: s.participationRole ?? '',
@@ -926,6 +933,7 @@ export class MoonArchiveService {
 	public async listSessions(opts: {
 		ownerId: string;
 		viewer: MiUser | null | undefined;
+		entryType?: MoonSessionEntryType | 'all';
 		status?: MoonSessionStatus;
 		calendarId?: string;
 		system?: string;
@@ -975,6 +983,9 @@ export class MoonArchiveService {
 			}
 		}
 
+		if (opts.entryType !== 'all') {
+			qb.andWhere('s."entryType" = :entryType', { entryType: opts.entryType ?? 'trpg' });
+		}
 		if (opts.status) qb.andWhere('s.status = :status', { status: opts.status });
 		if (opts.calendarId) qb.andWhere('s."calendarId" = :calendarId', { calendarId: opts.calendarId });
 		if (opts.system?.trim()) qb.andWhere('s.system ILIKE :system', { system: `%${opts.system.trim().replace(/[\\%_]/g, '\\$&')}%` });
@@ -1013,8 +1024,11 @@ export class MoonArchiveService {
 
 	public async createSession(me: MiLocalUser, input: {
 		calendarId?: string | null;
+		entryType?: MoonSessionEntryType;
 		visibility?: MoonArchiveVisibility;
 		status?: MoonSessionStatus;
+		location?: string | null;
+		isRecurring?: boolean;
 		system?: string;
 		playStyle?: MoonSessionPlayStyle;
 		participationRole?: MoonSessionParticipationRole;
@@ -1072,8 +1086,11 @@ export class MoonArchiveService {
 			id: sessionId,
 			userId: me.id,
 			calendarId: calendar?.id ?? null,
+			entryType: input.entryType === 'memo' ? 'memo' : 'trpg',
 			visibility: resolveEffectiveVisibility(input.visibility ?? calendar?.visibility ?? 'public', calendar?.visibility ?? null),
 			status: input.status ?? (scheduleRows.length > 0 ? 'planned' : 'done'),
+			location: input.location?.trim().slice(0, 512) || null,
+			isRecurring: Boolean(input.isRecurring),
 			system: (input.system ?? '').trim().slice(0, 128),
 			playStyle: input.playStyle ?? '',
 			participationRole: input.participationRole ?? '',
@@ -1124,8 +1141,11 @@ export class MoonArchiveService {
 	public async updateSession(me: MiLocalUser, input: {
 		id: string;
 		calendarId?: string | null;
+		entryType?: MoonSessionEntryType;
 		visibility?: MoonArchiveVisibility;
 		status?: MoonSessionStatus;
+		location?: string | null;
+		isRecurring?: boolean;
 		system?: string;
 		playStyle?: MoonSessionPlayStyle;
 		participationRole?: MoonSessionParticipationRole;
@@ -1168,7 +1188,10 @@ export class MoonArchiveService {
 		}
 		if (input.visibility !== undefined) session.visibility = input.visibility;
 		session.visibility = resolveEffectiveVisibility(session.visibility, resolvedCalendar?.visibility ?? null);
+		if (input.entryType !== undefined) session.entryType = input.entryType === 'memo' ? 'memo' : 'trpg';
 		if (input.status !== undefined) session.status = input.status;
+		if (input.location !== undefined) session.location = input.location?.trim().slice(0, 512) || null;
+		if (input.isRecurring !== undefined) session.isRecurring = Boolean(input.isRecurring);
 		if (input.system !== undefined) session.system = input.system.trim().slice(0, 128);
 		if (input.playStyle !== undefined) session.playStyle = input.playStyle;
 		if (input.participationRole !== undefined) session.participationRole = input.participationRole;
@@ -1832,6 +1855,7 @@ export class MoonArchiveService {
 			this.listSessions({
 				ownerId: opts.ownerId,
 				viewer: opts.viewer,
+				entryType: 'all',
 				tagId: tag.id,
 				sort: 'played_desc',
 				limit: 200,

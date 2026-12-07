@@ -11,6 +11,8 @@ import { MiNote } from '@/models/Note.js';
 import { MiClip } from '@/models/Clip.js';
 import { MoonCalendar, type MoonArchiveVisibility } from './MoonCalendar.js';
 
+export type MoonSessionEntryType = 'memo' | 'trpg';
+
 export type MoonSessionStatus = 'want' | 'planned' | 'ongoing' | 'done' | 'canceled';
 
 export type MoonSessionPlayStyle = '' | 'voice' | 'semi_text' | 'text' | 'offline' | 'other';
@@ -60,9 +62,18 @@ export class MoonSession {
 	@Column('varchar', { length: 16, default: 'local' })
 	public visibility: MoonArchiveVisibility;
 
+	@Column('varchar', { length: 16, default: 'trpg' })
+	public entryType: MoonSessionEntryType;
+
 	@Index('IDX_moon_session_status')
 	@Column('varchar', { length: 16, default: 'done' })
 	public status: MoonSessionStatus;
+
+	@Column('varchar', { length: 512, nullable: true })
+	public location: string | null;
+
+	@Column('boolean', { default: false })
+	public isRecurring: boolean;
 
 	@Column('varchar', { length: 128, default: '' })
 	public system: string;

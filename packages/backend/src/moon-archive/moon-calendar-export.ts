@@ -8,6 +8,7 @@ import type { MoonPackedCharacter, MoonPackedSession } from './MoonArchiveServic
 export type MoonIcsScheduleItem = {
 	uid: string;
 	summary: string;
+	location?: string | null;
 	description?: string | null;
 	url?: string | null;
 	startAt: Date;
@@ -124,6 +125,9 @@ export function buildIcsCalendar(opts: {
 			lines.push(`DTEND:${formatIcsUtcTimestamp(endAt)}`);
 		}
 		lines.push(`SUMMARY:${escapeIcsText(ev.summary)}`);
+		if (ev.location?.trim()) {
+			lines.push(`LOCATION:${escapeIcsText(ev.location.trim())}`);
+		}
 		if (ev.description?.trim()) {
 			lines.push(`DESCRIPTION:${escapeIcsText(ev.description.trim())}`);
 		}

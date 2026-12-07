@@ -14721,7 +14721,7 @@ export interface Locale extends ILocale {
          */
         "driveCleanerBulkDone": ParameterizedString<"done" | "saved">;
         /**
-         * TRPGカレンダー
+         * カレンダー
          */
         "calendarTitle": string;
         /**
@@ -14733,7 +14733,7 @@ export interface Locale extends ILocale {
          */
         "calendarTabUpcoming": string;
         /**
-         * 行きたい / 未通過
+         * やりたいことリスト
          */
         "calendarTabWant": string;
         /**
@@ -14773,7 +14773,7 @@ export interface Locale extends ILocale {
          */
         "copyPublicCalendarUrl": string;
         /**
-         * 今後の卓予定はまだありません。
+         * 今後の予定はまだありません。
          */
         "noUpcomingSchedules": string;
         /**
@@ -14932,5 +14932,217 @@ export interface Locale extends ILocale {
          * 未分類
          */
         "calendarUnassigned": string;
+        /**
+         * TRPG 用として登録する（卓報告と連動）
+         */
+        "calendarTrpgToggleLabel": string;
+        /**
+         * TRPG用の入力項目（カバー画像・予定詳細・参加PC紐づけ等）を表示し、卓報告一覧とも連動します。
+         */
+        "calendarTrpgToggleOnCaption": string;
+        /**
+         * 通常メモモードです（卓報告一覧には混ざらず、カレンダー予定として軽快に管理できます）。
+         */
+        "calendarTrpgToggleOffCaption": string;
+        /**
+         * 日時・通知設定
+         */
+        "scheduleDateTimeSection": string;
+        /**
+         * 複数日程
+         */
+        "multiScheduleToggle": string;
+        /**
+         * 繰り返し
+         */
+        "recurringToggle": string;
+        /**
+         * 初回の開始日時
+         */
+        "recurrenceFirstStart": string;
+        /**
+         * 繰り返し間隔
+         */
+        "recurrenceFreqLabel": string;
+        /**
+         * 毎日
+         */
+        "recurrenceDaily": string;
+        /**
+         * 毎週
+         */
+        "recurrenceWeekly": string;
+        /**
+         * 隔週（2週間ごと）
+         */
+        "recurrenceBiweekly": string;
+        /**
+         * 毎月
+         */
+        "recurrenceMonthly": string;
+        /**
+         * 終了条件
+         */
+        "recurrenceEndCondition": string;
+        /**
+         * 回数で指定
+         */
+        "recurrenceByCount": string;
+        /**
+         * 終了日で指定
+         */
+        "recurrenceByUntil": string;
+        /**
+         * 回数（2〜100）
+         */
+        "recurrenceCountLabel": string;
+        /**
+         * 終了日
+         */
+        "recurrenceUntilLabel": string;
+        /**
+         * 計 {count} 件の予定を作成
+         */
+        "recurrencePreviewSummary": ParameterizedString<"count">;
+        /**
+         * 通知タイミング（複数選択可）
+         */
+        "reminderSettingsLabel": string;
+        /**
+         * 通知なしにする
+         */
+        "reminderNone": string;
+        /**
+         * 開始時
+         */
+        "remindAtStart": string;
+        /**
+         * 15分前
+         */
+        "remind15mBefore": string;
+        /**
+         * 30分前
+         */
+        "remind30mBefore": string;
+        /**
+         * 3時間前
+         */
+        "remind3hBefore": string;
+        /**
+         * 1週間前
+         */
+        "remind1wBefore": string;
+        /**
+         * 予定タイトル
+         */
+        "memoEventTitle": string;
+        /**
+         * 場所 / 部屋URL（任意）
+         */
+        "locationLabel": string;
+        /**
+         * 例: 会議URL / 会場名 / 地図URL
+         */
+        "locationMemoPlaceholder": string;
+        /**
+         * 例: ココフォリア部屋URL / Discordリンク
+         */
+        "locationTrpgPlaceholder": string;
+        /**
+         * 自由記入欄 / MEMO（Markdown・MFM対応）
+         */
+        "freeMemoField": string;
+        /**
+         * 持ち物・URL・メモなどを自由に記入できます（Markdown・MFM・カスタム絵文字対応）
+         */
+        "freeMemoPlaceholder": string;
+        /**
+         * 参加者
+         */
+        "attendeesLabel": string;
+        /**
+         * 参加者名
+         */
+        "attendeeNamePlaceholder": string;
+        /**
+         * 役割・メモ（任意）
+         */
+        "attendeeRolePlaceholder": string;
+        /**
+         * その他の設定（外部リンク・タグ等）
+         */
+        "extraOptionsSection": string;
+        /**
+         * 予定詳細（形式・参加区分・参加者情報・結果）
+         */
+        "trpgDetailsToggle": string;
+        /**
+         * 参加者情報（KP / SKP / PC・PL / 参加PC）
+         */
+        "trpgParticipantsGroup": string;
+        /**
+         * 日時を入力してください。
+         */
+        "scheduleDateRequired": string;
+        /**
+         * 通常メモ
+         */
+        "entryTypeMemo": string;
+        /**
+         * TRPG
+         */
+        "entryTypeTrpg": string;
+        /**
+         * 繰り返し
+         */
+        "recurringBadge": string;
+        /**
+         * 卓報告として記録を仕上げる
+         */
+        "finishTrpgReportTitle": string;
+        /**
+         * 卓報告として記録を仕上げる
+         */
+        "finishTrpgReportBtn": string;
+        /**
+         * 実施済みにする
+         */
+        "markEventDone": string;
+        /**
+         * この予定を中止にする
+         */
+        "markEventCanceled": string;
+        /**
+         * 予定に戻す
+         */
+        "restoreEventPlanned": string;
+        /**
+         * カレンダーへ戻る
+         */
+        "backToCalendar": string;
+        /**
+         * やりたいことリスト
+         */
+        "wantListTab": string;
+        /**
+         * 日程未定の行きたいシナリオをここにメモしておき、日程が決まったら「カレンダーに予定として昇格」でカレンダーへ登録できます。
+         */
+        "wantListHint": string;
+        /**
+         * やりたいシナリオを追加
+         */
+        "addWantScenario": string;
+        /**
+         * カレンダーに予定として昇格
+         */
+        "promoteToCalendarTitle": string;
+        /**
+         * カレンダーに予定として昇格
+         */
+        "promoteToCalendarBtn": string;
+        /**
+         * 予定としてカレンダーへ登録
+         */
+        "promoteToCalendarConfirm": string;
     };
 }

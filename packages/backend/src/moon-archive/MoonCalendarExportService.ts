@@ -16,7 +16,7 @@ import { MiDriveFile } from '@/models/DriveFile.js';
 import type { MiLocalUser, MiUser } from '@/models/User.js';
 import { MoonCalendar, type MoonArchiveVisibility } from '@/models/moon-archive/MoonCalendar.js';
 import { MoonCharacter } from '@/models/moon-archive/MoonCharacter.js';
-import { MoonSession, type MoonLinkedFediUser, type MoonSessionParticipant } from '@/models/moon-archive/MoonSession.js';
+import { MoonSession, type MoonLinkedFediUser, type MoonSessionEntryType, type MoonSessionParticipant } from '@/models/moon-archive/MoonSession.js';
 import { MoonSessionSchedule } from '@/models/moon-archive/MoonSessionSchedule.js';
 import { MoonArchiveService, type MoonPackedCalendar } from './MoonArchiveService.js';
 import { canViewMoonArchiveVisibility, resolveEffectiveVisibility } from './moon-archive-formatter.js';
@@ -36,9 +36,12 @@ export type MoonCalendarScheduleEvent = {
 	id: string;
 	scheduleId: string | null;
 	sessionId: string;
+	entryType: MoonSessionEntryType;
 	scenarioTitle: string;
 	system: string;
 	status: string;
+	location: string | null;
+	isRecurring: boolean;
 	label: string | null;
 	startAt: string;
 	endAt: string | null;
@@ -125,7 +128,7 @@ export class MoonCalendarExportService {
 			.andWhere('s."playedAt" IS NOT NULL')
 			.andWhere('s."playedAt" >= :start', { start: startDate })
 			.andWhere('s."playedAt" <= :end', { end: clampedEnd })
-			.andWhere('s.status != :canceled', { canceled: 'canceled' })
+			.andWhere('s.status NOT IN (:...excluded)', { excluded: ['canceled', 'want'] })
 			.andWhere('NOT EXISTS (SELECT 1 FROM "moon_session_schedule" sc WHERE sc."sessionId" = s.id)')
 			.orderBy('s."playedAt"', 'ASC')
 			.take(500);
@@ -144,7 +147,7 @@ export class MoonCalendarExportService {
 
 		for (const sc of schedules) {
 			const s = sessionMap.get(sc.sessionId);
-			if (!s || s.status === 'canceled') continue;
+			if (!s || s.status === 'canceled' || s.status === 'want') continue;
 			if (opts.calendarId && s.calendarId !== opts.calendarId) continue;
 			const cal = s.calendarId ? calMap.get(s.calendarId) ?? null : null;
 			const effVis = resolveEffectiveVisibility(s.visibility, cal?.visibility ?? null);
@@ -155,9 +158,12 @@ export class MoonCalendarExportService {
 				id: `sc:${sc.id}`,
 				scheduleId: sc.id,
 				sessionId: s.id,
+				entryType: s.entryType ?? 'trpg',
 				scenarioTitle: s.scenarioTitle,
 				system: s.system,
 				status: s.status,
+				location: s.location ?? null,
+				isRecurring: Boolean(s.isRecurring),
 				label: sc.label,
 				startAt: sc.startAt.toISOString(),
 				endAt: sc.endAt ? sc.endAt.toISOString() : null,
@@ -187,9 +193,12 @@ export class MoonCalendarExportService {
 				id: `pl:${s.id}`,
 				scheduleId: null,
 				sessionId: s.id,
+				entryType: s.entryType ?? 'trpg',
 				scenarioTitle: s.scenarioTitle,
 				system: s.system,
 				status: s.status,
+				location: s.location ?? null,
+				isRecurring: Boolean(s.isRecurring),
 				label: null,
 				startAt: s.playedAt.toISOString(),
 				endAt: s.playedEndAt ? s.playedEndAt.toISOString() : null,
@@ -279,7 +288,7 @@ export class MoonCalendarExportService {
 		const sessions = await this.sessionRepo.createQueryBuilder('s')
 			.where('s."userId" = :userId', { userId: cal.userId })
 			.andWhere('s."calendarId" = :calId', { calId: cal.id })
-			.andWhere('s.status != :canceled', { canceled: 'canceled' })
+			.andWhere('s.status NOT IN (:...excluded)', { excluded: ['canceled', 'want'] })
 			.getMany();
 
 		const sessionIds = sessions.map(s => s.id);
@@ -313,6 +322,7 @@ export class MoonCalendarExportService {
 					icsEvents.push({
 						uid: `moon-sc-${sc.id}@${this.config.host}`,
 						summary: `${prefix}${s.scenarioTitle}${suffix}`,
+						location: s.location,
 						description: descLines.join('\n'),
 						url: `${baseUrl}/moon/sessions/${s.id}`,
 						startAt: sc.startAt,
@@ -326,6 +336,7 @@ export class MoonCalendarExportService {
 				icsEvents.push({
 					uid: `moon-pl-${s.id}@${this.config.host}`,
 					summary: `${prefix}${s.scenarioTitle}`,
+					location: s.location,
 					description: descLines.join('\n'),
 					url: `${baseUrl}/moon/sessions/${s.id}`,
 					startAt: s.playedAt,
@@ -459,7 +470,7 @@ export class MoonCalendarExportService {
 
 			for (const sc of candidates) {
 				const session = sessionMap.get(sc.sessionId);
-				if (!session || session.status === 'canceled') continue;
+				if (!session || session.status === 'canceled' || session.status === 'want') continue;
 
 				const alreadySent = new Set(sc.remindedOffsets ?? []);
 				const dueOffsets: number[] = [];
@@ -485,10 +496,11 @@ export class MoonCalendarExportService {
 				for (const mins of dueOffsets) {
 					const prefix = session.system ? `[${session.system}] ` : '';
 					const labelPart = sc.label ? ` (${sc.label})` : '';
-					const body = `${prefix}${session.scenarioTitle}${labelPart}\n予定: ${timeStr}（${this.formatOffsetLabel(mins)}）`;
+					const locPart = session.location ? `\n場所/URL: ${session.location}` : '';
+					const body = `${prefix}${session.scenarioTitle}${labelPart}\n予定: ${timeStr}（${this.formatOffsetLabel(mins)}）${locPart}`;
 
 					this.notificationService.createNotification(sc.userId, 'app', {
-						customHeader: 'TRPG 卓予定リマインダー',
+						customHeader: session.entryType === 'trpg' ? '🎲 TRPG 予定リマインダー' : '📅 予定リマインダー',
 						customBody: body,
 						customIcon: null,
 						appAccessTokenId: null,

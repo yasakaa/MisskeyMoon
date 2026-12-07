@@ -4,7 +4,100 @@
  */
 
 export type MoonArchiveVisibility = 'public' | 'local' | 'private';
+export type MoonSessionEntryType = 'memo' | 'trpg';
+export type MoonRecurrenceFreq = 'daily' | 'weekly' | 'biweekly' | 'monthly';
 export type MoonSessionStatus = 'want' | 'planned' | 'ongoing' | 'done' | 'canceled';
+
+export const MOON_REMINDER_PRESETS = [
+	{ minutes: 0, i18nKey: 'remindAtStart' },
+	{ minutes: 15, i18nKey: 'remind15mBefore' },
+	{ minutes: 30, i18nKey: 'remind30mBefore' },
+	{ minutes: 60, i18nKey: 'remindOneHourBefore' },
+	{ minutes: 180, i18nKey: 'remind3hBefore' },
+	{ minutes: 1440, i18nKey: 'remindOneDayBefore' },
+	{ minutes: 10080, i18nKey: 'remind1wBefore' },
+] as const;
+
+export function isHttpUrl(raw: string | null | undefined): boolean {
+	if (!raw) return false;
+	const trimmed = raw.trim();
+	return /^https?:\/\/\S+$/i.test(trimmed);
+}
+
+export function expandRecurringLocalSchedules(opts: {
+	startLocal: string;
+	endLocal: string;
+	allDay: boolean;
+	freq: MoonRecurrenceFreq;
+	mode: 'count' | 'until';
+	count: number;
+	untilDate: string;
+}): { label: string; startLocal: string; endLocal: string; allDay: boolean }[] {
+	if (!opts.startLocal.trim()) return [];
+	const pad2 = (n: number) => String(n).padStart(2, '0');
+	const parseLocal = (val: string, allDay: boolean): Date | null => {
+		if (!val.trim()) return null;
+		const d = allDay ? new Date(`${val.slice(0, 10)}T00:00:00`) : new Date(val);
+		return Number.isNaN(d.getTime()) ? null : d;
+	};
+	const fmtLocal = (d: Date, allDay: boolean): string => {
+		const dp = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+		if (allDay) return dp;
+		return `${dp}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+	};
+
+	const baseStart = parseLocal(opts.startLocal, opts.allDay);
+	if (!baseStart) return [];
+	const baseEnd = parseLocal(opts.endLocal, opts.allDay);
+	const durationMs = baseEnd && baseEnd.getTime() >= baseStart.getTime()
+		? baseEnd.getTime() - baseStart.getTime()
+		: null;
+
+	const maxLimit = opts.mode === 'count'
+		? Math.min(Math.max(Math.trunc(opts.count) || 1, 1), 100)
+		: 100;
+	const untilLimit = opts.mode === 'until' && opts.untilDate.trim()
+		? new Date(`${opts.untilDate.slice(0, 10)}T23:59:59`)
+		: null;
+	const validUntil = untilLimit && !Number.isNaN(untilLimit.getTime()) ? untilLimit : null;
+
+	const out: { label: string; startLocal: string; endLocal: string; allDay: boolean }[] = [];
+	const baseDay = baseStart.getDate();
+
+	for (let i = 0; i < maxLimit; i++) {
+		const occ = new Date(baseStart.getTime());
+		if (i > 0) {
+			switch (opts.freq) {
+				case 'daily':
+					occ.setDate(occ.getDate() + i);
+					break;
+				case 'weekly':
+					occ.setDate(occ.getDate() + i * 7);
+					break;
+				case 'biweekly':
+					occ.setDate(occ.getDate() + i * 14);
+					break;
+				case 'monthly': {
+					occ.setDate(1);
+					occ.setMonth(occ.getMonth() + i);
+					const lastDay = new Date(occ.getFullYear(), occ.getMonth() + 1, 0).getDate();
+					occ.setDate(Math.min(baseDay, lastDay));
+					break;
+				}
+			}
+		}
+		if (validUntil && occ.getTime() > validUntil.getTime()) break;
+
+		const occEnd = durationMs != null ? new Date(occ.getTime() + durationMs) : null;
+		out.push({
+			label: '',
+			startLocal: fmtLocal(occ, opts.allDay),
+			endLocal: occEnd ? fmtLocal(occEnd, opts.allDay) : '',
+			allDay: opts.allDay,
+		});
+	}
+	return out;
+}
 export type MoonSessionPlayStyle = '' | 'voice' | 'semi_text' | 'text' | 'offline' | 'other';
 export type MoonSessionParticipationRole = '' | 'pl' | 'gm' | 'skp' | 'spectator';
 export type MoonSessionSortOrder = 'played_desc' | 'played_asc' | 'created_desc' | 'title_asc';
@@ -147,9 +240,12 @@ export type MoonCalendarScheduleEvent = {
 	id: string;
 	scheduleId: string | null;
 	sessionId: string;
+	entryType: MoonSessionEntryType;
 	scenarioTitle: string;
 	system: string;
 	status: MoonSessionStatus;
+	location: string | null;
+	isRecurring: boolean;
 	label: string | null;
 	startAt: string;
 	endAt: string | null;
@@ -192,6 +288,7 @@ export function buildGoogleCalendarUrl(opts: {
 	startAt: string;
 	endAt?: string | null;
 	allDay?: boolean;
+	location?: string | null;
 	details?: string;
 }): string {
 	const pad2 = (n: number) => String(n).padStart(2, '0');
@@ -213,6 +310,10 @@ export function buildGoogleCalendarUrl(opts: {
 				: new Date(start.getTime() + 2 * 60 * 60 * 1000);
 			params.set('dates', `${fmtUtc(start)}/${fmtUtc(end)}`);
 		}
+	}
+
+	if (opts.location?.trim()) {
+		params.set('location', opts.location.trim());
 	}
 
 	if (opts.details?.trim()) {
@@ -306,9 +407,12 @@ export type MoonPackedSession = {
 	owner: MoonPackedSessionOwner | null;
 	calendarId: string | null;
 	calendarVisibility: MoonArchiveVisibility | null;
+	entryType: MoonSessionEntryType;
 	visibility: MoonArchiveVisibility;
 	effectiveVisibility: MoonArchiveVisibility;
 	status: MoonSessionStatus;
+	location: string | null;
+	isRecurring: boolean;
 	system: string;
 	playStyle: MoonSessionPlayStyle;
 	participationRole: MoonSessionParticipationRole;
@@ -361,7 +465,6 @@ export const DEFAULT_MOON_REPORT_TEMPLATE = [
 	'{{kpBlock}}',
 	'{{participantsBlock}}',
 	'{{outcome}}',
-	'{{quoteBlock}}',
 	'{{comment}}',
 	'{{urlsBlock}}',
 	'{{sessionUrl}}',
@@ -376,8 +479,6 @@ export const MOON_TEMPLATE_VARIABLES = [
 	{ token: '{{participantsBlock}}', key: 'varParticipantsBlock' },
 	{ token: '{{participants}}', key: 'varParticipants' },
 	{ token: '{{outcome}}', key: 'varOutcome' },
-	{ token: '{{quoteBlock}}', key: 'varQuoteBlock' },
-	{ token: '{{quote}}', key: 'varQuote' },
 	{ token: '{{comment}}', key: 'varComment' },
 	{ token: '{{urlsBlock}}', key: 'varUrlsBlock' },
 	{ token: '{{sessionUrl}}', key: 'varSessionUrl' },
