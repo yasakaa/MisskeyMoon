@@ -41,6 +41,7 @@ import { FlashEntityService } from '@/core/entities/FlashEntityService.js';
 import { ReversiGameEntityService } from '@/core/entities/ReversiGameEntityService.js';
 import { AnnouncementEntityService } from '@/core/entities/AnnouncementEntityService.js';
 import { MoonArchiveService } from '@/moon-archive/MoonArchiveService.js';
+import { MoonCalendarExportService } from '@/moon-archive/MoonCalendarExportService.js';
 import { FeedService } from './FeedService.js';
 import { UrlPreviewService } from './UrlPreviewService.js';
 import { ClientLoggerService } from './ClientLoggerService.js';
@@ -132,6 +133,8 @@ export class ClientServerService {
 		private clientLoggerService: ClientLoggerService,
 		@Optional()
 		private moonArchiveService?: MoonArchiveService,
+		@Optional()
+		private moonCalendarExportService?: MoonCalendarExportService,
 	) {
 		//this.createServer = this.createServer.bind(this);
 		const backendRootdir = resolve(this.config.rootDir, 'packages/backend');
@@ -776,6 +779,25 @@ export class ClientServerService {
 			} else {
 				return await renderBase(reply);
 			}
+		});
+
+		// MoonArchive iCalendar (.ics) subscription feed (secret token gated)
+		fastify.get<{ Params: { token: string; }; Querystring: { birthdays?: string; } }>('/moon/calendars/:token.ics', async (request, reply) => {
+			if (!this.moonCalendarExportService) {
+				reply.code(404);
+				return 'Not Found';
+			}
+			const includeBirthdays = request.query.birthdays === '1' || request.query.birthdays === 'true';
+			const ics = await this.moonCalendarExportService.generateIcsByToken(request.params.token, includeBirthdays);
+			if (!ics) {
+				reply.code(404);
+				return 'Not Found';
+			}
+			reply.header('Content-Type', 'text/calendar; charset=utf-8');
+			reply.header('Cache-Control', 'private, max-age=300');
+			reply.header('X-Robots-Tag', 'noindex, nofollow');
+			reply.header('Content-Disposition', `inline; filename="${ics.filename.replace(/"/g, '')}"`);
+			return ics.content;
 		});
 
 		// Channel

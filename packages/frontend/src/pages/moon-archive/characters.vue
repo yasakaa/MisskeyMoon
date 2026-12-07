@@ -42,6 +42,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 
 				<div :class="$style.shareActions">
+					<MkA :to="props.username ? `/@${props.username}/calendar` : '/moon/calendar'" class="_link" :class="$style.navChip">
+						<i class="ti ti-calendar-event"></i> {{ i18n.ts._moonArchive.calendarTitle }}
+					</MkA>
 					<MkA :to="props.username ? `/@${props.username}/sessions` : '/moon/sessions'" class="_link" :class="$style.navChip">
 						<i class="ti ti-notebook"></i> {{ i18n.ts._moonArchive.title }}
 					</MkA>
@@ -62,8 +65,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<MkSelect v-if="knownSystems.length > 0" v-model="systemFilter" :items="systemFilterDef" style="min-width: 140px;">
 					<template #label>{{ i18n.ts._moonArchive.system }}</template>
 				</MkSelect>
-				<MkSelect v-model="statusFilter" :items="statusFilterDef" style="min-width: 140px;">
+				<MkSelect v-model="statusFilter" :items="statusFilterDef" style="min-width: 130px;">
 					<template #label>{{ i18n.ts._moonArchive.characterStatus }}</template>
+				</MkSelect>
+				<MkSelect v-model="genderFilter" :items="genderFilterDef" style="min-width: 130px;">
+					<template #label>{{ i18n.ts._moonArchive.gender }}</template>
 				</MkSelect>
 				<MkSelect v-model="sortOrder" :items="sortOrderDef" style="min-width: 190px;">
 					<template #label>{{ i18n.ts._moonArchive.sortOrder }}</template>
@@ -345,6 +351,20 @@ const { model: statusFilter, def: statusFilterDef } = useMkSelect({
 	initialValue: '' as '' | MoonCharacterStatus,
 });
 
+const { model: genderFilter, def: genderFilterDef } = useMkSelect({
+	items: [
+		{ label: i18n.ts.all, value: '' as MoonCharacterGender },
+		{ label: i18n.ts._moonArchive.genderMale, value: 'male' as MoonCharacterGender },
+		{ label: i18n.ts._moonArchive.genderFemale, value: 'female' as MoonCharacterGender },
+		{ label: i18n.ts._moonArchive.genderAndrogynous, value: 'androgynous' as MoonCharacterGender },
+		{ label: i18n.ts._moonArchive.genderIntersex, value: 'intersex' as MoonCharacterGender },
+		{ label: i18n.ts._moonArchive.genderAgender, value: 'agender' as MoonCharacterGender },
+		{ label: i18n.ts._moonArchive.genderUnknown, value: 'unknown' as MoonCharacterGender },
+		{ label: i18n.ts._moonArchive.genderOther, value: 'other' as MoonCharacterGender },
+	],
+	initialValue: '' as MoonCharacterGender,
+});
+
 const { model: sortOrder, def: sortOrderDef } = useMkSelect({
 	items: [
 		{ label: i18n.ts._moonArchive.sortCharCreatedDesc, value: 'created_desc' as MoonCharacterSortOrder },
@@ -366,6 +386,7 @@ const hasActiveFilters = computed(() => Boolean(
 	searchQuery.value.trim()
 	|| systemFilter.value
 	|| statusFilter.value
+	|| genderFilter.value
 	|| selectedTagId.value,
 ));
 
@@ -447,6 +468,7 @@ function resetFilters() {
 	searchQuery.value = '';
 	systemFilter.value = '';
 	statusFilter.value = '';
+	genderFilter.value = '';
 	selectedTagId.value = '';
 }
 
@@ -466,6 +488,7 @@ async function fetchCharacters() {
 		if (props.username) params.username = props.username;
 		if (systemFilter.value) params.system = systemFilter.value;
 		if (statusFilter.value) params.status = statusFilter.value;
+		if (genderFilter.value) params.gender = genderFilter.value;
 		if (selectedTagId.value) params.tagId = selectedTagId.value;
 		if (searchQuery.value.trim()) params.query = searchQuery.value.trim();
 
@@ -486,7 +509,7 @@ async function fetchTags() {
 	tags.value = await (misskeyApi as any)('moon/archive/tags/list', target) as MoonPackedTag[];
 }
 
-watch([systemFilter, statusFilter, selectedTagId, sortOrder, searchQuery], () => {
+watch([systemFilter, statusFilter, genderFilter, selectedTagId, sortOrder, searchQuery], () => {
 	fetchCharacters();
 });
 

@@ -27,6 +27,7 @@ import { CaptchaService } from './CaptchaService.js';
 import { CustomEmojiService } from './CustomEmojiService.js';
 import { MoonEmojiPermissionService } from './MoonEmojiPermissionService.js';
 import { MoonArchiveService } from '@/moon-archive/MoonArchiveService.js';
+import { MoonCalendarExportService } from '@/moon-archive/MoonCalendarExportService.js';
 import { MoonDriveCleanerService } from '@/moon-archive/MoonDriveCleanerService.js';
 import { DeleteAccountService } from './DeleteAccountService.js';
 import { DownloadService } from './DownloadService.js';
@@ -329,6 +330,7 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		CustomEmojiService,
 		MoonEmojiPermissionService,
 		MoonArchiveService,
+		MoonCalendarExportService,
 		MoonDriveCleanerService,
 		DeleteAccountService,
 		DownloadService,
@@ -634,6 +636,7 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		CustomEmojiService,
 		MoonEmojiPermissionService,
 		MoonArchiveService,
+		MoonCalendarExportService,
 		MoonDriveCleanerService,
 		DeleteAccountService,
 		DownloadService,

@@ -41,6 +41,9 @@ export const ROUTE_DEF = [{
 	path: '/@:username/archive-tags',
 	component: page(() => import('@/pages/moon-archive/tag-hub.vue')),
 }, {
+	path: '/@:username/calendar',
+	component: page(() => import('@/pages/moon-archive/calendar.vue')),
+}, {
 	path: '/@:acct/following',
 	component: page(() => import('@/pages/user/following.vue')),
 }, {
@@ -384,6 +387,9 @@ export const ROUTE_DEF = [{
 }, {
 	path: '/moon/tags',
 	component: page(() => import('@/pages/moon-archive/tag-hub.vue')),
+}, {
+	path: '/moon/calendar',
+	component: page(() => import('@/pages/moon-archive/calendar.vue')),
 }, {
 	path: '/avatar-decorations',
 	name: 'avatarDecorations',

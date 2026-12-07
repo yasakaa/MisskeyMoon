@@ -227,6 +227,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 								<template #label>{{ i18n.ts._moonArchive.endAt }}</template>
 							</MkInput>
 						</div>
+						<div :class="$style.grid2">
+							<MkSwitch v-model="sc.remind1h">
+								<template #label><i class="ti ti-bell"></i> {{ i18n.ts._moonArchive.remindOneHourBefore }}</template>
+							</MkSwitch>
+							<MkSwitch v-model="sc.remind1d">
+								<template #label><i class="ti ti-bell"></i> {{ i18n.ts._moonArchive.remindOneDayBefore }}</template>
+							</MkSwitch>
+						</div>
 						<div>
 							<MkButton inline danger @click="schedules.splice(idx, 1)"><i class="ti ti-trash"></i> {{ i18n.ts.delete }}</MkButton>
 						</div>
@@ -393,6 +401,7 @@ const props = defineProps<{
 	templates: MoonPackedTemplate[];
 	clips: Misskey.entities.Clip[];
 	characters?: MoonPackedCharacter[];
+	initialScheduleDate?: string | null;
 }>();
 
 const emit = defineEmits<{
@@ -471,12 +480,25 @@ const participants = ref<MoonSessionParticipant[]>(
 			: [{ role: 'HO1', pcName: '', plName: '' }],
 );
 const schedules = ref(
-	(props.session?.schedules ?? []).map(sc => ({
-		label: sc.label ?? '',
-		startLocal: toLocalInput(sc.startAt, sc.allDay),
-		endLocal: toLocalInput(sc.endAt, sc.allDay),
-		allDay: sc.allDay,
-	})),
+	props.session?.schedules.length
+		? props.session.schedules.map(sc => ({
+			label: sc.label ?? '',
+			startLocal: toLocalInput(sc.startAt, sc.allDay),
+			endLocal: toLocalInput(sc.endAt, sc.allDay),
+			allDay: sc.allDay,
+			remind1h: (sc.remindMinutesBefore ?? []).includes(60),
+			remind1d: (sc.remindMinutesBefore ?? []).includes(1440),
+		}))
+		: props.initialScheduleDate
+			? [{
+				label: '',
+				startLocal: `${props.initialScheduleDate}T21:00`,
+				endLocal: '',
+				allDay: false,
+				remind1h: true,
+				remind1d: false,
+			}]
+			: [],
 );
 const outcome = ref(props.session?.outcome ?? '');
 const quote = ref(props.session?.quote ?? '');
@@ -517,7 +539,7 @@ const { model: status, def: statusSelectDef } = useMkSelect({
 		{ label: i18n.ts._moonArchive.statusWant, value: 'want' as MoonSessionStatus },
 		{ label: i18n.ts._moonArchive.statusCanceled, value: 'canceled' as MoonSessionStatus },
 	],
-	initialValue: (props.session?.status ?? 'done') as MoonSessionStatus,
+	initialValue: (props.session?.status ?? (props.initialScheduleDate ? 'planned' : 'done')) as MoonSessionStatus,
 });
 
 const initialSessionVisibility: MoonArchiveVisibility = props.session?.visibility ?? getSavedDefaultVisibility('session');
@@ -845,7 +867,7 @@ function moveParticipant(idx: number, delta: number) {
 }
 
 function addSchedule() {
-	schedules.value.push({ label: '', startLocal: '', endLocal: '', allDay: false });
+	schedules.value.push({ label: '', startLocal: '', endLocal: '', allDay: false, remind1h: true, remind1d: false });
 }
 
 function toggleTag(id: string) {
@@ -861,11 +883,15 @@ function buildPayload() {
 		.map(sc => {
 			const startAt = fromLocalInput(sc.startLocal, sc.allDay);
 			if (!startAt) return null;
+			const remindMinutesBefore: number[] = [];
+			if (sc.remind1h) remindMinutesBefore.push(60);
+			if (sc.remind1d) remindMinutesBefore.push(1440);
 			return {
 				label: sc.label.trim() || null,
 				startAt,
 				endAt: fromLocalInput(sc.endLocal, sc.allDay),
 				allDay: sc.allDay,
+				remindMinutesBefore,
 			};
 		})
 		.filter((x): x is NonNullable<typeof x> => x != null);

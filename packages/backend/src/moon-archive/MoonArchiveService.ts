@@ -1387,6 +1387,7 @@ export class MoonArchiveService {
 		viewer: MiUser | null | undefined;
 		system?: string;
 		status?: MoonCharacterStatus;
+		gender?: MoonCharacterGender;
 		tagId?: string;
 		query?: string;
 		sort?: MoonCharacterSortOrder;
@@ -1451,6 +1452,7 @@ export class MoonArchiveService {
 		}
 
 		if (opts.status) qb.andWhere('c.status = :status', { status: opts.status });
+		if (opts.gender) qb.andWhere('c.gender = :gender', { gender: opts.gender });
 		if (opts.system?.trim()) {
 			qb.andWhere('c.system ILIKE :system', { system: `%${opts.system.trim().replace(/[\\%_]/g, '\\$&')}%` });
 		}

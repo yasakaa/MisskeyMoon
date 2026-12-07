@@ -142,6 +142,82 @@ export type MoonTagHubResult = {
 	characters: MoonPackedCharacter[];
 };
 
+export type MoonCalendarScheduleEvent = {
+	kind: 'schedule' | 'played';
+	id: string;
+	scheduleId: string | null;
+	sessionId: string;
+	scenarioTitle: string;
+	system: string;
+	status: MoonSessionStatus;
+	label: string | null;
+	startAt: string;
+	endAt: string | null;
+	allDay: boolean;
+	calendarId: string | null;
+	calendarName: string | null;
+	color: string | null;
+	playStyle: string;
+	participationRole: string;
+	kp: string | null;
+	remindMinutesBefore: number[];
+};
+
+export type MoonCalendarBirthdayEvent = {
+	characterId: string;
+	name: string;
+	ruby: string | null;
+	system: string;
+	themeColor: string | null;
+	avatarUrl: string | null;
+	birthdayYear: number | null;
+	birthdayMonth: number;
+	birthdayDay: number;
+	date: string; // YYYY-MM-DD
+};
+
+export type MoonCalendarEventsResult = {
+	schedules: MoonCalendarScheduleEvent[];
+	birthdays: MoonCalendarBirthdayEvent[];
+};
+
+export type MoonExportFormat = 'csv_sessions' | 'csv_characters' | 'html_archive' | 'json_backup';
+
+export function buildGoogleCalendarUrl(opts: {
+	title: string;
+	startAt: string;
+	endAt?: string | null;
+	allDay?: boolean;
+	details?: string;
+}): string {
+	const pad2 = (n: number) => String(n).padStart(2, '0');
+	const start = new Date(opts.startAt);
+	const params = new URLSearchParams();
+	params.set('action', 'TEMPLATE');
+	params.set('text', opts.title);
+
+	if (!Number.isNaN(start.getTime())) {
+		if (opts.allDay) {
+			const fmtLocalDate = (d: Date) => `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}`;
+			const endBase = opts.endAt ? new Date(opts.endAt) : start;
+			const endNext = new Date(endBase.getFullYear(), endBase.getMonth(), endBase.getDate() + 1);
+			params.set('dates', `${fmtLocalDate(start)}/${fmtLocalDate(endNext)}`);
+		} else {
+			const fmtUtc = (d: Date) => `${d.getUTCFullYear()}${pad2(d.getUTCMonth() + 1)}${pad2(d.getUTCDate())}T${pad2(d.getUTCHours())}${pad2(d.getUTCMinutes())}${pad2(d.getUTCSeconds())}Z`;
+			const end = opts.endAt && new Date(opts.endAt).getTime() > start.getTime()
+				? new Date(opts.endAt)
+				: new Date(start.getTime() + 2 * 60 * 60 * 1000);
+			params.set('dates', `${fmtUtc(start)}/${fmtUtc(end)}`);
+		}
+	}
+
+	if (opts.details?.trim()) {
+		params.set('details', opts.details.trim());
+	}
+
+	return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
 export const MOON_MAX_DETAIL_IMAGES = 4;
 export const MOON_MAX_PROFILE_IMAGES = 3;
 export const MOON_ALLOWED_IMAGE_TYPES = ['image/webp', 'image/png', 'image/jpeg', 'image/avif'] as const;

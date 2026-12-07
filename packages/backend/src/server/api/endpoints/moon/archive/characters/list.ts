@@ -27,6 +27,7 @@ export const paramDef = {
 		username: { type: 'string', maxLength: 128 },
 		system: { type: 'string', maxLength: 128 },
 		status: { type: 'string', enum: ['alive', 'lost', 'missing', 'retired', 'other'] },
+		gender: { type: 'string', enum: ['male', 'female', 'androgynous', 'intersex', 'agender', 'unknown', 'other'] },
 		tagId: { type: 'string', format: 'misskey:id' },
 		query: { type: 'string', maxLength: 256 },
 		sort: {
@@ -73,6 +74,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				viewer: me,
 				system: ps.system,
 				status: ps.status,
+				gender: ps.gender,
 				tagId: ps.tagId,
 				query: ps.query,
 				sort: ps.sort,

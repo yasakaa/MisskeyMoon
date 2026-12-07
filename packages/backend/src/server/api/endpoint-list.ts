@@ -458,6 +458,9 @@ export * as 'moon/archive/calendars/list' from './endpoints/moon/archive/calenda
 export * as 'moon/archive/calendars/create' from './endpoints/moon/archive/calendars/create.js';
 export * as 'moon/archive/calendars/update' from './endpoints/moon/archive/calendars/update.js';
 export * as 'moon/archive/calendars/delete' from './endpoints/moon/archive/calendars/delete.js';
+export * as 'moon/archive/calendars/regenerate-token' from './endpoints/moon/archive/calendars/regenerate-token.js';
+export * as 'moon/archive/calendar/events' from './endpoints/moon/archive/calendar/events.js';
+export * as 'moon/archive/export' from './endpoints/moon/archive/export.js';
 export * as 'moon/archive/templates/list' from './endpoints/moon/archive/templates/list.js';
 export * as 'moon/archive/templates/create' from './endpoints/moon/archive/templates/create.js';
 export * as 'moon/archive/templates/update' from './endpoints/moon/archive/templates/update.js';

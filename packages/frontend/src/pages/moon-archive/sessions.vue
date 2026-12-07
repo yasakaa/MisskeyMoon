@@ -57,6 +57,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 
 				<div :class="$style.shareActions">
+					<MkA :to="props.username ? `/@${props.username}/calendar` : '/moon/calendar'" class="_link" :class="$style.navChip">
+						<i class="ti ti-calendar-event"></i> {{ i18n.ts._moonArchive.calendarTitle }}
+					</MkA>
 					<MkA :to="props.username ? `/@${props.username}/characters` : '/moon/characters'" class="_link" :class="$style.navChip">
 						<i class="ti ti-users"></i> {{ i18n.ts._moonArchive.openCharacterEncyclopedia }}
 					</MkA>

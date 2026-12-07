@@ -1,0 +1,522 @@
+/*
+ * SPDX-FileCopyrightText: MisskeyMoon contributors
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+import * as crypto from 'node:crypto';
+import { Inject, Injectable } from '@nestjs/common';
+import * as Redis from 'ioredis';
+import { DataSource, In } from 'typeorm';
+import { DI } from '@/di-symbols.js';
+import type { Config } from '@/config.js';
+import Logger from '@/logger.js';
+import { NotificationService } from '@/core/NotificationService.js';
+import { ApiError } from '@/server/api/error.js';
+import { MiDriveFile } from '@/models/DriveFile.js';
+import type { MiLocalUser, MiUser } from '@/models/User.js';
+import { MoonCalendar } from '@/models/moon-archive/MoonCalendar.js';
+import { MoonCharacter } from '@/models/moon-archive/MoonCharacter.js';
+import { MoonSession } from '@/models/moon-archive/MoonSession.js';
+import { MoonSessionSchedule } from '@/models/moon-archive/MoonSessionSchedule.js';
+import { MoonArchiveService, type MoonPackedCalendar } from './MoonArchiveService.js';
+import { canViewMoonArchiveVisibility, resolveEffectiveVisibility } from './moon-archive-formatter.js';
+import {
+	buildCharactersCsv,
+	buildIcsCalendar,
+	buildOfflineArchiveHtml,
+	buildSessionsCsv,
+	expandCharacterBirthdaysInRange,
+	type MoonExpandedBirthday,
+	type MoonIcsBirthdayItem,
+	type MoonIcsScheduleItem,
+} from './moon-calendar-export.js';
+
+export type MoonCalendarScheduleEvent = {
+	kind: 'schedule' | 'played';
+	id: string;
+	scheduleId: string | null;
+	sessionId: string;
+	scenarioTitle: string;
+	system: string;
+	status: string;
+	label: string | null;
+	startAt: string;
+	endAt: string | null;
+	allDay: boolean;
+	calendarId: string | null;
+	calendarName: string | null;
+	color: string | null;
+	playStyle: string;
+	participationRole: string;
+	kp: string | null;
+	remindMinutesBefore: number[];
+};
+
+export type MoonCalendarEventsResult = {
+	schedules: MoonCalendarScheduleEvent[];
+	birthdays: MoonExpandedBirthday[];
+};
+
+export type MoonExportFormat = 'csv_sessions' | 'csv_characters' | 'html_archive' | 'json_backup';
+
+@Injectable()
+export class MoonCalendarExportService {
+	private logger: Logger;
+
+	constructor(
+		@Inject(DI.db) private db: DataSource,
+		@Inject(DI.config) private config: Config,
+		@Inject(DI.redis) private redisClient: Redis.Redis,
+		private moonArchiveService: MoonArchiveService,
+		private notificationService: NotificationService,
+	) {
+		this.logger = new Logger('moon-calendar', 'magenta');
+	}
+
+	private get calendarRepo() { return this.db.getRepository(MoonCalendar); }
+	private get sessionRepo() { return this.db.getRepository(MoonSession); }
+	private get scheduleRepo() { return this.db.getRepository(MoonSessionSchedule); }
+	private get characterRepo() { return this.db.getRepository(MoonCharacter); }
+	private get driveFileRepo() { return this.db.getRepository(MiDriveFile); }
+
+	public async getCalendarEvents(opts: {
+		ownerId: string;
+		viewer: MiUser | null | undefined;
+		start: string;
+		end: string;
+		calendarId?: string | null;
+		includeBirthdays?: boolean;
+	}): Promise<MoonCalendarEventsResult> {
+		const startDate = new Date(opts.start);
+		const endDate = new Date(opts.end);
+		if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || endDate.getTime() < startDate.getTime()) {
+			throw new ApiError({
+				message: 'Invalid date range.',
+				code: 'INVALID_DATE_RANGE',
+				id: '7d13a210-1b4c-48c5-85a7-10dc3782c101',
+			});
+		}
+
+		// Cap window to 400 days so queries stay bounded
+		const maxWindowMs = 400 * 24 * 60 * 60 * 1000;
+		const clampedEnd = new Date(Math.min(endDate.getTime(), startDate.getTime() + maxWindowMs));
+
+		const [calendars, schedules] = await Promise.all([
+			this.calendarRepo.findBy({ userId: opts.ownerId }),
+			this.scheduleRepo.createQueryBuilder('sc')
+				.where('sc."userId" = :ownerId', { ownerId: opts.ownerId })
+				.andWhere('sc."startAt" <= :end', { end: clampedEnd })
+				.andWhere('COALESCE(sc."endAt", sc."startAt") >= :start', { start: startDate })
+				.orderBy('sc."startAt"', 'ASC')
+				.take(500)
+				.getMany(),
+		]);
+
+		const calMap = new Map(calendars.map(c => [c.id, c]));
+		const schedSessionIds = [...new Set(schedules.map(sc => sc.sessionId))];
+
+		// Also include sessions with playedAt in range that have no explicit schedule rows
+		const playedQb = this.sessionRepo.createQueryBuilder('s')
+			.where('s."userId" = :ownerId', { ownerId: opts.ownerId })
+			.andWhere('s."playedAt" IS NOT NULL')
+			.andWhere('s."playedAt" >= :start', { start: startDate })
+			.andWhere('s."playedAt" <= :end', { end: clampedEnd })
+			.andWhere('s.status != :canceled', { canceled: 'canceled' })
+			.andWhere('NOT EXISTS (SELECT 1 FROM "moon_session_schedule" sc WHERE sc."sessionId" = s.id)')
+			.orderBy('s."playedAt"', 'ASC')
+			.take(500);
+
+		if (opts.calendarId) {
+			playedQb.andWhere('s."calendarId" = :calId', { calId: opts.calendarId });
+		}
+
+		const [schedSessions, playedOnlySessions] = await Promise.all([
+			schedSessionIds.length > 0 ? this.sessionRepo.findBy({ id: In(schedSessionIds) }) : Promise.resolve([]),
+			playedQb.getMany(),
+		]);
+
+		const sessionMap = new Map(schedSessions.map(s => [s.id, s]));
+		const events: MoonCalendarScheduleEvent[] = [];
+
+		for (const sc of schedules) {
+			const s = sessionMap.get(sc.sessionId);
+			if (!s || s.status === 'canceled') continue;
+			if (opts.calendarId && s.calendarId !== opts.calendarId) continue;
+			const cal = s.calendarId ? calMap.get(s.calendarId) ?? null : null;
+			const effVis = resolveEffectiveVisibility(s.visibility, cal?.visibility ?? null);
+			if (!canViewMoonArchiveVisibility(effVis, s.userId, opts.viewer)) continue;
+
+			events.push({
+				kind: 'schedule',
+				id: `sc:${sc.id}`,
+				scheduleId: sc.id,
+				sessionId: s.id,
+				scenarioTitle: s.scenarioTitle,
+				system: s.system,
+				status: s.status,
+				label: sc.label,
+				startAt: sc.startAt.toISOString(),
+				endAt: sc.endAt ? sc.endAt.toISOString() : null,
+				allDay: sc.allDay,
+				calendarId: s.calendarId,
+				calendarName: cal?.name ?? null,
+				color: cal?.color ?? null,
+				playStyle: s.playStyle ?? '',
+				participationRole: s.participationRole ?? '',
+				kp: s.kp,
+				remindMinutesBefore: sc.remindMinutesBefore ?? [],
+			});
+		}
+
+		for (const s of playedOnlySessions) {
+			if (!s.playedAt) continue;
+			const cal = s.calendarId ? calMap.get(s.calendarId) ?? null : null;
+			const effVis = resolveEffectiveVisibility(s.visibility, cal?.visibility ?? null);
+			if (!canViewMoonArchiveVisibility(effVis, s.userId, opts.viewer)) continue;
+
+			events.push({
+				kind: 'played',
+				id: `pl:${s.id}`,
+				scheduleId: null,
+				sessionId: s.id,
+				scenarioTitle: s.scenarioTitle,
+				system: s.system,
+				status: s.status,
+				label: null,
+				startAt: s.playedAt.toISOString(),
+				endAt: s.playedEndAt ? s.playedEndAt.toISOString() : null,
+				allDay: false,
+				calendarId: s.calendarId,
+				calendarName: cal?.name ?? null,
+				color: cal?.color ?? null,
+				playStyle: s.playStyle ?? '',
+				participationRole: s.participationRole ?? '',
+				kp: s.kp,
+				remindMinutesBefore: [],
+			});
+		}
+
+		events.sort((a, b) => a.startAt.localeCompare(b.startAt));
+
+		let birthdays: MoonExpandedBirthday[] = [];
+		if (opts.includeBirthdays !== false) {
+			const chars = await this.characterRepo.createQueryBuilder('c')
+				.where('c."userId" = :ownerId', { ownerId: opts.ownerId })
+				.andWhere('c."showBirthdayOnCalendar" = TRUE')
+				.andWhere('c."birthdayMonth" IS NOT NULL')
+				.andWhere('c."birthdayDay" IS NOT NULL')
+				.getMany();
+
+			const visibleChars = chars.filter(c => canViewMoonArchiveVisibility(c.visibility, c.userId, opts.viewer));
+			const avatarIds = [...new Set(visibleChars.map(c => c.avatarFileId).filter((x): x is string => x != null))];
+			const avatarFiles = avatarIds.length > 0 ? await this.driveFileRepo.findBy({ id: In(avatarIds) }) : [];
+			const avatarMap = new Map(avatarFiles.map(f => [f.id, f.thumbnailUrl ?? f.url]));
+
+			birthdays = expandCharacterBirthdaysInRange(
+				visibleChars.map(c => ({
+					id: c.id,
+					name: c.name,
+					ruby: c.ruby,
+					system: c.system,
+					themeColor: c.themeColor,
+					avatarUrl: c.avatarFileId ? (avatarMap.get(c.avatarFileId) ?? null) : null,
+					birthdayYear: c.birthdayYear,
+					birthdayMonth: c.birthdayMonth,
+					birthdayDay: c.birthdayDay,
+				})),
+				startDate,
+				clampedEnd,
+			);
+		}
+
+		return { schedules: events, birthdays };
+	}
+
+	public async regenerateCalendarToken(me: MiLocalUser, calendarId: string): Promise<MoonPackedCalendar> {
+		const cal = await this.calendarRepo.findOneBy({ id: calendarId, userId: me.id });
+		if (!cal) {
+			throw new ApiError({
+				message: 'No such calendar.',
+				code: 'NO_SUCH_CALENDAR',
+				id: '9be5e5d8-4c49-41da-940e-c4dc39d24c21',
+			});
+		}
+		cal.icalToken = crypto.randomBytes(24).toString('hex');
+		cal.updatedAt = new Date();
+		await this.calendarRepo.save(cal);
+		return {
+			id: cal.id,
+			userId: cal.userId,
+			name: cal.name,
+			visibility: cal.visibility,
+			color: cal.color,
+			sortOrder: cal.sortOrder,
+			icalToken: cal.icalToken,
+			createdAt: cal.createdAt.toISOString(),
+			updatedAt: cal.updatedAt.toISOString(),
+		};
+	}
+
+	public async generateIcsByToken(token: string, includeBirthdays = false): Promise<{ filename: string; content: string } | null> {
+		const cleanToken = token.trim();
+		if (!cleanToken || cleanToken.length > 64) return null;
+
+		const cal = await this.calendarRepo.findOneBy({ icalToken: cleanToken });
+		if (!cal) return null;
+
+		const sessions = await this.sessionRepo.createQueryBuilder('s')
+			.where('s."userId" = :userId', { userId: cal.userId })
+			.andWhere('s."calendarId" = :calId', { calId: cal.id })
+			.andWhere('s.status != :canceled', { canceled: 'canceled' })
+			.getMany();
+
+		const sessionIds = sessions.map(s => s.id);
+		const schedules = sessionIds.length > 0
+			? await this.scheduleRepo.findBy({ sessionId: In(sessionIds) })
+			: [];
+
+		const schedulesBySession = new Map<string, MoonSessionSchedule[]>();
+		for (const sc of schedules) {
+			const list = schedulesBySession.get(sc.sessionId) ?? [];
+			list.push(sc);
+			schedulesBySession.set(sc.sessionId, list);
+		}
+
+		const icsEvents: MoonIcsScheduleItem[] = [];
+		const baseUrl = this.config.url.replace(/\/$/, '');
+
+		for (const s of sessions) {
+			const scList = schedulesBySession.get(s.id) ?? [];
+			const descLines = [
+				s.system ? `システム: ${s.system}` : null,
+				s.kp ? `KP/GM: ${s.kp}` : null,
+				s.outcome ? `結果: ${s.outcome}` : null,
+				s.comment ? s.comment.slice(0, 500) : null,
+			].filter((x): x is string => Boolean(x));
+
+			if (scList.length > 0) {
+				for (const sc of scList) {
+					const prefix = s.system ? `[${s.system}] ` : '';
+					const suffix = sc.label ? ` (${sc.label})` : '';
+					icsEvents.push({
+						uid: `moon-sc-${sc.id}@${this.config.host}`,
+						summary: `${prefix}${s.scenarioTitle}${suffix}`,
+						description: descLines.join('\n'),
+						url: `${baseUrl}/moon/sessions/${s.id}`,
+						startAt: sc.startAt,
+						endAt: sc.endAt,
+						allDay: sc.allDay,
+						remindMinutesBefore: sc.remindMinutesBefore ?? [],
+					});
+				}
+			} else if (s.playedAt) {
+				const prefix = s.system ? `[${s.system}] ` : '';
+				icsEvents.push({
+					uid: `moon-pl-${s.id}@${this.config.host}`,
+					summary: `${prefix}${s.scenarioTitle}`,
+					description: descLines.join('\n'),
+					url: `${baseUrl}/moon/sessions/${s.id}`,
+					startAt: s.playedAt,
+					endAt: s.playedEndAt,
+					allDay: false,
+				});
+			}
+		}
+
+		const icsBirthdays: MoonIcsBirthdayItem[] = [];
+		if (includeBirthdays) {
+			const chars = await this.characterRepo.createQueryBuilder('c')
+				.where('c."userId" = :userId', { userId: cal.userId })
+				.andWhere('c."showBirthdayOnCalendar" = TRUE')
+				.andWhere('c."birthdayMonth" IS NOT NULL')
+				.andWhere('c."birthdayDay" IS NOT NULL')
+				.getMany();
+
+			for (const c of chars) {
+				if (c.birthdayMonth == null || c.birthdayDay == null) continue;
+				icsBirthdays.push({
+					uid: `moon-bday-${c.id}@${this.config.host}`,
+					characterName: c.name,
+					system: c.system,
+					url: `${baseUrl}/moon/characters/${c.id}`,
+					month: c.birthdayMonth,
+					day: c.birthdayDay,
+				});
+			}
+		}
+
+		const content = buildIcsCalendar({
+			calendarName: cal.name,
+			events: icsEvents,
+			birthdays: icsBirthdays,
+		});
+
+		const safeName = cal.name.replace(/[^\w\u3040-\u30ff\u4e00-\u9faf-]+/g, '_').slice(0, 64) || 'moon-calendar';
+		return {
+			filename: `${safeName}.ics`,
+			content,
+		};
+	}
+
+	public async exportOwnerArchive(me: MiLocalUser, format: MoonExportFormat): Promise<{
+		filename: string;
+		mimeType: string;
+		content: string;
+	}> {
+		const [sessions, characters, calendars, tags, templates] = await Promise.all([
+			this.moonArchiveService.listSessions({ ownerId: me.id, viewer: me, limit: 200 }),
+			this.moonArchiveService.listCharacters({ ownerId: me.id, viewer: me, limit: 200 }),
+			this.moonArchiveService.listCalendars(me.id, me),
+			this.moonArchiveService.listTags(me.id, me),
+			this.moonArchiveService.listTemplates(me),
+		]);
+
+		const dateStamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+		const ownerLabel = me.name || `@${me.username}`;
+
+		switch (format) {
+			case 'csv_sessions':
+				return {
+					filename: `trpg-sessions-${me.username}-${dateStamp}.csv`,
+					mimeType: 'text/csv; charset=utf-8',
+					content: buildSessionsCsv(sessions),
+				};
+			case 'csv_characters':
+				return {
+					filename: `trpg-characters-${me.username}-${dateStamp}.csv`,
+					mimeType: 'text/csv; charset=utf-8',
+					content: buildCharactersCsv(characters),
+				};
+			case 'html_archive':
+				return {
+					filename: `trpg-archive-${me.username}-${dateStamp}.html`,
+					mimeType: 'text/html; charset=utf-8',
+					content: buildOfflineArchiveHtml({
+						ownerName: ownerLabel,
+						exportedAt: new Date(),
+						sessions,
+						characters,
+					}),
+				};
+			case 'json_backup':
+				return {
+					filename: `trpg-backup-${me.username}-${dateStamp}.json`,
+					mimeType: 'application/json; charset=utf-8',
+					content: JSON.stringify({
+						exportedAt: new Date().toISOString(),
+						version: 1,
+						owner: { id: me.id, username: me.username, name: me.name },
+						calendars,
+						tags,
+						templates,
+						sessions,
+						characters,
+					}, null, 2),
+				};
+		}
+	}
+
+	private formatOffsetLabel(mins: number): string {
+		if (mins <= 0) return 'まもなく開始';
+		if (mins % 1440 === 0) return `${mins / 1440}日前`;
+		if (mins % 60 === 0) return `${mins / 60}時間前`;
+		return `${mins}分前`;
+	}
+
+	/**
+	 * 5分ごとの定期ジョブから呼ばれ、卓予定リマインドとキャラクター誕生日通知を重複なく配信する。
+	 */
+	public async runReminderTick(now: Date = new Date()): Promise<{ scheduleSent: number; birthdaySent: number }> {
+		let scheduleSent = 0;
+		let birthdaySent = 0;
+
+		// 1. Session schedule reminders
+		const windowStart = new Date(now.getTime() - 10 * 60 * 1000);
+		const windowEnd = new Date(now.getTime() + 8 * 24 * 60 * 60 * 1000);
+
+		const candidates = await this.scheduleRepo.createQueryBuilder('sc')
+			.where('sc."startAt" >= :windowStart', { windowStart })
+			.andWhere('sc."startAt" <= :windowEnd', { windowEnd })
+			.andWhere('cardinality(sc."remindMinutesBefore") > 0')
+			.getMany();
+
+		if (candidates.length > 0) {
+			const sessionIds = [...new Set(candidates.map(c => c.sessionId))];
+			const sessions = await this.sessionRepo.findBy({ id: In(sessionIds) });
+			const sessionMap = new Map(sessions.map(s => [s.id, s]));
+
+			for (const sc of candidates) {
+				const session = sessionMap.get(sc.sessionId);
+				if (!session || session.status === 'canceled') continue;
+
+				const alreadySent = new Set(sc.remindedOffsets ?? []);
+				const dueOffsets: number[] = [];
+
+				for (const mins of (sc.remindMinutesBefore ?? [])) {
+					if (alreadySent.has(mins)) continue;
+					const fireAt = sc.startAt.getTime() - mins * 60 * 1000;
+					if (now.getTime() >= fireAt) {
+						dueOffsets.push(mins);
+					}
+				}
+
+				if (dueOffsets.length === 0) continue;
+
+				const nextReminded = [...new Set([...(sc.remindedOffsets ?? []), ...dueOffsets])];
+				await this.scheduleRepo.update(sc.id, { remindedOffsets: nextReminded });
+
+				const jst = new Date(sc.startAt.getTime() + 9 * 60 * 60 * 1000);
+				const timeStr = sc.allDay
+					? `${jst.getUTCMonth() + 1}/${jst.getUTCDate()} (終日)`
+					: `${jst.getUTCMonth() + 1}/${jst.getUTCDate()} ${String(jst.getUTCHours()).padStart(2, '0')}:${String(jst.getUTCMinutes()).padStart(2, '0')}`;
+
+				for (const mins of dueOffsets) {
+					const prefix = session.system ? `[${session.system}] ` : '';
+					const labelPart = sc.label ? ` (${sc.label})` : '';
+					const body = `${prefix}${session.scenarioTitle}${labelPart}\n予定: ${timeStr}（${this.formatOffsetLabel(mins)}）`;
+
+					this.notificationService.createNotification(sc.userId, 'app', {
+						customHeader: 'TRPG 卓予定リマインダー',
+						customBody: body,
+						customIcon: null,
+						appAccessTokenId: null,
+					});
+					scheduleSent++;
+				}
+			}
+		}
+
+		// 2. Character birthday notifications (JST date, once per character per year via Redis NX)
+		const jstNow = new Date(now.getTime() + 9 * 60 * 60 * 1000);
+		const jstYear = jstNow.getUTCFullYear();
+		const jstMonth = jstNow.getUTCMonth() + 1;
+		const jstDay = jstNow.getUTCDate();
+
+		const birthdayChars = await this.characterRepo.createQueryBuilder('c')
+			.where('c."notifyBirthday" = TRUE')
+			.andWhere('c."birthdayMonth" = :month', { month: jstMonth })
+			.andWhere('c."birthdayDay" = :day', { day: jstDay })
+			.getMany();
+
+		for (const ch of birthdayChars) {
+			const dedupKey = `moon:bdayNotified:${ch.id}:${jstYear}`;
+			const acquired = await this.redisClient.set(dedupKey, '1', 'EX', 48 * 60 * 60, 'NX');
+			if (acquired !== 'OK') continue;
+
+			const sysPart = ch.system ? `（${ch.system}）` : '';
+			this.notificationService.createNotification(ch.userId, 'app', {
+				customHeader: '🎂 キャラクター誕生日',
+				customBody: `本日 ${jstMonth}月${jstDay}日 は「${ch.name}」${sysPart} の誕生日です！`,
+				customIcon: null,
+				appAccessTokenId: null,
+			});
+			birthdaySent++;
+		}
+
+		if (scheduleSent > 0 || birthdaySent > 0) {
+			this.logger.info(`Sent MoonArchive reminders: schedules=${scheduleSent}, birthdays=${birthdaySent}`);
+		}
+
+		return { scheduleSent, birthdaySent };
+	}
+}

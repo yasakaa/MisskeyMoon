@@ -14621,11 +14621,11 @@ export interface Locale extends ILocale {
          */
         "gender": string;
         /**
-         * 男
+         * 男性
          */
         "genderMale": string;
         /**
-         * 女
+         * 女性
          */
         "genderFemale": string;
         /**
@@ -14720,5 +14720,149 @@ export interface Locale extends ILocale {
          * 一括圧縮が完了しました（処理: {done}件 / 合計削減: {saved}）。
          */
         "driveCleanerBulkDone": ParameterizedString<"done" | "saved">;
+        /**
+         * TRPGカレンダー
+         */
+        "calendarTitle": string;
+        /**
+         * 月間カレンダー
+         */
+        "calendarTabMonth": string;
+        /**
+         * 今後の予定
+         */
+        "calendarTabUpcoming": string;
+        /**
+         * 行きたい / 未通過
+         */
+        "calendarTabWant": string;
+        /**
+         * 外部連携・出力
+         */
+        "calendarTabManage": string;
+        /**
+         * 今日
+         */
+        "calendarToday": string;
+        /**
+         * カレンダー絞り込み
+         */
+        "calendarFilter": string;
+        /**
+         * キャラ誕生日を表示
+         */
+        "showBirthdaysToggle": string;
+        /**
+         * この日に予定を追加
+         */
+        "addScheduleOnDate": string;
+        /**
+         * この日に登録された予定・誕生日はありません。
+         */
+        "calendarNoEventsOnDay": string;
+        /**
+         *  誕生日
+         */
+        "birthdaySuffix": string;
+        /**
+         * Googleカレンダーに追加
+         */
+        "addToGoogleCalendar": string;
+        /**
+         * 公開カレンダーURLをコピー
+         */
+        "copyPublicCalendarUrl": string;
+        /**
+         * 今後の卓予定はまだありません。
+         */
+        "noUpcomingSchedules": string;
+        /**
+         * あと{days}日
+         */
+        "daysUntil": ParameterizedString<"days">;
+        /**
+         * リマインド有効
+         */
+        "reminderEnabled": string;
+        /**
+         * 1時間前に通知
+         */
+        "remindOneHourBefore": string;
+        /**
+         * 1日前に通知
+         */
+        "remindOneDayBefore": string;
+        /**
+         * 「行きたい / 未通過」に登録されたシナリオはまだありません。
+         */
+        "noWantSessions": string;
+        /**
+         * 予定を入れて編集
+         */
+        "planThisSession": string;
+        /**
+         * カレンダー管理・iCal (.ics) 購読
+         */
+        "calendarSyncSection": string;
+        /**
+         * カレンダーごとの秘密URLを Googleカレンダー・Appleカレンダー等に購読登録すると、卓予定やキャラクター誕生日を外部カレンダーへ自動同期できます。
+         */
+        "icalHelpDesc": string;
+        /**
+         * 新しいカレンダー名
+         */
+        "newCalendarName": string;
+        /**
+         * 例: TRPGメイン卓 / キャンペーン
+         */
+        "calendarNamePlaceholder": string;
+        /**
+         * 色
+         */
+        "calendarColor": string;
+        /**
+         * .ics 購読URLにキャラクター誕生日も含める
+         */
+        "icalIncludeBirthdays": string;
+        /**
+         * カレンダーがまだ作成されていません。
+         */
+        "noCalendarsYet": string;
+        /**
+         * .ics URLをコピー
+         */
+        "copyIcsUrl": string;
+        /**
+         * URL再発行
+         */
+        "regenerateIcsToken": string;
+        /**
+         * このカレンダーの .ics 購読URLを再発行しますか？古いURLは無効になります。
+         */
+        "regenerateIcsTokenConfirm": string;
+        /**
+         * 一括エクスポート・バックアップ
+         */
+        "exportSectionTitle": string;
+        /**
+         * 登録済みの卓記録・キャラクター図鑑を手元へ一括保存できます。CSV は Excel で文字化けしない UTF-8 (BOM付き)、HTML はオフラインでそのまま閲覧できます。
+         */
+        "exportSectionDesc": string;
+        /**
+         * 卓記録 CSV (Excel対応)
+         */
+        "exportCsvSessions": string;
+        /**
+         * キャラクター CSV (Excel対応)
+         */
+        "exportCsvCharacters": string;
+        /**
+         * オフライン閲覧用 HTML
+         */
+        "exportHtmlArchive": string;
+        /**
+         * JSON バックアップ
+         */
+        "exportJsonBackup": string;
     };
 }

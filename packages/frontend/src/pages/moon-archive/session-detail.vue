@@ -50,6 +50,25 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<span v-if="session.skp">SKP：{{ session.skp }}</span>
 			</div>
 
+			<div v-if="session.schedules.length > 0" :class="$style.schedulesSection">
+				<div :class="$style.sectionTitle"><i class="ti ti-calendar-event"></i> {{ i18n.ts._moonArchive.schedules }}</div>
+				<div v-for="sc in session.schedules" :key="sc.id" :class="$style.scheduleItem">
+					<span>
+						<strong v-if="sc.label">{{ sc.label }}: </strong>
+						{{ formatScheduleItem(sc) }}
+					</span>
+					<a
+						:href="googleCalUrl(session, sc)"
+						target="_blank"
+						rel="noopener noreferrer"
+						class="_link"
+						:class="$style.gcalLink"
+					>
+						<i class="ti ti-calendar-plus"></i> {{ i18n.ts._moonArchive.addToGoogleCalendar }}
+					</a>
+				</div>
+			</div>
+
 			<div v-if="session.characters.length > 0" :class="$style.linkedCharsSection">
 				<div :class="$style.sectionTitle">{{ i18n.ts._moonArchive.linkedCharacters }}</div>
 				<div :class="$style.linkedCharsRow">
@@ -165,7 +184,7 @@ import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
 import MoonRichText from './MoonRichText.vue';
 import MoonImageLightbox from './MoonImageLightbox.vue';
-import { formatMoonSessionDateRange } from './types.js';
+import { buildGoogleCalendarUrl, formatMoonSessionDateRange } from './types.js';
 import type {
 	MoonArchiveVisibility,
 	MoonPackedCalendar,
@@ -217,6 +236,31 @@ function hideImage(id: string) {
 	const next = new Set(revealedFileIds.value);
 	next.delete(id);
 	revealedFileIds.value = next;
+}
+
+function formatScheduleItem(sc: MoonPackedSchedule): string {
+	const s = new Date(sc.startAt);
+	if (Number.isNaN(s.getTime())) return '';
+	const pad2 = (n: number) => String(n).padStart(2, '0');
+	const fmtDate = (d: Date) => `${d.getFullYear()}/${pad2(d.getMonth() + 1)}/${pad2(d.getDate())}`;
+	const fmtDateTime = (d: Date) => `${fmtDate(d)} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+	const startStr = sc.allDay ? fmtDate(s) : fmtDateTime(s);
+	if (!sc.endAt) return startStr;
+	const e = new Date(sc.endAt);
+	if (Number.isNaN(e.getTime())) return startStr;
+	return `${startStr} 〜 ${sc.allDay ? fmtDate(e) : fmtDateTime(e)}`;
+}
+
+function googleCalUrl(s: MoonPackedSession, sc: MoonPackedSchedule): string {
+	const prefix = s.system ? `[${s.system}] ` : '';
+	const suffix = sc.label ? ` (${sc.label})` : '';
+	return buildGoogleCalendarUrl({
+		title: `${prefix}${s.scenarioTitle}${suffix}`,
+		startAt: sc.startAt,
+		endAt: sc.endAt,
+		allDay: sc.allDay,
+		details: `${window.location.origin}/moon/sessions/${s.id}`,
+	});
 }
 
 function statusLabel(st: MoonSessionStatus): string {
@@ -417,6 +461,31 @@ definePage(() => ({
 	display: flex;
 	flex-direction: column;
 	gap: 3px;
+}
+
+.schedulesSection {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 10px 12px;
+	border-radius: 10px;
+	background: var(--MI_THEME-bg);
+}
+
+.scheduleItem {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	flex-wrap: wrap;
+	font-size: 0.9em;
+}
+
+.gcalLink {
+	font-size: 0.85em;
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
 }
 
 .linkedCharsSection {

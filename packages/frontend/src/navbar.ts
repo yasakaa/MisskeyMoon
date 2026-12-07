@@ -192,6 +192,12 @@ export const navbarItemDef = reactive<{
 		show: computed(() => $i != null),
 		to: '/moon/sessions',
 	},
+	moonCalendar: {
+		title: i18n.ts._moonArchive.calendarTitle,
+		icon: 'ti ti-calendar-event',
+		show: computed(() => $i != null),
+		to: '/moon/calendar',
+	},
 	moonCharacters: {
 		title: i18n.ts._moonArchive.charactersTitle,
 		icon: 'ti ti-users',
