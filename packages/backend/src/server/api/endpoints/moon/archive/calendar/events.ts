@@ -21,8 +21,8 @@ export const paramDef = {
 	properties: {
 		userId: { type: 'string', format: 'misskey:id' },
 		username: { type: 'string', maxLength: 128 },
-		start: { type: 'string', format: 'date-time' },
-		end: { type: 'string', format: 'date-time' },
+		start: { type: 'string', minLength: 1, maxLength: 64 },
+		end: { type: 'string', minLength: 1, maxLength: 64 },
 		calendarId: { type: 'string', format: 'misskey:id', nullable: true },
 		includeBirthdays: { type: 'boolean', default: true },
 	},
