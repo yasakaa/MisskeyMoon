@@ -8,7 +8,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<div class="_spacer" style="--MI_SPACER-w: 820px;">
 		<div v-if="loading" :class="$style.empty">{{ i18n.ts.loading }}</div>
 		<div v-else-if="!session" :class="$style.empty" class="_panel">
-			{{ i18n.ts._moonArchive.sessionNotFound }}
+			{{ i18n.ts._moonArchive.entryNotFound }}
 		</div>
 		<article v-else class="_panel" :class="$style.card">
 			<button
@@ -32,7 +32,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<span v-if="session.system" :class="$style.badgeSystem">{{ session.system }}</span>
 				<span v-if="session.playStyle" :class="$style.badgeStyle">{{ playStyleLabel(session.playStyle) }}</span>
 				<span v-if="session.participationRole" :class="$style.badgeRole">{{ participationRoleLabel(session.participationRole) }}</span>
-				<span :class="$style.badge">{{ statusLabel(session.status) }}</span>
+				<span :class="$style.badge">{{ statusLabel(session.status, session.entryType) }}</span>
 				<span :class="$style.visBadge">
 					<i v-if="session.effectiveVisibility === 'private'" class="ti ti-lock"></i>
 					{{ visibilityLabel(session.effectiveVisibility) }}
@@ -42,7 +42,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<h2 :class="$style.title">{{ session.entryType === 'trpg' ? `「${session.scenarioTitle}」` : session.scenarioTitle }}</h2>
 
 			<div :class="$style.metaLine">
-				<span><i class="ti ti-clock"></i> {{ formatMoonSessionDateRange(session) }}</span>
+				<span v-if="session.schedules.length === 0"><i class="ti ti-clock"></i> {{ formatMoonSessionDateRange(session) }}</span>
 				<MkA v-if="session.owner" :to="session.entryType === 'memo' ? `/@${session.owner.username}/calendar` : `/@${session.owner.username}/sessions`" class="_link">
 					<i class="ti ti-user"></i> {{ session.owner.name || `@${session.owner.username}` }}
 				</MkA>
@@ -75,7 +75,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<i class="ti ti-check"></i> {{ i18n.ts._moonArchive.markEventDone }}
 				</MkButton>
 				<MkButton
-					v-if="session.status !== 'canceled'"
+					v-if="session.status === 'planned' || session.status === 'ongoing'"
 					inline
 					danger
 					:disabled="updatingStatus"
@@ -91,13 +91,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 				>
 					<i class="ti ti-calendar-event"></i> {{ i18n.ts._moonArchive.restoreEventPlanned }}
 				</MkButton>
-			</div>
-
-			<div v-if="session.schedules.length > 0" :class="$style.metaLine">
-				<i class="ti ti-calendar"></i>
-				<span v-for="sc in session.schedules" :key="sc.id" :class="$style.scheduleChip">
-					{{ sc.label ? `${sc.label}: ` : '' }}{{ formatSchedule(sc) }}
-				</span>
 			</div>
 
 			<div v-if="session.kp || session.kpUser || session.skp || session.skpUser" :class="$style.metaLine">
@@ -190,7 +183,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<img :src="df.thumbnailUrl ?? df.url" :alt="df.name" loading="lazy" :class="[$style.detailGalleryImg, $style.detailBlurred]"/>
 							<span :class="$style.spoilerOverlay">
 								<i class="ti ti-eye-off" style="font-size: 1.5em;"></i>
-								<strong>{{ i18n.ts._moonArchive.spoilerImageHidden }}</strong>
+								<strong>{{ session.entryType === 'memo' ? i18n.ts._moonArchive.hiddenImageLabel : i18n.ts._moonArchive.spoilerImageHidden }}</strong>
 								<span :class="$style.spoilerSub">{{ i18n.ts._moonArchive.clickToReveal }}</span>
 							</span>
 						</button>
@@ -262,7 +255,7 @@ import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
 import MoonRichText from './MoonRichText.vue';
 import MoonImageLightbox from './MoonImageLightbox.vue';
-import { buildGoogleCalendarUrl, fediUserProfilePath, formatMoonSessionDateRange, isHttpUrl } from './types.js';
+import { buildGoogleCalendarUrl, fediUserProfilePath, formatMoonScheduleRange, formatMoonSessionDateRange, isHttpUrl } from './types.js';
 import type {
 	MoonArchiveVisibility,
 	MoonPackedCalendar,
@@ -272,6 +265,7 @@ import type {
 	MoonPackedSession,
 	MoonPackedTag,
 	MoonPackedTemplate,
+	MoonSessionEntryType,
 	MoonSessionParticipationRole,
 	MoonSessionPlayStyle,
 	MoonSessionStatus,
@@ -318,16 +312,7 @@ function hideImage(id: string) {
 }
 
 function formatScheduleItem(sc: MoonPackedSchedule): string {
-	const s = new Date(sc.startAt);
-	if (Number.isNaN(s.getTime())) return '';
-	const pad2 = (n: number) => String(n).padStart(2, '0');
-	const fmtDate = (d: Date) => `${d.getFullYear()}/${pad2(d.getMonth() + 1)}/${pad2(d.getDate())}`;
-	const fmtDateTime = (d: Date) => `${fmtDate(d)} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
-	const startStr = sc.allDay ? fmtDate(s) : fmtDateTime(s);
-	if (!sc.endAt) return startStr;
-	const e = new Date(sc.endAt);
-	if (Number.isNaN(e.getTime())) return startStr;
-	return `${startStr} 〜 ${sc.allDay ? fmtDate(e) : fmtDateTime(e)}`;
+	return formatMoonScheduleRange(sc, i18n.ts._moonArchive.allDay);
 }
 
 function googleCalUrl(s: MoonPackedSession, sc: MoonPackedSchedule): string {
@@ -343,9 +328,9 @@ function googleCalUrl(s: MoonPackedSession, sc: MoonPackedSchedule): string {
 	});
 }
 
-function statusLabel(st: MoonSessionStatus): string {
+function statusLabel(st: MoonSessionStatus, entryType?: MoonSessionEntryType): string {
 	switch (st) {
-		case 'done': return i18n.ts._moonArchive.statusDone;
+		case 'done': return entryType === 'memo' ? i18n.ts._moonArchive.statusDoneMemo : i18n.ts._moonArchive.statusDone;
 		case 'planned': return i18n.ts._moonArchive.statusPlanned;
 		case 'ongoing': return i18n.ts._moonArchive.statusOngoing;
 		case 'want': return i18n.ts._moonArchive.statusWant;
@@ -382,19 +367,6 @@ function participationRoleLabel(role: MoonSessionParticipationRole): string {
 	}
 }
 
-function formatSchedule(sc: MoonPackedSchedule): string {
-	const start = new Date(sc.startAt);
-	const dateFmt = new Intl.DateTimeFormat(undefined, sc.allDay
-		? { year: 'numeric', month: '2-digit', day: '2-digit' }
-		: { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
-	if (!sc.endAt) return dateFmt.format(start);
-	const end = new Date(sc.endAt);
-	const endFmt = new Intl.DateTimeFormat(undefined, sc.allDay
-		? { year: 'numeric', month: '2-digit', day: '2-digit' }
-		: { hour: '2-digit', minute: '2-digit' });
-	return `${dateFmt.format(start)}〜${endFmt.format(end)}`;
-}
-
 async function fetchSession() {
 	loading.value = true;
 	try {
@@ -422,7 +394,8 @@ async function openEditWithOpts(extraProps: Record<string, any> = {}) {
 		templates,
 		clips,
 		characters,
-		calendarMode: session.value.entryType === 'memo',
+		calendarMode: session.value.entryType === 'memo'
+			|| (session.value.status !== 'done' && session.value.schedules.length > 0),
 		...extraProps,
 	}, {
 		saved: (updated: MoonPackedSession) => {
@@ -498,8 +471,10 @@ const headerActions = computed(() => {
 });
 
 definePage(() => ({
-	title: session.value ? `「${session.value.scenarioTitle}」` : i18n.ts._moonArchive.title,
-	icon: 'ti ti-notebook',
+	title: session.value
+		? (session.value.entryType === 'memo' ? session.value.scenarioTitle : `「${session.value.scenarioTitle}」`)
+		: i18n.ts._moonArchive.calendarTitle,
+	icon: session.value?.entryType === 'memo' ? 'ti ti-calendar-event' : 'ti ti-notebook',
 }));
 </script>
 

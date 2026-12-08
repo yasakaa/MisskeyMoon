@@ -16,7 +16,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 	<div :class="$style.root">
 		<div :class="$style.body" class="_gaps_m">
-			<!-- 1. 最上位: 登録先カレンダー・公開範囲・種別（通常メモ / TRPG） -->
+			<!-- 1. 最上位: 登録先カレンダー・公開範囲・種別（通常メモ / TRPG）・（TRPG時はテンプレート） -->
 			<div class="_panel" :class="$style.sectionCard">
 				<div :class="$style.grid2">
 					<MkSelect v-model="calendarId" :items="calendarSelectDef">
@@ -40,136 +40,162 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<template #caption>{{ isTrpgMode ? i18n.ts._moonArchive.calendarTrpgToggleOnCaption : i18n.ts._moonArchive.calendarTrpgToggleOffCaption }}</template>
 					</MkSwitch>
 				</div>
+
+				<MkSelect v-if="isTrpgMode && templates.length > 0" v-model="selectedTemplateId" :items="templateSelectDef">
+					<template #label>{{ i18n.ts._moonArchive.applyTemplate }}</template>
+				</MkSelect>
 			</div>
 
-			<!-- 2. 日時・複数日程・繰り返し・通知設定（カレンダー登録時は最上位に配置） -->
-			<div v-if="showTopScheduleBlock" class="_panel" :class="$style.sectionCard">
-				<div :class="$style.sectionHeadingRow">
-					<span :class="$style.sectionHeading">
-						<i class="ti ti-calendar-time"></i> {{ i18n.ts._moonArchive.scheduleDateTimeSection }}
-					</span>
-					<div :class="$style.inlineSwitches">
-						<MkSwitch v-model="primaryAllDay">
-							<template #label>{{ i18n.ts._moonArchive.allDay }}</template>
-						</MkSwitch>
-						<MkSwitch v-model="multiScheduleMode">
-							<template #label>{{ i18n.ts._moonArchive.multiScheduleToggle }}</template>
-						</MkSwitch>
-						<MkSwitch v-model="recurringMode">
-							<template #label><i class="ti ti-repeat"></i> {{ i18n.ts._moonArchive.recurringToggle }}</template>
-						</MkSwitch>
-					</div>
-				</div>
-
-				<!-- 2A: 単発予定（デフォルト） -->
-				<div v-if="!multiScheduleMode && !recurringMode" :class="$style.grid2">
-					<MkInput v-model="primaryStartLocal" :type="primaryAllDay ? 'date' : 'datetime-local'">
-						<template #label>{{ i18n.ts._moonArchive.startAt }}</template>
+			<!-- 2. 基本情報: タイトル（TRPG時はシステム隣接）・日時/通知・場所/URL -->
+			<div class="_panel" :class="$style.sectionCard">
+				<div v-if="isTrpgMode" :class="$style.grid2">
+					<MkInput v-model="scenarioTitle" required>
+						<template #label>{{ isCalendarContext ? i18n.ts._moonArchive.eventOrScenarioTitle : i18n.ts._moonArchive.scenarioTitle }}</template>
 					</MkInput>
-					<MkInput v-model="primaryEndLocal" :type="primaryAllDay ? 'date' : 'datetime-local'">
-						<template #label>{{ i18n.ts._moonArchive.endAt }}</template>
+					<MkInput v-model="system" :placeholder="i18n.ts._moonArchive.systemOptionalPlaceholder">
+						<template #label>{{ i18n.ts._moonArchive.system }}</template>
 					</MkInput>
 				</div>
+				<MkInput v-else v-model="scenarioTitle" required>
+					<template #label>{{ i18n.ts._moonArchive.memoEventTitle }}</template>
+				</MkInput>
 
-				<!-- 2B: 複数日程登録 -->
-				<div v-else-if="multiScheduleMode" class="_gaps_s">
-					<div v-for="(sc, idx) in schedules" :key="idx" :class="$style.scheduleCard">
-						<div :class="$style.grid2">
-							<MkInput v-model="sc.label" :placeholder="`Day${idx + 1}`">
-								<template #label>{{ i18n.ts._moonArchive.scheduleLabel }}</template>
-							</MkInput>
-							<div :class="$style.scheduleRowControls">
-								<MkSwitch v-model="sc.allDay">
+				<!-- カレンダー日時・複数日程・繰り返し・通知設定 -->
+				<template v-if="showTopScheduleBlock">
+					<div :class="$style.dividerSubBlock">
+						<div :class="$style.sectionHeadingRow">
+							<span :class="$style.sectionHeading">
+								<i class="ti ti-calendar-time"></i> {{ i18n.ts._moonArchive.scheduleDateTimeSection }}
+							</span>
+							<div :class="$style.inlineSwitches">
+								<MkSwitch v-if="!multiScheduleMode" v-model="primaryAllDay">
 									<template #label>{{ i18n.ts._moonArchive.allDay }}</template>
 								</MkSwitch>
-								<MkButton v-if="schedules.length > 1" inline danger @click="schedules.splice(idx, 1)">
-									<i class="ti ti-trash"></i>
-								</MkButton>
+								<MkSwitch :modelValue="multiScheduleMode" @update:modelValue="val => onToggleMultiSchedule(Boolean(val))">
+									<template #label>{{ i18n.ts._moonArchive.multiScheduleToggle }}</template>
+								</MkSwitch>
+								<MkSwitch v-model="recurringMode">
+									<template #label><i class="ti ti-repeat"></i> {{ i18n.ts._moonArchive.recurringToggle }}</template>
+								</MkSwitch>
 							</div>
 						</div>
-						<div :class="$style.grid2">
-							<MkInput v-model="sc.startLocal" :type="sc.allDay ? 'date' : 'datetime-local'">
+
+						<div v-if="props.session?.isRecurring && multiScheduleMode && !recurringMode" :class="$style.recurringEditHint">
+							<i class="ti ti-info-circle"></i> {{ i18n.ts._moonArchive.recurringEditNotice }}
+						</div>
+
+						<!-- 2A: 単発予定 -->
+						<div v-if="!multiScheduleMode && !recurringMode" :class="$style.grid2">
+							<MkInput v-model="primaryStartLocal" :type="primaryAllDay ? 'date' : 'datetime-local'">
 								<template #label>{{ i18n.ts._moonArchive.startAt }}</template>
 							</MkInput>
-							<MkInput v-model="sc.endLocal" :type="sc.allDay ? 'date' : 'datetime-local'">
+							<MkInput v-model="primaryEndLocal" :type="primaryAllDay ? 'date' : 'datetime-local'">
 								<template #label>{{ i18n.ts._moonArchive.endAt }}</template>
 							</MkInput>
 						</div>
-					</div>
-					<div>
-						<MkButton inline @click="addSchedule"><i class="ti ti-plus"></i> {{ i18n.ts._moonArchive.addSchedule }}</MkButton>
-					</div>
-				</div>
 
-				<!-- 2C: 繰り返し登録 -->
-				<div v-else-if="recurringMode" class="_gaps_s">
-					<div :class="$style.grid2">
-						<MkInput v-model="primaryStartLocal" :type="primaryAllDay ? 'date' : 'datetime-local'">
-							<template #label>{{ i18n.ts._moonArchive.recurrenceFirstStart }}</template>
-						</MkInput>
-						<MkInput v-model="primaryEndLocal" :type="primaryAllDay ? 'date' : 'datetime-local'">
-							<template #label>{{ i18n.ts._moonArchive.endAt }}</template>
-						</MkInput>
-					</div>
-					<div :class="$style.grid3">
-						<MkSelect v-model="recurrenceFreq" :items="recurrenceFreqDef">
-							<template #label>{{ i18n.ts._moonArchive.recurrenceFreqLabel }}</template>
-						</MkSelect>
-						<MkSelect v-model="recurrenceEndMode" :items="recurrenceEndModeDef">
-							<template #label>{{ i18n.ts._moonArchive.recurrenceEndCondition }}</template>
-						</MkSelect>
-						<MkInput v-if="recurrenceEndMode === 'count'" v-model="recurrenceCount" type="number" :min="2" :max="100">
-							<template #label>{{ i18n.ts._moonArchive.recurrenceCountLabel }}</template>
-						</MkInput>
-						<MkInput v-else v-model="recurrenceUntilDate" type="date">
-							<template #label>{{ i18n.ts._moonArchive.recurrenceUntilLabel }}</template>
-						</MkInput>
-					</div>
-					<div v-if="recurringPreview.length > 0" :class="$style.recurringPreviewBox">
-						<i class="ti ti-repeat"></i>
-						<span>
-							{{ i18n.tsx._moonArchive.recurrencePreviewSummary({ count: recurringPreview.length }) }}:
-							{{ recurringPreview.slice(0, 5).map(r => r.startLocal.replace('T', ' ')).join(' / ') }}
-							<template v-if="recurringPreview.length > 5"> …</template>
-						</span>
-					</div>
-				</div>
+						<!-- 2B: 複数日程登録 -->
+						<div v-else-if="multiScheduleMode" class="_gaps_s">
+							<div v-for="(sc, idx) in schedules" :key="idx" :class="$style.scheduleCard">
+								<div :class="$style.grid2">
+									<MkInput v-model="sc.label" :placeholder="`Day${idx + 1}`">
+										<template #label>{{ i18n.ts._moonArchive.scheduleLabel }}</template>
+									</MkInput>
+									<div :class="$style.scheduleRowControls">
+										<MkSwitch v-model="sc.allDay">
+											<template #label>{{ i18n.ts._moonArchive.allDay }}</template>
+										</MkSwitch>
+										<MkButton v-if="schedules.length > 1" inline danger @click="schedules.splice(idx, 1)">
+											<i class="ti ti-trash"></i>
+										</MkButton>
+									</div>
+								</div>
+								<div :class="$style.grid2">
+									<MkInput v-model="sc.startLocal" :type="sc.allDay ? 'date' : 'datetime-local'">
+										<template #label>{{ i18n.ts._moonArchive.startAt }}</template>
+									</MkInput>
+									<MkInput v-model="sc.endLocal" :type="sc.allDay ? 'date' : 'datetime-local'">
+										<template #label>{{ i18n.ts._moonArchive.endAt }}</template>
+									</MkInput>
+								</div>
+							</div>
+							<div>
+								<MkButton inline @click="addSchedule"><i class="ti ti-plus"></i> {{ i18n.ts._moonArchive.addSchedule }}</MkButton>
+							</div>
+						</div>
 
-				<!-- 通知設定（リマインダー） -->
-				<div :class="$style.reminderSection">
-					<div :class="$style.reminderHeader">
-						<span :class="$style.fieldLabel" style="margin-bottom: 0;">
-							<i class="ti ti-bell"></i> {{ i18n.ts._moonArchive.reminderSettingsLabel }}
-						</span>
-						<button
-							v-if="selectedReminderOffsets.length > 0"
-							type="button"
-							class="_button"
-							:class="$style.clearRemindersBtn"
-							@click="selectedReminderOffsets = []"
-						>
-							{{ i18n.ts._moonArchive.reminderNone }}
-						</button>
-					</div>
-					<div :class="$style.reminderChips">
-						<button
-							v-for="preset in MOON_REMINDER_PRESETS"
-							:key="preset.minutes"
-							type="button"
-							class="_button"
-							:class="[$style.reminderChip, selectedReminderOffsets.includes(preset.minutes) ? $style.reminderChipActive : null]"
-							@click="toggleReminderOffset(preset.minutes)"
-						>
-							<i :class="selectedReminderOffsets.includes(preset.minutes) ? 'ti ti-bell-ringing' : 'ti ti-bell'"></i>
-							{{ reminderPresetLabel(preset.i18nKey) }}
-						</button>
-					</div>
-				</div>
-			</div>
+						<!-- 2C: 繰り返し登録 -->
+						<div v-else-if="recurringMode" class="_gaps_s">
+							<div :class="$style.grid2">
+								<MkInput v-model="primaryStartLocal" :type="primaryAllDay ? 'date' : 'datetime-local'">
+									<template #label>{{ i18n.ts._moonArchive.recurrenceFirstStart }}</template>
+								</MkInput>
+								<MkInput v-model="primaryEndLocal" :type="primaryAllDay ? 'date' : 'datetime-local'">
+									<template #label>{{ i18n.ts._moonArchive.endAt }}</template>
+								</MkInput>
+							</div>
+							<div :class="$style.grid3">
+								<MkSelect v-model="recurrenceFreq" :items="recurrenceFreqDef">
+									<template #label>{{ i18n.ts._moonArchive.recurrenceFreqLabel }}</template>
+								</MkSelect>
+								<MkSelect v-model="recurrenceEndMode" :items="recurrenceEndModeDef">
+									<template #label>{{ i18n.ts._moonArchive.recurrenceEndCondition }}</template>
+								</MkSelect>
+								<MkInput v-if="recurrenceEndMode === 'count'" v-model="recurrenceCount" type="number" :min="2" :max="100">
+									<template #label>{{ i18n.ts._moonArchive.recurrenceCountLabel }}</template>
+								</MkInput>
+								<MkInput v-else v-model="recurrenceUntilDate" type="date">
+									<template #label>{{ i18n.ts._moonArchive.recurrenceUntilLabel }}</template>
+								</MkInput>
+							</div>
+							<div v-if="recurringPreview.length > 0" :class="$style.recurringPreviewBox">
+								<i class="ti ti-repeat"></i>
+								<span>
+									{{ i18n.tsx._moonArchive.recurrencePreviewSummary({ count: recurringPreview.length }) }}:
+									{{ recurringPreview.slice(0, 5).map(r => r.startLocal.replace('T', ' ')).join(' / ') }}
+									<template v-if="recurringPreview.length > 5"> …</template>
+								</span>
+							</div>
+							<div v-else-if="recurrenceEndMode === 'until'" :class="$style.coverHint">
+								{{ i18n.ts._moonArchive.recurrenceUntilRequired }}
+							</div>
+						</div>
 
-			<!-- 卓報告モード（/moon/sessions から直接登録）用の状態・通過日時 -->
-			<div v-if="!showTopScheduleBlock" class="_panel" :class="$style.sectionCard">
-				<div :class="$style.grid3">
+						<!-- 通知設定（リマインダー） -->
+						<div :class="$style.reminderSection">
+							<div :class="$style.reminderHeader">
+								<span :class="$style.fieldLabel" style="margin-bottom: 0;">
+									<i class="ti ti-bell"></i> {{ i18n.ts._moonArchive.reminderSettingsLabel }}
+								</span>
+								<button
+									v-if="selectedReminderOffsets.length > 0"
+									type="button"
+									class="_button"
+									:class="$style.clearRemindersBtn"
+									@click="selectedReminderOffsets = []"
+								>
+									{{ i18n.ts._moonArchive.reminderNone }}
+								</button>
+							</div>
+							<div :class="$style.reminderChips">
+								<button
+									v-for="preset in MOON_REMINDER_PRESETS"
+									:key="preset.minutes"
+									type="button"
+									class="_button"
+									:class="[$style.reminderChip, selectedReminderOffsets.includes(preset.minutes) ? $style.reminderChipActive : null]"
+									@click="toggleReminderOffset(preset.minutes)"
+								>
+									<i :class="selectedReminderOffsets.includes(preset.minutes) ? 'ti ti-bell-ringing' : 'ti ti-bell'"></i>
+									{{ reminderPresetLabel(preset.i18nKey) }}
+								</button>
+							</div>
+						</div>
+					</div>
+				</template>
+
+				<!-- 卓報告モード（/moon/sessions から直接登録）用の状態・通過日時 -->
+				<div v-else :class="$style.grid3">
 					<MkSelect v-model="status" :items="statusSelectDef">
 						<template #label>{{ i18n.ts._moonArchive.status }}</template>
 					</MkSelect>
@@ -180,67 +206,19 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<template #label>{{ i18n.ts._moonArchive.playedEndAt }}</template>
 					</MkInput>
 				</div>
-			</div>
 
-			<!-- 3. タイトル・（TRPG時はシステム）・場所/部屋URL -->
-			<div class="_panel" :class="$style.sectionCard">
-				<div v-if="isTrpgMode" :class="$style.grid2">
-					<MkInput v-model="scenarioTitle" required>
-						<template #label>{{ i18n.ts._moonArchive.eventOrScenarioTitle }}</template>
-					</MkInput>
-					<MkInput v-model="system" :placeholder="i18n.ts._moonArchive.systemOptionalPlaceholder">
-						<template #label>{{ i18n.ts._moonArchive.system }}</template>
-					</MkInput>
-				</div>
-				<MkInput v-else v-model="scenarioTitle" required>
-					<template #label>{{ i18n.ts._moonArchive.memoEventTitle }}</template>
-				</MkInput>
-
+				<!-- 場所 / URL（任意） -->
 				<MkInput v-model="location" :placeholder="isTrpgMode ? i18n.ts._moonArchive.locationTrpgPlaceholder : i18n.ts._moonArchive.locationMemoPlaceholder">
 					<template #prefix><i class="ti ti-map-pin"></i></template>
 					<template #label>{{ isTrpgMode ? i18n.ts._moonArchive.locationTrpgLabel : i18n.ts._moonArchive.locationMemoLabel }}</template>
 				</MkInput>
 			</div>
 
-			<!-- メイン画像（通常予定・TRPG 共通） -->
-			<div :class="$style.coverSection" class="_panel">
-				<div :class="$style.coverHeader">
-					<div :class="$style.sectionHeading">
-						<i class="ti ti-photo"></i> {{ i18n.ts._moonArchive.coverImage }}
-					</div>
-					<span :class="$style.coverHint">{{ i18n.ts._moonArchive.coverImageLimitHint }}</span>
-				</div>
-				<div v-if="coverPreviewUrl" :class="$style.coverPreviewWrap">
-					<img :src="coverPreviewUrl" :alt="scenarioTitle || 'main'" :class="$style.coverPreviewImg"/>
-					<div :class="$style.coverMeta">
-						<span>{{ coverMetaText }}</span>
-						<MkButton inline danger :disabled="uploadingCover" @click="clearCover">
-							<i class="ti ti-x"></i> {{ i18n.ts.delete }}
-						</MkButton>
-					</div>
-				</div>
-				<div :class="$style.coverActions">
-					<input
-						ref="coverInputEl"
-						type="file"
-						accept="image/webp,image/png,image/jpeg,image/avif"
-						style="display: none;"
-						@change="onCoverFileInput"
-					/>
-					<MkButton inline primary :disabled="uploadingCover" @click="triggerCoverUpload">
-						<i class="ti ti-upload"></i> {{ uploadingCover ? i18n.ts.loading : i18n.ts._moonArchive.uploadCoverImage }}
-					</MkButton>
-					<MkButton inline :disabled="uploadingCover" @click="pickCoverFromDrive">
-						<i class="ti ti-cloud"></i> {{ i18n.ts._moonArchive.pickCoverFromDrive }}
-					</MkButton>
-				</div>
-			</div>
-
 			<!-- ========================================================= -->
-			<!-- 4A. 通常メモモード（TRPG OFF）                              -->
+			<!-- 3A. 通常メモモード（TRPG OFF）                              -->
 			<!-- ========================================================= -->
 			<template v-if="!isTrpgMode">
-				<!-- 自由記入欄 / MEMO（Markdown＋MFM融合） -->
+				<!-- メモ・詳細（Markdown＋MFM融合） -->
 				<div class="_panel" :class="$style.sectionCard">
 					<div :class="$style.fieldHeaderRow">
 						<span :class="$style.sectionHeading">
@@ -255,7 +233,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<!-- 参加予定者 / 参加者（Fediユーザー紐づけ・通知なし） -->
 				<MkFolder :defaultOpen="participants.length > 0">
 					<template #label>
-						<i class="ti ti-users"></i> {{ i18n.ts._moonArchive.attendeesPlannedLabel }} ({{ participants.length }})
+						<i class="ti ti-users"></i>
+						{{ status === 'done' ? i18n.ts._moonArchive.attendeesDoneLabel : i18n.ts._moonArchive.attendeesPlannedLabel }}
+						({{ participants.length }})
 					</template>
 					<div class="_gaps_s">
 						<div :class="$style.noNotifyNotice">
@@ -289,67 +269,110 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</div>
 				</MkFolder>
 
-				<!-- 詳細画像（通常メモでも利用可能） -->
-				<MkFolder :defaultOpen="detailFiles.length > 0">
+				<!-- 画像添付（メイン画像＋詳細画像を1フォルダに隣接集約） -->
+				<MkFolder :defaultOpen="Boolean(coverPreviewUrl) || detailFiles.length > 0">
 					<template #label>
-						<i class="ti ti-photo"></i> {{ i18n.ts._moonArchive.detailImages }} ({{ detailFiles.length }} / {{ MOON_MAX_DETAIL_IMAGES }})
+						<i class="ti ti-photo"></i>
+						{{ i18n.ts._moonArchive.imagesFolderLabel }}
+						({{ (coverPreviewUrl ? 1 : 0) + detailFiles.length }})
 					</template>
-					<div class="_gaps_s">
-						<div :class="$style.coverHint">{{ i18n.ts._moonArchive.detailImagesLimitHint }}</div>
-						<div v-if="detailFiles.length > 0" :class="$style.detailImagesGrid">
-							<div v-for="(df, idx) in detailFiles" :key="df.id" :class="$style.detailImageItem" class="_panel">
-								<div :class="$style.detailThumbWrap">
-									<img
-										:src="df.thumbnailUrl ?? df.url"
-										:alt="df.name"
-										:class="[$style.detailImageThumb, df.isSensitive ? $style.detailImageBlurred : null]"
-									/>
-									<span v-if="df.isSensitive" :class="$style.detailBlurBadge">
-										<i class="ti ti-eye-off"></i>
-									</span>
-								</div>
-								<div :class="$style.detailImageMeta">
-									<span>{{ Math.max(1, Math.round(df.size / 1024)) }} KB</span>
-									<div :class="$style.detailImageBtns">
-										<MkButton inline :disabled="idx === 0" @click="moveDetailImage(idx, -1)"><i class="ti ti-arrow-left"></i></MkButton>
-										<MkButton inline :disabled="idx === detailFiles.length - 1" @click="moveDetailImage(idx, 1)"><i class="ti ti-arrow-right"></i></MkButton>
-										<MkButton inline danger @click="removeDetailImage(idx)"><i class="ti ti-trash"></i></MkButton>
-									</div>
-								</div>
-								<div :class="$style.detailSpoilerRow">
-									<MkSwitch :modelValue="df.isSensitive" @update:modelValue="val => toggleDetailImageSensitive(df, Boolean(val))">
-										<template #label>{{ i18n.ts._moonArchive.spoilerBlurToggle }}</template>
-									</MkSwitch>
+					<div class="_gaps_m">
+						<!-- メイン画像 -->
+						<div class="_gaps_s">
+							<div :class="$style.coverHeader">
+								<span :class="$style.fieldLabel" style="margin-bottom: 0; font-weight: 700;">{{ i18n.ts._moonArchive.coverImage }}</span>
+								<span :class="$style.coverHint">{{ i18n.ts._moonArchive.coverImageLimitHint }}</span>
+							</div>
+							<div v-if="coverPreviewUrl" :class="$style.coverPreviewWrap">
+								<img :src="coverPreviewUrl" :alt="scenarioTitle || 'main'" :class="$style.coverPreviewImg"/>
+								<div :class="$style.coverMeta">
+									<span>{{ coverMetaText }}</span>
+									<MkButton inline danger :disabled="uploadingCover" @click="clearCover">
+										<i class="ti ti-x"></i> {{ i18n.ts.delete }}
+									</MkButton>
 								</div>
 							</div>
+							<div :class="$style.coverActions">
+								<input
+									ref="coverInputEl"
+									type="file"
+									accept="image/webp,image/png,image/jpeg,image/avif"
+									style="display: none;"
+									@change="onCoverFileInput"
+								/>
+								<MkButton inline primary :disabled="uploadingCover" @click="triggerCoverUpload">
+									<i class="ti ti-upload"></i> {{ uploadingCover ? i18n.ts.loading : i18n.ts._moonArchive.uploadCoverImage }}
+								</MkButton>
+								<MkButton inline :disabled="uploadingCover" @click="pickCoverFromDrive">
+									<i class="ti ti-cloud"></i> {{ i18n.ts._moonArchive.pickCoverFromDrive }}
+								</MkButton>
+							</div>
 						</div>
-						<div v-if="detailFiles.length < MOON_MAX_DETAIL_IMAGES" :class="$style.coverActions">
-							<input
-								ref="detailInputEl"
-								type="file"
-								accept="image/webp,image/png,image/jpeg,image/avif"
-								multiple
-								style="display: none;"
-								@change="onDetailFilesInput"
-							/>
-							<MkButton inline primary :disabled="uploadingDetail" @click="triggerDetailUpload">
-								<i class="ti ti-photo-plus"></i> {{ uploadingDetail ? i18n.ts.loading : i18n.ts._moonArchive.addDetailImage }}
-							</MkButton>
-							<MkButton inline :disabled="uploadingDetail" @click="pickDetailFromDrive">
-								<i class="ti ti-cloud"></i> {{ i18n.ts._moonArchive.pickCoverFromDrive }}
-							</MkButton>
+
+						<!-- 追加画像 -->
+						<div :class="$style.dividerSubBlock">
+							<div :class="$style.coverHeader">
+								<span :class="$style.fieldLabel" style="margin-bottom: 0; font-weight: 700;">
+									{{ i18n.ts._moonArchive.detailImages }} ({{ detailFiles.length }} / {{ MOON_MAX_DETAIL_IMAGES }})
+								</span>
+								<span :class="$style.coverHint">{{ i18n.ts._moonArchive.detailImagesLimitHint }}</span>
+							</div>
+							<div v-if="detailFiles.length > 0" :class="$style.detailImagesGrid">
+								<div v-for="(df, idx) in detailFiles" :key="df.id" :class="$style.detailImageItem" class="_panel">
+									<div :class="$style.detailThumbWrap">
+										<img
+											:src="df.thumbnailUrl ?? df.url"
+											:alt="df.name"
+											:class="[$style.detailImageThumb, df.isSensitive ? $style.detailImageBlurred : null]"
+										/>
+										<span v-if="df.isSensitive" :class="$style.detailBlurBadge">
+											<i class="ti ti-eye-off"></i>
+										</span>
+									</div>
+									<div :class="$style.detailImageMeta">
+										<span>{{ Math.max(1, Math.round(df.size / 1024)) }} KB</span>
+										<div :class="$style.detailImageBtns">
+											<MkButton inline :disabled="idx === 0" @click="moveDetailImage(idx, -1)"><i class="ti ti-arrow-left"></i></MkButton>
+											<MkButton inline :disabled="idx === detailFiles.length - 1" @click="moveDetailImage(idx, 1)"><i class="ti ti-arrow-right"></i></MkButton>
+											<MkButton inline danger @click="removeDetailImage(idx)"><i class="ti ti-trash"></i></MkButton>
+										</div>
+									</div>
+									<div :class="$style.detailSpoilerRow">
+										<MkSwitch :modelValue="df.isSensitive" @update:modelValue="val => toggleDetailImageSensitive(df, Boolean(val))">
+											<template #label>{{ i18n.ts._moonArchive.spoilerBlurToggle }}</template>
+											<template #caption>{{ i18n.ts._moonArchive.spoilerBlurImmediateHint }}</template>
+										</MkSwitch>
+									</div>
+								</div>
+							</div>
+							<div v-if="detailFiles.length < MOON_MAX_DETAIL_IMAGES" :class="$style.coverActions">
+								<input
+									ref="detailInputEl"
+									type="file"
+									accept="image/webp,image/png,image/jpeg,image/avif"
+									multiple
+									style="display: none;"
+									@change="onDetailFilesInput"
+								/>
+								<MkButton inline primary :disabled="uploadingDetail" @click="triggerDetailUpload">
+									<i class="ti ti-photo-plus"></i> {{ uploadingDetail ? i18n.ts.loading : i18n.ts._moonArchive.addDetailImage }}
+								</MkButton>
+								<MkButton inline :disabled="uploadingDetail" @click="pickDetailFromDrive">
+									<i class="ti ti-cloud"></i> {{ i18n.ts._moonArchive.pickCoverFromDrive }}
+								</MkButton>
+							</div>
 						</div>
 					</div>
 				</MkFolder>
 
-				<!-- その他（外部リンク・タグ・自分専用メモ） -->
+				<!-- その他（外部リンク・タグ・自分用メモ） -->
 				<MkFolder :defaultOpen="externalUrls.length > 0 || selectedTagIds.length > 0 || memo.length > 0">
 					<template #label><i class="ti ti-adjustments"></i> {{ i18n.ts._moonArchive.extraOptionsSection }}</template>
 					<div class="_gaps_m">
 						<div class="_gaps_s">
 							<div :class="$style.fieldLabel">{{ i18n.ts._moonArchive.externalUrls }} ({{ externalUrls.length }})</div>
 							<div v-for="(u, idx) in externalUrls" :key="idx" :class="$style.participantRow">
-								<MkInput v-model="u.label" placeholder="ラベル" style="width: 140px;"/>
+								<MkInput v-model="u.label" :placeholder="i18n.ts._moonArchive.urlLabelPlaceholder" style="width: 140px;"/>
 								<MkInput v-model="u.url" placeholder="https://..." style="flex: 1;"/>
 								<MkButton inline danger @click="externalUrls.splice(idx, 1)"><i class="ti ti-trash"></i></MkButton>
 							</div>
@@ -383,10 +406,41 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</template>
 
 			<!-- ========================================================= -->
-			<!-- 4B. TRPG モード（TRPG ON）                                  -->
+			<!-- 3B. TRPG モード（TRPG ON）                                  -->
 			<!-- ========================================================= -->
 			<template v-else>
-				<!-- 大項目2: 予定詳細トグルメニュー（形式・参加区分・参加者情報［KP/SKP/PCPL/参加PC］・結果） -->
+				<!-- 卓報告モード（/moon/sessions から開いた場合）用の日程折りたたみ -->
+				<MkFolder v-if="!showTopScheduleBlock" :defaultOpen="schedules.length > 0">
+					<template #label><i class="ti ti-calendar-event"></i> {{ i18n.ts._moonArchive.schedules }} ({{ schedules.length }})</template>
+					<div class="_gaps_s">
+						<div v-for="(sc, idx) in schedules" :key="idx" :class="$style.scheduleCard">
+							<div :class="$style.grid2">
+								<MkInput v-model="sc.label" :placeholder="`Day${idx + 1}`">
+									<template #label>{{ i18n.ts._moonArchive.scheduleLabel }}</template>
+								</MkInput>
+								<div :class="$style.scheduleRowControls">
+									<MkSwitch v-model="sc.allDay">
+										<template #label>{{ i18n.ts._moonArchive.allDay }}</template>
+									</MkSwitch>
+									<MkButton inline danger @click="schedules.splice(idx, 1)"><i class="ti ti-trash"></i></MkButton>
+								</div>
+							</div>
+							<div :class="$style.grid2">
+								<MkInput v-model="sc.startLocal" :type="sc.allDay ? 'date' : 'datetime-local'">
+									<template #label>{{ i18n.ts._moonArchive.startAt }}</template>
+								</MkInput>
+								<MkInput v-model="sc.endLocal" :type="sc.allDay ? 'date' : 'datetime-local'">
+									<template #label>{{ i18n.ts._moonArchive.endAt }}</template>
+								</MkInput>
+							</div>
+						</div>
+						<div>
+							<MkButton inline @click="addSchedule"><i class="ti ti-plus"></i> {{ i18n.ts._moonArchive.addSchedule }}</MkButton>
+						</div>
+					</div>
+				</MkFolder>
+
+				<!-- セッション詳細トグルメニュー（形式・参加区分・参加者情報［KP/SKP/PCPL/参加PC］・結果） -->
 				<MkFolder :defaultOpen="trpgDetailsDefaultOpen">
 					<template #label>
 						<i class="ti ti-list-details"></i> {{ i18n.ts._moonArchive.trpgDetailsToggle }}
@@ -448,7 +502,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 								<div :class="$style.fieldLabel">{{ i18n.ts._moonArchive.participants }} ({{ participants.length }})</div>
 								<div v-for="(p, idx) in participants" :key="idx" :class="$style.participantCard" class="_panel">
 									<div :class="$style.participantRow">
-										<MkInput v-model="p.role" placeholder="HO / 役割" style="width: 100px;"/>
+										<MkInput v-model="p.role" :placeholder="i18n.ts._moonArchive.hoRolePlaceholder" style="width: 100px;"/>
 										<MkInput v-model="p.pcName" placeholder="PC" style="flex: 1;"/>
 										<MkInput v-model="p.plName" placeholder="PL" style="flex: 1;"/>
 										<MkButton inline :disabled="idx === 0" @click="moveParticipant(idx, -1)"><i class="ti ti-arrow-up"></i></MkButton>
@@ -511,13 +565,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</div>
 
 						<!-- 結果 -->
-						<MkInput v-model="outcome" placeholder="例: 全生還 / 8生還・4ロスト">
+						<MkInput v-model="outcome" :placeholder="i18n.ts._moonArchive.outcomePlaceholder">
 							<template #label>{{ i18n.ts._moonArchive.outcome }} ({{ outcome.length }} / 512)</template>
 						</MkInput>
 					</div>
 				</MkFolder>
 
-				<!-- 大項目3: 自由記入欄 / MEMO（強調表示欄は撤去・Markdown＋MFM融合） -->
+				<!-- 自由記入欄 / MEMO（Markdown＋MFM融合） -->
 				<div class="_panel" :class="$style.sectionCard">
 					<div :class="$style.fieldHeaderRow">
 						<span :class="$style.sectionHeading">
@@ -529,44 +583,46 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<MkTextarea v-model="comment" :placeholder="i18n.ts._moonArchive.freeMemoPlaceholder"/>
 				</div>
 
-				<!-- 卓報告モード（/moon/sessions から開いた場合）用の日程折りたたみ -->
-				<MkFolder v-if="!showTopScheduleBlock" :defaultOpen="schedules.length > 0">
-					<template #label><i class="ti ti-calendar-event"></i> {{ i18n.ts._moonArchive.schedules }} ({{ schedules.length }})</template>
-					<div class="_gaps_s">
-						<div v-for="(sc, idx) in schedules" :key="idx" :class="$style.scheduleCard" class="_panel">
-							<div :class="$style.grid2">
-								<MkInput v-model="sc.label" placeholder="Day1">
-									<template #label>{{ i18n.ts._moonArchive.scheduleLabel }}</template>
-								</MkInput>
-								<div :class="$style.scheduleRowControls">
-									<MkSwitch v-model="sc.allDay">
-										<template #label>{{ i18n.ts._moonArchive.allDay }}</template>
-									</MkSwitch>
-									<MkButton inline danger @click="schedules.splice(idx, 1)"><i class="ti ti-trash"></i></MkButton>
-								</div>
-							</div>
-							<div :class="$style.grid2">
-								<MkInput v-model="sc.startLocal" :type="sc.allDay ? 'date' : 'datetime-local'">
-									<template #label>{{ i18n.ts._moonArchive.startAt }}</template>
-								</MkInput>
-								<MkInput v-model="sc.endLocal" :type="sc.allDay ? 'date' : 'datetime-local'">
-									<template #label>{{ i18n.ts._moonArchive.endAt }}</template>
-								</MkInput>
-							</div>
+				<!-- 画像（メイン画像＋詳細画面追加画像を隣接配置） -->
+				<div :class="$style.coverSection" class="_panel">
+					<div :class="$style.coverHeader">
+						<div :class="$style.sectionHeading">
+							<i class="ti ti-photo"></i> {{ i18n.ts._moonArchive.coverImage }}
 						</div>
-						<div>
-							<MkButton inline @click="addSchedule"><i class="ti ti-plus"></i> {{ i18n.ts._moonArchive.addSchedule }}</MkButton>
+						<span :class="$style.coverHint">{{ i18n.ts._moonArchive.coverImageLimitHint }}</span>
+					</div>
+					<div v-if="coverPreviewUrl" :class="$style.coverPreviewWrap">
+						<img :src="coverPreviewUrl" :alt="scenarioTitle || 'main'" :class="$style.coverPreviewImg"/>
+						<div :class="$style.coverMeta">
+							<span>{{ coverMetaText }}</span>
+							<MkButton inline danger :disabled="uploadingCover" @click="clearCover">
+								<i class="ti ti-x"></i> {{ i18n.ts.delete }}
+							</MkButton>
 						</div>
 					</div>
-				</MkFolder>
+					<div :class="$style.coverActions">
+						<input
+							ref="coverInputEl"
+							type="file"
+							accept="image/webp,image/png,image/jpeg,image/avif"
+							style="display: none;"
+							@change="onCoverFileInput"
+						/>
+						<MkButton inline primary :disabled="uploadingCover" @click="triggerCoverUpload">
+							<i class="ti ti-upload"></i> {{ uploadingCover ? i18n.ts.loading : i18n.ts._moonArchive.uploadCoverImage }}
+						</MkButton>
+						<MkButton inline :disabled="uploadingCover" @click="pickCoverFromDrive">
+							<i class="ti ti-cloud"></i> {{ i18n.ts._moonArchive.pickCoverFromDrive }}
+						</MkButton>
+					</div>
 
-				<!-- 詳細画像 -->
-				<MkFolder :defaultOpen="detailFiles.length > 0">
-					<template #label>
-						<i class="ti ti-photo"></i> {{ i18n.ts._moonArchive.detailImages }} ({{ detailFiles.length }} / {{ MOON_MAX_DETAIL_IMAGES }})
-					</template>
-					<div class="_gaps_s">
-						<div :class="$style.coverHint">{{ i18n.ts._moonArchive.detailImagesLimitHint }}</div>
+					<div :class="$style.dividerSubBlock">
+						<div :class="$style.coverHeader">
+							<span :class="$style.fieldLabel" style="margin-bottom: 0; font-weight: 700;">
+								{{ i18n.ts._moonArchive.detailImages }} ({{ detailFiles.length }} / {{ MOON_MAX_DETAIL_IMAGES }})
+							</span>
+							<span :class="$style.coverHint">{{ i18n.ts._moonArchive.detailImagesLimitHint }}</span>
+						</div>
 						<div v-if="detailFiles.length > 0" :class="$style.detailImagesGrid">
 							<div v-for="(df, idx) in detailFiles" :key="df.id" :class="$style.detailImageItem" class="_panel">
 								<div :class="$style.detailThumbWrap">
@@ -590,6 +646,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 								<div :class="$style.detailSpoilerRow">
 									<MkSwitch :modelValue="df.isSensitive" @update:modelValue="val => toggleDetailImageSensitive(df, Boolean(val))">
 										<template #label>{{ i18n.ts._moonArchive.spoilerBlurToggle }}</template>
+										<template #caption>{{ i18n.ts._moonArchive.spoilerBlurImmediateHint }}</template>
 									</MkSwitch>
 								</div>
 							</div>
@@ -611,9 +668,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 							</MkButton>
 						</div>
 					</div>
-				</MkFolder>
+				</div>
 
-				<!-- ネタバレMEMO・自分専用メモ -->
+				<!-- ネタバレMEMO・自分用メモ -->
 				<MkFolder :defaultOpen="spoilerComment.length > 0 || memo.length > 0">
 					<template #label><i class="ti ti-eye-off"></i> {{ i18n.ts._moonArchive.spoilerAndMemo }}</template>
 					<div class="_gaps_s">
@@ -633,18 +690,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</div>
 				</MkFolder>
 
-				<!-- その他（テンプレート・外部リンク・タグ） -->
+				<!-- その他（外部リンク・タグ） -->
 				<MkFolder :defaultOpen="externalUrls.length > 0 || selectedTagIds.length > 0">
 					<template #label><i class="ti ti-adjustments"></i> {{ i18n.ts._moonArchive.extraOptionsSection }}</template>
 					<div class="_gaps_m">
-						<MkSelect v-if="templates.length > 0" v-model="selectedTemplateId" :items="templateSelectDef">
-							<template #label>{{ i18n.ts._moonArchive.applyTemplate }}</template>
-						</MkSelect>
-
 						<div class="_gaps_s">
 							<div :class="$style.fieldLabel">{{ i18n.ts._moonArchive.externalUrls }} ({{ externalUrls.length }})</div>
 							<div v-for="(u, idx) in externalUrls" :key="idx" :class="$style.participantRow">
-								<MkInput v-model="u.label" placeholder="Notion等" style="width: 140px;"/>
+								<MkInput v-model="u.label" :placeholder="i18n.ts._moonArchive.urlLabelPlaceholder" style="width: 140px;"/>
 								<MkInput v-model="u.url" placeholder="https://..." style="flex: 1;"/>
 								<MkButton inline danger @click="externalUrls.splice(idx, 1)"><i class="ti ti-trash"></i></MkButton>
 							</div>
@@ -672,21 +725,30 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</MkFolder>
 			</template>
 
-			<!-- 5. ノート同時投稿（非公開カレンダー時は完全ブロック） -->
+			<!-- 4. ノート同時投稿（非公開カレンダー時は完全ブロック） -->
 			<div v-if="isPrivateCalendar" class="_panel" :class="$style.privateCalendarNotice">
 				<i class="ti ti-lock"></i> {{ i18n.ts._moonArchive.privateCalendarNoNoteHint }}
 			</div>
 
 			<div v-else-if="isCalendarContext" class="_panel" :class="$style.calendarPostToggleBox">
+				<div v-if="hasExistingNote" :class="$style.existingNoteHint">
+					<i class="ti ti-note"></i> {{ i18n.ts._moonArchive.alreadyPostedNoteHint }}
+				</div>
 				<MkSwitch v-model="postNoteOnSave">
-					<template #label>{{ i18n.ts._moonArchive.postNoteOnCalendarAdd }}</template>
+					<template #label>{{ props.session ? i18n.ts._moonArchive.postNoteOnCalendarEdit : i18n.ts._moonArchive.postNoteOnCalendarAdd }}</template>
 					<template #caption>{{ i18n.ts._moonArchive.postNoteOnCalendarAddCaption }}</template>
 				</MkSwitch>
 			</div>
 
-			<MkFolder v-if="!isPrivateCalendar && (!isCalendarContext || postNoteOnSave)" :defaultOpen="true">
-				<template #label>{{ i18n.ts._moonArchive.notePublishSection }}</template>
+			<MkFolder v-if="!isPrivateCalendar && (!isCalendarContext || postNoteOnSave)" :defaultOpen="!hasExistingNote">
+				<template #label>
+					{{ i18n.ts._moonArchive.notePublishSection }}
+					<span v-if="hasExistingNote" :class="$style.postedBadge">{{ i18n.ts._moonArchive.alreadyPostedBadge }}</span>
+				</template>
 				<div class="_gaps_s">
+					<div v-if="hasExistingNote" :class="$style.existingNoteHint">
+						<i class="ti ti-note"></i> {{ i18n.ts._moonArchive.alreadyPostedNoteHint }}
+					</div>
 					<div :class="$style.grid2">
 						<MkSelect v-model="noteVisibility" :items="noteVisibilitySelectDef">
 							<template #label>{{ i18n.ts._moonArchive.noteVisibility }}</template>
@@ -707,7 +769,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<template #label>{{ i18n.ts._moonArchive.attachCoverToNoteLabel }}</template>
 						<template #caption>{{ i18n.ts._moonArchive.attachCoverToNoteCaption }}</template>
 					</MkSwitch>
-					<MkInput v-model="noteCw" placeholder="任意">
+					<MkInput v-model="noteCw" :placeholder="i18n.ts._moonArchive.optionalPlaceholder">
 						<template #label>CW</template>
 					</MkInput>
 					<MkSwitch v-model="useCustomPostText">
@@ -732,8 +794,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<i class="ti ti-calendar-check"></i> {{ props.promoteFromWant ? i18n.ts._moonArchive.promoteToCalendarConfirm : i18n.ts._moonArchive.saveSchedule }}
 				</MkButton>
 				<MkButton v-else primary :disabled="saving" @click="saveAndPost">
-					<i class="ti ti-send"></i> {{ i18n.ts._moonArchive.saveAndPost }}
+					<i class="ti ti-send"></i> {{ hasExistingNote ? i18n.ts._moonArchive.repostNoteBtn : i18n.ts._moonArchive.saveAndPost }}
 				</MkButton>
+			</template>
+			<template v-else-if="hasExistingNote">
+				<MkButton :disabled="saving" @click="saveAndPost">{{ i18n.ts._moonArchive.repostNoteBtn }}</MkButton>
+				<MkButton primary :disabled="saving" @click="saveOnly">{{ i18n.ts._moonArchive.saveChangesOnly }}</MkButton>
 			</template>
 			<template v-else>
 				<MkButton :disabled="saving" @click="saveOnly">{{ i18n.ts._moonArchive.saveOnly }}</MkButton>
@@ -814,6 +880,7 @@ const detailInputEl = useTemplateRef('detailInputEl');
 const saving = ref(false);
 const uploadingCover = ref(false);
 const uploadingDetail = ref(false);
+const createdSessionId = ref<string | null>(props.session?.id ?? null);
 
 function pad2(n: number): string {
 	return String(n).padStart(2, '0');
@@ -840,13 +907,21 @@ function todayDateKey(): string {
 	return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 }
 
+function addDaysToDateKey(dateKey: string, days: number): string {
+	const d = new Date(`${dateKey.slice(0, 10)}T00:00:00`);
+	if (Number.isNaN(d.getTime())) return todayDateKey();
+	d.setDate(d.getDate() + days);
+	return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+
 const isCalendarContext = computed(() => Boolean(props.calendarMode || props.promoteFromWant));
+const hasExistingNote = computed(() => Boolean(props.session?.noteId));
 
 // 種別（通常メモ vs TRPG）
 const initialIsTrpg = (() => {
 	if (props.promoteFromWant || props.finishReportMode) return true;
 	if (props.session) return props.session.entryType !== 'memo';
-	if (props.calendarMode) return false; // カレンダー新規作成は軽快な「通常メモ」を既定にし、TRPGトグルで切替
+	if (props.calendarMode) return false;
 	return true;
 })();
 const isTrpgMode = ref(initialIsTrpg);
@@ -864,7 +939,11 @@ const showTopScheduleBlock = computed(() => {
 const dialogTitle = computed(() => {
 	if (props.promoteFromWant) return i18n.ts._moonArchive.promoteToCalendarTitle;
 	if (props.finishReportMode) return i18n.ts._moonArchive.finishTrpgReportTitle;
-	if (props.session) return i18n.ts._moonArchive.editSession;
+	if (props.session) {
+		return (!isTrpgMode.value || isCalendarContext.value)
+			? i18n.ts._moonArchive.editScheduleEvent
+			: i18n.ts._moonArchive.editSession;
+	}
 	if (props.calendarMode) return i18n.ts._moonArchive.addScheduleEvent;
 	return i18n.ts._moonArchive.newSession;
 });
@@ -927,17 +1006,22 @@ const participants = ref<MoonSessionParticipant[]>(
 // 日時・複数日程・繰り返し・通知設定
 const existingSchedules = props.session?.schedules ?? [];
 const initialDateBase = props.initialScheduleDate || todayDateKey();
+const defaultTimeForMode = (trpg: boolean) => (trpg ? '21:00' : '10:00');
+const initialDefaultTime = defaultTimeForMode(initialIsTrpg);
+
 const primaryAllDay = ref(existingSchedules[0]?.allDay ?? false);
 const primaryStartLocal = ref(
 	existingSchedules[0]
 		? toLocalInput(existingSchedules[0].startAt, existingSchedules[0].allDay)
-		: `${initialDateBase}T21:00`,
+		: `${initialDateBase}T${initialDefaultTime}`,
 );
 const primaryEndLocal = ref(
 	existingSchedules[0]
 		? toLocalInput(existingSchedules[0].endAt, existingSchedules[0].allDay)
 		: '',
 );
+const savedStartTime = ref(primaryStartLocal.value.includes('T') ? primaryStartLocal.value.slice(11, 16) : initialDefaultTime);
+const savedEndTime = ref(primaryEndLocal.value.includes('T') ? primaryEndLocal.value.slice(11, 16) : '');
 
 const multiScheduleMode = ref(existingSchedules.length > 1);
 const recurringMode = ref(false);
@@ -980,33 +1064,80 @@ const { model: recurrenceEndMode, def: recurrenceEndModeDef } = useMkSelect({
 const recurrenceCount = ref(4);
 const recurrenceUntilDate = ref('');
 
-watch(primaryAllDay, (allDay) => {
-	if (allDay) {
-		if (primaryStartLocal.value.includes('T')) primaryStartLocal.value = primaryStartLocal.value.slice(0, 10);
-		if (primaryEndLocal.value.includes('T')) primaryEndLocal.value = primaryEndLocal.value.slice(0, 10);
-	} else {
-		if (primaryStartLocal.value && !primaryStartLocal.value.includes('T')) primaryStartLocal.value = `${primaryStartLocal.value}T21:00`;
-		if (primaryEndLocal.value && !primaryEndLocal.value.includes('T')) primaryEndLocal.value = `${primaryEndLocal.value}T23:00`;
+watch(isTrpgMode, (nextTrpg, prevTrpg) => {
+	// 新規作成でまだ既定時刻のままなら通常メモ(10:00)⇔TRPG(21:00)へ自然に合わせる
+	if (!props.session && !primaryAllDay.value && primaryStartLocal.value.endsWith(`T${defaultTimeForMode(prevTrpg)}`)) {
+		const nextTime = defaultTimeForMode(nextTrpg);
+		primaryStartLocal.value = `${primaryStartLocal.value.slice(0, 10)}T${nextTime}`;
+		savedStartTime.value = nextTime;
 	}
 });
 
-watch(multiScheduleMode, (on) => {
-	if (on) {
-		recurringMode.value = false;
-		if (schedules.value.length === 0) {
-			schedules.value = [{
-				label: 'Day1',
-				startLocal: primaryStartLocal.value || `${initialDateBase}T21:00`,
-				endLocal: primaryEndLocal.value,
-				allDay: primaryAllDay.value,
-			}];
+watch(primaryAllDay, (allDay) => {
+	if (allDay) {
+		if (primaryStartLocal.value.includes('T')) {
+			savedStartTime.value = primaryStartLocal.value.slice(11, 16) || defaultTimeForMode(isTrpgMode.value);
+			primaryStartLocal.value = primaryStartLocal.value.slice(0, 10);
+		}
+		if (primaryEndLocal.value.includes('T')) {
+			savedEndTime.value = primaryEndLocal.value.slice(11, 16);
+			primaryEndLocal.value = primaryEndLocal.value.slice(0, 10);
+		}
+	} else {
+		if (primaryStartLocal.value && !primaryStartLocal.value.includes('T')) {
+			primaryStartLocal.value = `${primaryStartLocal.value}T${savedStartTime.value || defaultTimeForMode(isTrpgMode.value)}`;
+		}
+		if (primaryEndLocal.value && !primaryEndLocal.value.includes('T')) {
+			primaryEndLocal.value = `${primaryEndLocal.value}T${savedEndTime.value || '23:00'}`;
 		}
 	}
 });
 
+async function onToggleMultiSchedule(next: boolean) {
+	if (next) {
+		recurringMode.value = false;
+		if (schedules.value.length <= 1) {
+			schedules.value = [{
+				label: schedules.value[0]?.label || 'Day1',
+				startLocal: primaryStartLocal.value || `${initialDateBase}T${defaultTimeForMode(isTrpgMode.value)}`,
+				endLocal: primaryEndLocal.value,
+				allDay: primaryAllDay.value,
+			}];
+		}
+		multiScheduleMode.value = true;
+		return;
+	}
+
+	if (schedules.value.length > 1) {
+		const { canceled } = await os.confirm({
+			type: 'warning',
+			text: i18n.tsx._moonArchive.multiScheduleOffConfirm({ count: schedules.value.length - 1 }),
+		});
+		if (canceled) return;
+	}
+	if (schedules.value[0]) {
+		primaryAllDay.value = schedules.value[0].allDay;
+		primaryStartLocal.value = schedules.value[0].startLocal;
+		primaryEndLocal.value = schedules.value[0].endLocal;
+	}
+	multiScheduleMode.value = false;
+}
+
 watch(recurringMode, (on) => {
 	if (on) {
+		if (multiScheduleMode.value && schedules.value[0]) {
+			primaryAllDay.value = schedules.value[0].allDay;
+			primaryStartLocal.value = schedules.value[0].startLocal;
+			primaryEndLocal.value = schedules.value[0].endLocal;
+		}
 		multiScheduleMode.value = false;
+	}
+});
+
+watch(recurrenceEndMode, (mode) => {
+	if (mode === 'until' && !recurrenceUntilDate.value) {
+		const base = primaryStartLocal.value.slice(0, 10) || initialDateBase;
+		recurrenceUntilDate.value = addDaysToDateKey(base, 30);
 	}
 });
 
@@ -1169,7 +1300,7 @@ const { model: clipId, def: clipSelectDef } = useMkSelect({
 	initialValue: props.session?.clipId ?? defaultTemplate?.defaultClipId ?? '',
 });
 
-const postNoteOnSave = ref(!isCalendarContext.value);
+const postNoteOnSave = ref(!isCalendarContext.value && !hasExistingNote.value);
 const noteLocalOnly = ref(false);
 const includeSessionUrl = ref(initialSessionVisibility !== 'private');
 const attachCoverFile = ref(true);
@@ -1177,9 +1308,34 @@ const noteCw = ref('');
 const useCustomPostText = ref(false);
 const customPostText = ref('');
 
+// 非公開カレンダー一時選択時の退避値（戻した際に復元するため）
+const prePrivateVisibility = ref<MoonArchiveVisibility | null>(null);
+const prePrivateIncludeUrl = ref<boolean | null>(null);
+
+watch(isPrivateCalendar, (priv, prev) => {
+	if (priv) {
+		if (!prev) {
+			prePrivateVisibility.value = visibility.value;
+			prePrivateIncludeUrl.value = includeSessionUrl.value;
+		}
+		visibility.value = 'private';
+		postNoteOnSave.value = false;
+		includeSessionUrl.value = false;
+	} else if (prev) {
+		if (prePrivateVisibility.value != null) {
+			visibility.value = prePrivateVisibility.value;
+			prePrivateVisibility.value = null;
+		}
+		if (prePrivateIncludeUrl.value != null) {
+			includeSessionUrl.value = prePrivateIncludeUrl.value;
+			prePrivateIncludeUrl.value = null;
+		}
+	}
+}, { immediate: true });
+
 const previewSessionUrl = computed(() => {
 	if (!includeSessionUrl.value) return null;
-	const idPart = props.session?.id ?? '<ID>';
+	const idPart = createdSessionId.value ?? '<ID>';
 	return `${window.location.origin}/moon/sessions/${idPart}`;
 });
 
@@ -1226,14 +1382,6 @@ const renderedPreview = computed(() => {
 	}, activeFormatTemplate.value);
 });
 
-watch(isPrivateCalendar, (priv) => {
-	if (priv) {
-		visibility.value = 'private';
-		postNoteOnSave.value = false;
-		includeSessionUrl.value = false;
-	}
-}, { immediate: true });
-
 watch(selectedTemplateId, (newId) => {
 	if (!newId) {
 		activeFormatTemplate.value = DEFAULT_MOON_REPORT_TEMPLATE;
@@ -1241,12 +1389,12 @@ watch(selectedTemplateId, (newId) => {
 	}
 	const tpl = props.templates.find(t => t.id === newId);
 	if (!tpl) return;
-	if (tpl.defaultSystem) system.value = tpl.defaultSystem;
+	if (tpl.defaultSystem && !system.value.trim()) system.value = tpl.defaultSystem;
 	activeFormatTemplate.value = tpl.formatTemplate || DEFAULT_MOON_REPORT_TEMPLATE;
-	if (!isPrivateCalendar.value) {
+	if (!isPrivateCalendar.value && !props.session) {
 		visibility.value = tpl.defaultVisibility;
 	}
-	if (tpl.defaultClipId) clipId.value = tpl.defaultClipId;
+	if (tpl.defaultClipId && !clipId.value) clipId.value = tpl.defaultClipId;
 	if (tpl.defaultRoles.length > 0 && participants.value.every(p => !p.pcName && !p.plName && !p.user)) {
 		participants.value = tpl.defaultRoles.map(role => ({ role, pcName: '', plName: '', user: null }));
 	}
@@ -1532,7 +1680,7 @@ function moveParticipant(idx: number, delta: number) {
 function addSchedule() {
 	schedules.value.push({
 		label: `Day${schedules.value.length + 1}`,
-		startLocal: `${initialDateBase}T21:00`,
+		startLocal: `${initialDateBase}T${defaultTimeForMode(isTrpgMode.value)}`,
 		endLocal: '',
 		allDay: false,
 	});
@@ -1621,10 +1769,10 @@ function buildPayload() {
 		playStyle: isTrpgMode.value ? playStyle.value : '',
 		participationRole: isTrpgMode.value ? participationRole.value : '',
 		playedAt: showTopScheduleBlock.value
-			? (parsedSchedules[0]?.startAt ?? fromLocalInput(playedAtLocal.value, false))
+			? (parsedSchedules[0]?.startAt ?? null)
 			: fromLocalInput(playedAtLocal.value, false),
 		playedEndAt: showTopScheduleBlock.value
-			? (parsedSchedules[0]?.endAt ?? fromLocalInput(playedEndAtLocal.value, false))
+			? (parsedSchedules[0]?.endAt ?? null)
 			: fromLocalInput(playedEndAtLocal.value, false),
 		scenarioTitle: scenarioTitle.value.trim(),
 		kp: isTrpgMode.value ? (kp.value.trim() || null) : null,
@@ -1659,7 +1807,14 @@ function buildPayload() {
 
 async function saveRecord(): Promise<MoonPackedSession | null> {
 	if (!scenarioTitle.value.trim()) {
-		await os.alert({ type: 'error', text: i18n.ts._moonArchive.scenarioTitleRequired });
+		await os.alert({
+			type: 'error',
+			text: isTrpgMode.value ? i18n.ts._moonArchive.scenarioTitleRequired : i18n.ts._moonArchive.eventTitleRequired,
+		});
+		return null;
+	}
+	if (showTopScheduleBlock.value && recurringMode.value && recurrenceEndMode.value === 'until' && recurringPreview.value.length === 0) {
+		await os.alert({ type: 'error', text: i18n.ts._moonArchive.recurrenceUntilRequired });
 		return null;
 	}
 	const payload = buildPayload();
@@ -1670,13 +1825,16 @@ async function saveRecord(): Promise<MoonPackedSession | null> {
 	if (!isPrivateCalendar.value) {
 		saveDefaultVisibility('session', visibility.value);
 	}
-	if (props.session) {
+	if (createdSessionId.value) {
 		return await (misskeyApi as any)('moon/archive/sessions/update', {
-			id: props.session.id,
+			id: createdSessionId.value,
 			...payload,
 		}) as MoonPackedSession;
 	}
-	return await (misskeyApi as any)('moon/archive/sessions/create', payload) as MoonPackedSession;
+	const created = await (misskeyApi as any)('moon/archive/sessions/create', payload) as MoonPackedSession;
+	createdSessionId.value = created.id;
+	emit('saved', created);
+	return created;
 }
 
 async function saveOnly() {
@@ -1694,6 +1852,13 @@ async function saveOnly() {
 }
 
 async function saveAndPost() {
+	if (hasExistingNote.value) {
+		const { canceled } = await os.confirm({
+			type: 'warning',
+			text: i18n.ts._moonArchive.repostNoteConfirm,
+		});
+		if (canceled) return;
+	}
 	saving.value = true;
 	try {
 		const saved = await saveRecord();
@@ -1735,6 +1900,14 @@ async function saveAndPost() {
 .sectionCard {
 	padding: 14px;
 	border-radius: 10px;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.dividerSubBlock {
+	padding-top: 10px;
+	border-top: 1px solid var(--MI_THEME-divider);
 	display: flex;
 	flex-direction: column;
 	gap: 10px;
@@ -1796,7 +1969,8 @@ async function saveAndPost() {
 	gap: 8px;
 }
 
-.recurringPreviewBox {
+.recurringPreviewBox,
+.recurringEditHint {
 	display: flex;
 	align-items: flex-start;
 	gap: 8px;
@@ -1804,6 +1978,24 @@ async function saveAndPost() {
 	border-radius: 8px;
 	font-size: 0.82em;
 	background: var(--MI_THEME-accentedBg);
+}
+
+.existingNoteHint {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 0.82em;
+	opacity: 0.85;
+	margin-bottom: 6px;
+}
+
+.postedBadge {
+	margin-left: 6px;
+	padding: 1px 7px;
+	border-radius: 999px;
+	font-size: 0.78em;
+	background: var(--MI_THEME-accentedBg);
+	color: var(--MI_THEME-accent);
 }
 
 .reminderSection {

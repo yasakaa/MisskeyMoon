@@ -14029,7 +14029,7 @@ export interface Locale extends ILocale {
          */
         "coverImage": string;
         /**
-         * 静止画のみ・Misskey標準アップローダーを使用（既定で圧縮「高」／オリジナル画質も選択可・公開設定時はOGP画像にも使用）
+         * 静止画のみ・公開時はURL共有時のサムネイルにも使われます
          */
         "coverImageLimitHint": string;
         /**
@@ -14129,7 +14129,7 @@ export interface Locale extends ILocale {
          */
         "detailImages": string;
         /**
-         * 最大4枚・静止画のみ（Misskey標準アップローダーを使用・既定で圧縮「高」／オリジナル画質も選択可）
+         * 最大4枚・静止画のみ（添付後に個別のぼかし表示を設定できます）
          */
         "detailImagesLimitHint": string;
         /**
@@ -14137,7 +14137,7 @@ export interface Locale extends ILocale {
          */
         "detailImagesLimitReached": string;
         /**
-         * 画像を追加（自動圧縮）
+         * 画像を追加
          */
         "addDetailImage": string;
         /**
@@ -14817,7 +14817,7 @@ export interface Locale extends ILocale {
          */
         "calendarSyncSection": string;
         /**
-         * カレンダーごとの秘密URLを Googleカレンダー・Appleカレンダー等に購読登録すると、卓予定やキャラクター誕生日を外部カレンダーへ自動同期できます。
+         * カレンダーごとの秘密URLを Googleカレンダー・Appleカレンダー等に購読登録すると、予定やキャラクター誕生日を外部カレンダーへ自動同期できます。
          */
         "icalHelpDesc": string;
         /**
@@ -14825,7 +14825,7 @@ export interface Locale extends ILocale {
          */
         "newCalendarName": string;
         /**
-         * 例: TRPGメイン卓 / キャンペーン
+         * 例: メイン予定 / TRPG卓 / プライベート
          */
         "calendarNamePlaceholder": string;
         /**
@@ -14885,7 +14885,7 @@ export interface Locale extends ILocale {
          */
         "eventOrScenarioTitle": string;
         /**
-         * 任意（TRPGの場合は CoC6 等）
+         * 例: CoC6 / エモクロア / インセイン
          */
         "systemOptionalPlaceholder": string;
         /**
@@ -14901,19 +14901,19 @@ export interface Locale extends ILocale {
          */
         "subscribeInGoogleCalendar": string;
         /**
-         * Googleカレンダー側で外部カレンダー全体を表示するには、下の「Googleカレンダーで丸ごと購読」を押すか、Googleカレンダーの「他のカレンダー → ＋ → URLで追加」に .ics URL を貼り付けてください（※公開HTTPSドメインでの運用時に同期されます。localhost環境ではGoogleサーバーから接続できません）。
+         * Googleカレンダー側で外部カレンダー全体を表示するには、下の「Googleカレンダーで丸ごと購読」を押すか、Googleカレンダーの「他のカレンダー → ＋ → URLで追加」に .ics URL を貼り付けてください。
          */
         "googleSubscribeGuide": string;
         /**
-         * ※Fediverseアカウント（自鯖・他鯖とも可）を紐づけても、先方への通知やメンションは一切送信されません（管理・プロフィールリンク専用）。
+         * ※このサーバー・他サーバーどちらのアカウントを紐づけても、先方への通知やメンションは一切送信されません（管理・プロフィールリンク専用）。
          */
         "fediLinkNoNotifyHint": string;
         /**
-         * Fediユーザーを紐づけ（通知なし）
+         * ユーザーを紐づけ
          */
         "linkFediUser": string;
         /**
-         * Fediユーザーから参加者を追加（通知なし）
+         * ユーザーから追加
          */
         "addFediAttendee": string;
         /**
@@ -14933,7 +14933,7 @@ export interface Locale extends ILocale {
          */
         "privateCalendarLockedHint": string;
         /**
-         * 誤爆防止のため、非公開カレンダーに登録された予定・卓報告はノート投稿や外部共有ができません（本人ログイン時のみ閲覧可・秘密 .ics URL 経由で Googleカレンダー同期のみ可能）。
+         * 意図しない公開を防ぐため、非公開カレンダーに登録された予定・卓報告はノート投稿や外部共有ができません（本人ログイン時のみ閲覧可・秘密 .ics URL 経由での Googleカレンダー同期は利用可能）。
          */
         "privateCalendarNoNoteHint": string;
         /**
@@ -14949,7 +14949,7 @@ export interface Locale extends ILocale {
          */
         "calendarTrpgToggleLabel": string;
         /**
-         * TRPG用の入力項目（カバー画像・予定詳細・参加PC紐づけ等）を表示し、卓報告一覧とも連動します。
+         * システム・KP/PL・参加PC紐づけ・ネタバレ欄などのTRPG項目を表示し、卓記録一覧とも連動します。
          */
         "calendarTrpgToggleOnCaption": string;
         /**
@@ -15061,11 +15061,11 @@ export interface Locale extends ILocale {
          */
         "locationTrpgPlaceholder": string;
         /**
-         * 自由記入欄 / MEMO（Markdown・MFM対応）
+         * メモ・詳細
          */
         "freeMemoField": string;
         /**
-         * 持ち物・URL・メモなどを自由に記入できます（Markdown・MFM・カスタム絵文字対応）
+         * 持ち物・URL・感想などを自由に記入できます（Markdown・MFM・カスタム絵文字対応）
          */
         "freeMemoPlaceholder": string;
         /**
@@ -15085,7 +15085,7 @@ export interface Locale extends ILocale {
          */
         "extraOptionsSection": string;
         /**
-         * 予定詳細（形式・参加区分・参加者情報・結果）
+         * セッション詳細（形式・参加区分・参加者情報・結果）
          */
         "trpgDetailsToggle": string;
         /**
@@ -15172,5 +15172,105 @@ export interface Locale extends ILocale {
          * 参加者
          */
         "attendeesDoneLabel": string;
+        /**
+         * 実施済み
+         */
+        "statusDoneMemo": string;
+        /**
+         * 予定・記録が見つからないか、閲覧権限がありません。
+         */
+        "entryNotFound": string;
+        /**
+         * 非表示・ワンクッション画像
+         */
+        "hiddenImageLabel": string;
+        /**
+         * 中止した予定も表示
+         */
+        "showCanceledToggle": string;
+        /**
+         * カレンダーは最大2件まで作成できます（公開用＋非公開用など）。
+         */
+        "calendarLimitReached": string;
+        /**
+         * 下の「Googleカレンダーで丸ごと購読」「.ics URLをコピー」で出力される URL に反映されます。
+         */
+        "icalIncludeBirthdaysCaption": string;
+        /**
+         * カレンダー管理を開く
+         */
+        "openCalendarManageLink": string;
+        /**
+         * カレンダーの作成・色変更・削除・外部カレンダー購読はカレンダー画面の「外部連携・出力」タブで一括管理できます。
+         */
+        "calendarManageMovedHint": string;
+        /**
+         * 予定を編集
+         */
+        "editScheduleEvent": string;
+        /**
+         * 予定タイトルを入力してください。
+         */
+        "eventTitleRequired": string;
+        /**
+         * 繰り返しの終了日を入力してください。
+         */
+        "recurrenceUntilRequired": string;
+        /**
+         * 繰り返し予定として登録された各日程を個別に編集しています。間隔を作り直す場合は「繰り返し」をオンにしてください。
+         */
+        "recurringEditNotice": string;
+        /**
+         * 「複数日程」をオフにすると、2件目以降の {count} 件の日程は削除されます。よろしいですか？
+         */
+        "multiScheduleOffConfirm": ParameterizedString<"count">;
+        /**
+         * 画像添付（メイン・追加）
+         */
+        "imagesFolderLabel": string;
+        /**
+         * ※ドライブ上の画像設定に即時反映されます
+         */
+        "spoilerBlurImmediateHint": string;
+        /**
+         * ラベル
+         */
+        "urlLabelPlaceholder": string;
+        /**
+         * HO / 役割
+         */
+        "hoRolePlaceholder": string;
+        /**
+         * 例: 全生還 / 8生還・4ロスト
+         */
+        "outcomePlaceholder": string;
+        /**
+         * 任意
+         */
+        "optionalPlaceholder": string;
+        /**
+         * 保存と同時にノートへ投稿する
+         */
+        "postNoteOnCalendarEdit": string;
+        /**
+         * 投稿済み
+         */
+        "alreadyPostedBadge": string;
+        /**
+         * この予定・記録にはすでに投稿済みのノートが紐づいています。通常の修正だけであればノート投稿は不要です。
+         */
+        "alreadyPostedNoteHint": string;
+        /**
+         * 新しくノートを再投稿
+         */
+        "repostNoteBtn": string;
+        /**
+         * すでに投稿済みのノートがあります。新しく別のノートを投稿して紐づけを上書きしますか？
+         */
+        "repostNoteConfirm": string;
+        /**
+         * 更新を保存
+         */
+        "saveChangesOnly": string;
     };
 }

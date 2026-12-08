@@ -25,6 +25,7 @@ export const paramDef = {
 		end: { type: 'string', minLength: 1, maxLength: 64 },
 		calendarId: { type: 'string', format: 'misskey:id', nullable: true },
 		includeBirthdays: { type: 'boolean', default: true },
+		includeCanceled: { type: 'boolean', default: false },
 	},
 	required: ['start', 'end'],
 } as const;
@@ -52,6 +53,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				end: ps.end,
 				calendarId: ps.calendarId,
 				includeBirthdays: ps.includeBirthdays,
+				includeCanceled: ps.includeCanceled,
 			});
 		});
 	}

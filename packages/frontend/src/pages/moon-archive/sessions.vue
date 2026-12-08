@@ -496,20 +496,19 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 		<div v-else-if="tab === 'manage' && isOwnArchive" class="_gaps_m">
 			<div class="_panel" :class="$style.card">
-				<h4>{{ i18n.ts._moonArchive.calendarsTitle }} ({{ calendars.length }} / 2)</h4>
-				<div class="_gaps_s">
+				<div :class="$style.cardHeader">
+					<h4 style="margin: 0;">{{ i18n.ts._moonArchive.calendarsTitle }} ({{ calendars.length }} / 2)</h4>
+					<MkA to="/moon/calendar" class="_link">
+						<i class="ti ti-calendar-event"></i> {{ i18n.ts._moonArchive.openCalendarManageLink }}
+					</MkA>
+				</div>
+				<div :class="$style.limitNote">{{ i18n.ts._moonArchive.calendarManageMovedHint }}</div>
+				<div v-if="calendars.length > 0" class="_gaps_s">
 					<div v-for="cal in calendars" :key="cal.id" :class="$style.manageRow">
-						<span><strong>{{ cal.name }}</strong> ({{ visibilityLabel(cal.visibility) }})</span>
-						<MkButton inline danger @click="deleteCalendar(cal.id)"><i class="ti ti-trash"></i></MkButton>
-					</div>
-					<div v-if="calendars.length < 2" :class="$style.filters">
-						<MkInput v-model="newCalendarName" placeholder="公開用カレンダー" style="flex: 1;">
-							<template #label>{{ i18n.ts.name }}</template>
-						</MkInput>
-						<MkSelect v-model="newCalendarVisibility" :items="calVisDef">
-							<template #label>{{ i18n.ts._moonArchive.visibility }}</template>
-						</MkSelect>
-						<MkButton primary style="align-self: flex-end;" @click="createCalendar"><i class="ti ti-plus"></i> {{ i18n.ts.add }}</MkButton>
+						<span>
+							<i v-if="cal.visibility === 'private'" class="ti ti-lock"></i>
+							<strong>{{ cal.name }}</strong> ({{ visibilityLabel(cal.visibility) }})
+						</span>
 					</div>
 				</div>
 			</div>
@@ -615,7 +614,6 @@ const { model: statusFilter, def: statusFilterDef } = useMkSelect({
 		{ label: i18n.ts._moonArchive.statusDone, value: 'done' as '' | MoonSessionStatus },
 		{ label: i18n.ts._moonArchive.statusPlanned, value: 'planned' as '' | MoonSessionStatus },
 		{ label: i18n.ts._moonArchive.statusOngoing, value: 'ongoing' as '' | MoonSessionStatus },
-		{ label: i18n.ts._moonArchive.statusWant, value: 'want' as '' | MoonSessionStatus },
 		{ label: i18n.ts._moonArchive.statusCanceled, value: 'canceled' as '' | MoonSessionStatus },
 	],
 	initialValue: '' as '' | MoonSessionStatus,
@@ -694,15 +692,6 @@ const newTemplateFormat = ref(DEFAULT_MOON_REPORT_TEMPLATE);
 const newTemplateIsDefault = ref(false);
 
 const newTagName = ref('');
-const newCalendarName = ref('');
-const { model: newCalendarVisibility, def: calVisDef } = useMkSelect({
-	items: [
-		{ label: i18n.ts._moonArchive.visibilityLocal, value: 'local' as MoonArchiveVisibility },
-		{ label: i18n.ts._moonArchive.visibilityPublic, value: 'public' as MoonArchiveVisibility },
-		{ label: i18n.ts._moonArchive.visibilityPrivate, value: 'private' as MoonArchiveVisibility },
-	],
-	initialValue: 'local' as MoonArchiveVisibility,
-});
 
 function statusLabel(st: MoonSessionStatus): string {
 	switch (st) {
@@ -814,7 +803,11 @@ async function fetchSessions() {
 		};
 		if (props.username) params.username = props.username;
 		if (systemFilter.value) params.system = systemFilter.value;
-		if (statusFilter.value) params.status = statusFilter.value;
+		if (statusFilter.value) {
+			params.status = statusFilter.value;
+		} else {
+			params.excludeStatus = 'want';
+		}
 		if (playStyleFilter.value) params.playStyle = playStyleFilter.value;
 		if (roleFilter.value) params.participationRole = roleFilter.value;
 		if (characterFilter.value) params.characterId = characterFilter.value;
@@ -1034,34 +1027,6 @@ async function deleteTemplate(id: string) {
 		await (misskeyApi as any)('moon/archive/templates/delete', { id });
 		templates.value = templates.value.filter(t => t.id !== id);
 		if (editingTemplateId.value === id) resetTemplateForm();
-	} catch (err: any) {
-		await os.alert({ type: 'error', text: err?.message ?? String(err) });
-	}
-}
-
-async function createCalendar() {
-	if (!newCalendarName.value.trim()) {
-		await os.alert({ type: 'error', text: i18n.ts._moonArchive.calendarNameRequired });
-		return;
-	}
-	try {
-		const created = await (misskeyApi as any)('moon/archive/calendars/create', {
-			name: newCalendarName.value.trim(),
-			visibility: newCalendarVisibility.value,
-		}) as MoonPackedCalendar;
-		calendars.value = [...calendars.value, created];
-		newCalendarName.value = '';
-		os.success();
-	} catch (err: any) {
-		await os.alert({ type: 'error', text: err?.message ?? String(err) });
-	}
-}
-
-async function deleteCalendar(id: string) {
-	try {
-		await (misskeyApi as any)('moon/archive/calendars/delete', { id });
-		calendars.value = calendars.value.filter(c => c.id !== id);
-		if (calendarFilter.value === id) calendarFilter.value = '';
 	} catch (err: any) {
 		await os.alert({ type: 'error', text: err?.message ?? String(err) });
 	}

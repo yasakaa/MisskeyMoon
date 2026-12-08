@@ -53,13 +53,18 @@ export function expandRecurringLocalSchedules(opts: {
 		? baseEnd.getTime() - baseStart.getTime()
 		: null;
 
+	const validUntil = opts.mode === 'until'
+		? (() => {
+			if (!opts.untilDate.trim()) return null;
+			const d = new Date(`${opts.untilDate.slice(0, 10)}T23:59:59`);
+			return Number.isNaN(d.getTime()) ? null : d;
+		})()
+		: null;
+	if (opts.mode === 'until' && !validUntil) return [];
+
 	const maxLimit = opts.mode === 'count'
 		? Math.min(Math.max(Math.trunc(opts.count) || 1, 1), 100)
 		: 100;
-	const untilLimit = opts.mode === 'until' && opts.untilDate.trim()
-		? new Date(`${opts.untilDate.slice(0, 10)}T23:59:59`)
-		: null;
-	const validUntil = untilLimit && !Number.isNaN(untilLimit.getTime()) ? untilLimit : null;
 
 	const out: { label: string; startLocal: string; endLocal: string; allDay: boolean }[] = [];
 	const baseDay = baseStart.getDate();
@@ -615,17 +620,54 @@ export function formatMoonDateTimeShort(iso: string): string {
 	return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+export function formatMoonScheduleRange(
+	sc: { startAt: string; endAt: string | null; allDay: boolean },
+	allDayLabel: string,
+): string {
+	const s = new Date(sc.startAt);
+	if (Number.isNaN(s.getTime())) return '';
+	const pad2 = (n: number) => String(n).padStart(2, '0');
+	const dateKey = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+	const fmtDate = (d: Date) => `${d.getFullYear()}/${pad2(d.getMonth() + 1)}/${pad2(d.getDate())}`;
+	const fmtDateTime = (d: Date) => `${fmtDate(d)} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+
+	if (sc.allDay) {
+		const startDateStr = fmtDate(s);
+		if (!sc.endAt) return `${startDateStr} (${allDayLabel})`;
+		const e = new Date(sc.endAt);
+		if (Number.isNaN(e.getTime()) || dateKey(s) === dateKey(e)) return `${startDateStr} (${allDayLabel})`;
+		return `${startDateStr} 〜 ${fmtDate(e)} (${allDayLabel})`;
+	}
+
+	const startStr = fmtDateTime(s);
+	if (!sc.endAt) return startStr;
+	const e = new Date(sc.endAt);
+	if (Number.isNaN(e.getTime())) return startStr;
+	if (dateKey(s) === dateKey(e)) {
+		return `${startStr} 〜 ${pad2(e.getHours())}:${pad2(e.getMinutes())}`;
+	}
+	return `${startStr} 〜 ${fmtDateTime(e)}`;
+}
+
 export function formatMoonSessionDateRange(session: Pick<MoonPackedSession, 'playedAt' | 'playedEndAt' | 'schedules' | 'createdAt'>): string {
-	const startIso = session.playedAt ?? session.schedules[0]?.startAt ?? null;
+	const firstSched = session.schedules[0] ?? null;
+	if (firstSched && (!session.playedAt || session.playedAt === firstSched.startAt)) {
+		if (firstSched.allDay) {
+			const s = formatMoonDateTimeShort(firstSched.startAt).slice(0, 10);
+			const e = firstSched.endAt ? formatMoonDateTimeShort(firstSched.endAt).slice(0, 10) : '';
+			return e && e !== s ? `${s} 〜 ${e}` : s;
+		}
+	}
+	const startIso = session.playedAt ?? firstSched?.startAt ?? null;
 	if (!startIso) return formatMoonDateTimeShort(session.createdAt).slice(0, 10);
-	const endIso = session.playedEndAt ?? session.schedules[0]?.endAt ?? null;
+	const endIso = session.playedEndAt ?? firstSched?.endAt ?? null;
 	const startStr = formatMoonDateTimeShort(startIso);
 	if (!endIso) return startStr;
 	const endStr = formatMoonDateTimeShort(endIso);
 	if (startStr.slice(0, 10) === endStr.slice(0, 10)) {
-		return `${startStr} → ${endStr.slice(11)}`;
+		return `${startStr} 〜 ${endStr.slice(11)}`;
 	}
-	return `${startStr} → ${endStr}`;
+	return `${startStr} 〜 ${endStr}`;
 }
 
 export function getMoonSessionPrimaryYear(session: Pick<MoonPackedSession, 'playedAt' | 'schedules' | 'createdAt'>): number {

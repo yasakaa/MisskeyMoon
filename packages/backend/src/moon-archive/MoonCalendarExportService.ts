@@ -93,7 +93,10 @@ export class MoonCalendarExportService {
 		end: string;
 		calendarId?: string | null;
 		includeBirthdays?: boolean;
+		includeCanceled?: boolean;
 	}): Promise<MoonCalendarEventsResult> {
+		const isOwner = opts.viewer?.id === opts.ownerId;
+		const showCanceled = Boolean(isOwner && opts.includeCanceled);
 		const startDate = new Date(opts.start);
 		const endDate = new Date(opts.end);
 		if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || endDate.getTime() < startDate.getTime()) {
@@ -128,7 +131,7 @@ export class MoonCalendarExportService {
 			.andWhere('s."playedAt" IS NOT NULL')
 			.andWhere('s."playedAt" >= :start', { start: startDate })
 			.andWhere('s."playedAt" <= :end', { end: clampedEnd })
-			.andWhere('s.status NOT IN (:...excluded)', { excluded: ['canceled', 'want'] })
+			.andWhere('s.status NOT IN (:...excluded)', { excluded: showCanceled ? ['want'] : ['canceled', 'want'] })
 			.andWhere('NOT EXISTS (SELECT 1 FROM "moon_session_schedule" sc WHERE sc."sessionId" = s.id)')
 			.orderBy('s."playedAt"', 'ASC')
 			.take(500);
@@ -147,7 +150,7 @@ export class MoonCalendarExportService {
 
 		for (const sc of schedules) {
 			const s = sessionMap.get(sc.sessionId);
-			if (!s || s.status === 'canceled' || s.status === 'want') continue;
+			if (!s || s.status === 'want' || (!showCanceled && s.status === 'canceled')) continue;
 			if (opts.calendarId && s.calendarId !== opts.calendarId) continue;
 			const cal = s.calendarId ? calMap.get(s.calendarId) ?? null : null;
 			const effVis = resolveEffectiveVisibility(s.visibility, cal?.visibility ?? null);
@@ -386,9 +389,39 @@ export class MoonCalendarExportService {
 		mimeType: string;
 		content: string;
 	}> {
+		const fetchAllSessions = async () => {
+			const all = [];
+			for (let offset = 0; offset < 2000; offset += 200) {
+				const chunk = await this.moonArchiveService.listSessions({
+					ownerId: me.id,
+					viewer: me,
+					entryType: 'all',
+					limit: 200,
+					offset,
+				});
+				all.push(...chunk);
+				if (chunk.length < 200) break;
+			}
+			return all;
+		};
+		const fetchAllCharacters = async () => {
+			const all = [];
+			for (let offset = 0; offset < 600; offset += 200) {
+				const chunk = await this.moonArchiveService.listCharacters({
+					ownerId: me.id,
+					viewer: me,
+					limit: 200,
+					offset,
+				});
+				all.push(...chunk);
+				if (chunk.length < 200) break;
+			}
+			return all;
+		};
+
 		const [sessions, characters, calendars, tags, templates] = await Promise.all([
-			this.moonArchiveService.listSessions({ ownerId: me.id, viewer: me, limit: 200 }),
-			this.moonArchiveService.listCharacters({ ownerId: me.id, viewer: me, limit: 200 }),
+			fetchAllSessions(),
+			fetchAllCharacters(),
 			this.moonArchiveService.listCalendars(me.id, me),
 			this.moonArchiveService.listTags(me.id, me),
 			this.moonArchiveService.listTemplates(me),
@@ -470,23 +503,30 @@ export class MoonCalendarExportService {
 
 			for (const sc of candidates) {
 				const session = sessionMap.get(sc.sessionId);
-				if (!session || session.status === 'canceled' || session.status === 'want') continue;
+				if (!session || session.status === 'canceled' || session.status === 'want' || session.status === 'done') continue;
 
 				const alreadySent = new Set(sc.remindedOffsets ?? []);
 				const dueOffsets: number[] = [];
+				const staleOffsets: number[] = [];
 
 				for (const mins of (sc.remindMinutesBefore ?? [])) {
 					if (alreadySent.has(mins)) continue;
 					const fireAt = sc.startAt.getTime() - mins * 60 * 1000;
-					if (now.getTime() >= fireAt) {
-						dueOffsets.push(mins);
+					const delayMs = now.getTime() - fireAt;
+					if (delayMs >= 0) {
+						if (delayMs > 20 * 60 * 1000) {
+							staleOffsets.push(mins);
+						} else {
+							dueOffsets.push(mins);
+						}
 					}
 				}
 
-				if (dueOffsets.length === 0) continue;
+				if (dueOffsets.length === 0 && staleOffsets.length === 0) continue;
 
-				const nextReminded = [...new Set([...(sc.remindedOffsets ?? []), ...dueOffsets])];
+				const nextReminded = [...new Set([...(sc.remindedOffsets ?? []), ...dueOffsets, ...staleOffsets])];
 				await this.scheduleRepo.update(sc.id, { remindedOffsets: nextReminded });
+				if (dueOffsets.length === 0) continue;
 
 				const jst = new Date(sc.startAt.getTime() + 9 * 60 * 60 * 1000);
 				const timeStr = sc.allDay

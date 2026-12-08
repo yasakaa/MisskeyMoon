@@ -425,6 +425,7 @@ export class MoonArchiveService {
 
 	private parseSchedules(inputs: MoonScheduleInput[] | undefined, userId: string, sessionId: string): MoonSessionSchedule[] {
 		if (!inputs || inputs.length === 0) return [];
+		const nowMs = Date.now();
 		const rows: MoonSessionSchedule[] = [];
 		for (const item of inputs.slice(0, MOON_ARCHIVE_LIMITS.maxSchedulesPerSession)) {
 			const startAt = new Date(item.startAt);
@@ -441,6 +442,8 @@ export class MoonArchiveService {
 			const offsets = [...new Set((item.remindMinutesBefore ?? [])
 				.filter(n => Number.isInteger(n) && n >= 0 && n <= 60 * 24 * 14))]
 				.slice(0, 8);
+			// 作成・更新時点で既に通知時刻を過ぎているオフセットは再送防止のため送信済み扱いとする
+			const alreadyPassedOffsets = offsets.filter(mins => (startAt.getTime() - mins * 60 * 1000) <= nowMs);
 			rows.push(Object.assign(new MoonSessionSchedule(), {
 				id: this.idService.gen(),
 				sessionId,
@@ -450,7 +453,7 @@ export class MoonArchiveService {
 				endAt,
 				allDay: Boolean(item.allDay),
 				remindMinutesBefore: offsets,
-				remindedOffsets: [],
+				remindedOffsets: alreadyPassedOffsets,
 			}));
 		}
 		return rows;
@@ -912,13 +915,25 @@ export class MoonArchiveService {
 			}
 		}
 
+		let fallbackComment = session.comment;
+		if (!fallbackComment?.trim()) {
+			const parts: string[] = [];
+			if (session.playedAt) {
+				const jst = new Date(session.playedAt.getTime() + 9 * 60 * 60 * 1000);
+				const dp = `${jst.getUTCFullYear()}/${String(jst.getUTCMonth() + 1).padStart(2, '0')}/${String(jst.getUTCDate()).padStart(2, '0')}`;
+				parts.push(`📅 ${dp}`);
+			}
+			if (session.location?.trim()) parts.push(`📍 ${session.location.trim()}`);
+			if (parts.length > 0) fallbackComment = parts.join(' / ');
+		}
+
 		return {
 			id: session.id,
 			scenarioTitle: session.scenarioTitle,
 			system: session.system,
 			outcome: session.outcome,
 			quote: session.quote,
-			comment: session.comment,
+			comment: fallbackComment,
 			coverImageUrl: coverFile ? this.driveFileEntityService.getPublicUrl(coverFile) : null,
 			coverIsSensitive: coverFile ? coverFile.isSensitive : false,
 			owner: {
@@ -936,6 +951,7 @@ export class MoonArchiveService {
 		viewer: MiUser | null | undefined;
 		entryType?: MoonSessionEntryType | 'all';
 		status?: MoonSessionStatus;
+		excludeStatus?: MoonSessionStatus;
 		calendarId?: string;
 		system?: string;
 		playStyle?: MoonSessionPlayStyle;
@@ -988,6 +1004,7 @@ export class MoonArchiveService {
 			qb.andWhere('s."entryType" = :entryType', { entryType: opts.entryType ?? 'trpg' });
 		}
 		if (opts.status) qb.andWhere('s.status = :status', { status: opts.status });
+		if (opts.excludeStatus) qb.andWhere('s.status != :excludeStatus', { excludeStatus: opts.excludeStatus });
 		if (opts.calendarId) qb.andWhere('s."calendarId" = :calendarId', { calendarId: opts.calendarId });
 		if (opts.system?.trim()) qb.andWhere('s.system ILIKE :system', { system: `%${opts.system.trim().replace(/[\\%_]/g, '\\$&')}%` });
 		if (opts.playStyle) qb.andWhere('s."playStyle" = :playStyle', { playStyle: opts.playStyle });

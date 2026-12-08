@@ -71,6 +71,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<MkSwitch v-model="showBirthdays">
 						<template #label><i class="ti ti-cake"></i> {{ i18n.ts._moonArchive.showBirthdaysToggle }}</template>
 					</MkSwitch>
+					<MkSwitch v-if="isOwnArchive" v-model="showCanceled">
+						<template #label><i class="ti ti-ban"></i> {{ i18n.ts._moonArchive.showCanceledToggle }}</template>
+					</MkSwitch>
 				</div>
 			</div>
 
@@ -106,11 +109,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<span :class="[$style.dayNum, cell.weekday === 0 ? $style.sunday : cell.weekday === 6 ? $style.saturday : null]">
 								{{ cell.day }}
 							</span>
-							<span v-if="cell.totalItems > 3" :class="$style.moreCount">+{{ cell.totalItems - 3 }}</span>
+							<span v-if="cell.hiddenCount > 0" :class="$style.moreCount">+{{ cell.hiddenCount }}</span>
 						</div>
 						<div :class="$style.cellPills">
 							<div
-								v-for="b in cell.birthdays.slice(0, 2)"
+								v-for="b in cell.visibleBirthdays"
 								:key="`b:${b.characterId}`"
 								:class="$style.birthdayPill"
 								:style="b.themeColor ? { borderLeftColor: b.themeColor } : undefined"
@@ -118,16 +121,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 								🎂 {{ b.name }}
 							</div>
 							<div
-								v-for="ev in cell.schedules.slice(0, Math.max(1, 3 - Math.min(cell.birthdays.length, 2)))"
+								v-for="ev in cell.visibleSchedules"
 								:key="ev.id"
-								:class="[$style.eventPill, ev.kind === 'played' ? $style.playedPill : null]"
+								:class="[$style.eventPill, ev.kind === 'played' ? $style.playedPill : null, ev.status === 'canceled' ? $style.canceledPill : null]"
 								:style="ev.color ? { borderLeftColor: ev.color } : undefined"
 							>
 								<i v-if="ev.calendarVisibility === 'private'" class="ti ti-lock"></i>
 								<i :class="ev.entryType === 'trpg' ? 'ti ti-dice-5' : 'ti ti-note'"></i>
 								<i v-if="ev.isRecurring" class="ti ti-repeat"></i>
 								<span v-if="!ev.allDay && ev.kind === 'schedule'" :class="$style.pillTime">{{ formatShortTime(ev.startAt) }}</span>
-								<span>{{ ev.scenarioTitle }}</span>
+								<span>{{ ev.scenarioTitle }}{{ ev.label ? ` (${ev.label})` : '' }}</span>
 							</div>
 						</div>
 					</button>
@@ -169,7 +172,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<div :class="$style.detailMain">
 							<span :class="$style.colorDot" :style="{ background: ev.color || 'var(--MI_THEME-accent)' }"></span>
 							<div>
-								<MkA :to="`/moon/sessions/${ev.sessionId}`" class="_link" style="font-weight: 700;">
+								<MkA :to="`/moon/sessions/${ev.sessionId}`" class="_link" :class="ev.status === 'canceled' ? $style.canceledTitle : null" style="font-weight: 700;">
 									<i :class="ev.entryType === 'trpg' ? 'ti ti-dice-5' : 'ti ti-note'"></i>
 									<i v-if="ev.isRecurring" class="ti ti-repeat"></i>
 									{{ ev.system ? `[${ev.system}] ` : '' }}{{ ev.scenarioTitle }}{{ ev.label ? ` (${ev.label})` : '' }}
@@ -178,7 +181,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 									<span>{{ formatEventRange(ev) }}</span>
 									<span v-if="ev.calendarName"> / <i v-if="ev.calendarVisibility === 'private'" class="ti ti-lock"></i>{{ ev.calendarName }}</span>
 									<span v-if="ev.kp"> / KP: {{ ev.kp }}</span>
-									<span v-if="ev.kind === 'played'" :class="$style.kindBadge">{{ i18n.ts._moonArchive.statusDone }}</span>
+									<span v-if="ev.status === 'canceled'" :class="$style.canceledBadge">{{ i18n.ts._moonArchive.statusCanceled }}</span>
+									<span v-else-if="ev.kind === 'played' || ev.status === 'done'" :class="$style.kindBadge">
+										{{ ev.entryType === 'memo' ? i18n.ts._moonArchive.statusDoneMemo : i18n.ts._moonArchive.statusDone }}
+									</span>
 								</div>
 								<div v-if="ev.location" :class="$style.locationLine">
 									<i class="ti ti-map-pin"></i>
@@ -294,7 +300,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<!-- Calendars & iCal Subscriptions -->
 			<div class="_panel" :class="$style.managePanel">
 				<div :class="$style.sectionTitle">
-					<i class="ti ti-calendar-share"></i> {{ i18n.ts._moonArchive.calendarSyncSection }}
+					<i class="ti ti-calendar-share"></i> {{ i18n.ts._moonArchive.calendarSyncSection }} ({{ calendars.length }} / 2)
 				</div>
 				<div :class="$style.hintText">
 					{{ i18n.ts._moonArchive.icalHelpDesc }}
@@ -304,7 +310,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<span>{{ i18n.ts._moonArchive.googleSubscribeGuide }}</span>
 				</div>
 
-				<div :class="$style.createCalRow">
+				<div v-if="calendars.length < 2" :class="$style.createCalRow">
 					<MkInput v-model="newCalName" :placeholder="i18n.ts._moonArchive.calendarNamePlaceholder" style="flex: 1; min-width: 180px;">
 						<template #label>{{ i18n.ts._moonArchive.newCalendarName }}</template>
 					</MkInput>
@@ -319,15 +325,20 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<i class="ti ti-plus"></i> {{ i18n.ts.add }}
 					</MkButton>
 				</div>
-
-				<MkSwitch v-model="icalIncludeBirthdays">
-					<template #label>{{ i18n.ts._moonArchive.icalIncludeBirthdays }}</template>
-				</MkSwitch>
+				<div v-else :class="$style.hintText">
+					{{ i18n.ts._moonArchive.calendarLimitReached }}
+				</div>
 
 				<div v-if="calendars.length === 0" :class="$style.emptyInline">
 					{{ i18n.ts._moonArchive.noCalendarsYet }}
 				</div>
 				<div v-else class="_gaps_s">
+					<div :class="$style.icsOptionBox">
+						<MkSwitch v-model="icalIncludeBirthdays">
+							<template #label>{{ i18n.ts._moonArchive.icalIncludeBirthdays }}</template>
+							<template #caption>{{ i18n.ts._moonArchive.icalIncludeBirthdaysCaption }}</template>
+						</MkSwitch>
+					</div>
 					<div v-for="cal in calendars" :key="cal.id" :class="$style.calManageRow">
 						<div :class="$style.detailMain">
 							<span :class="$style.colorDot" :style="{ background: cal.color || 'var(--MI_THEME-accent)' }"></span>
@@ -403,7 +414,7 @@ import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
 import { useMkSelect } from '@/composables/use-mkselect.js';
-import { buildGoogleCalendarSubscribeUrl, buildGoogleCalendarUrl, fediUserProfilePath, isHttpUrl } from './types.js';
+import { buildGoogleCalendarSubscribeUrl, buildGoogleCalendarUrl, fediUserProfilePath, formatMoonScheduleRange, isHttpUrl } from './types.js';
 import type {
 	MoonArchiveVisibility,
 	MoonCalendarBirthdayEvent,
@@ -432,6 +443,7 @@ const now = new Date();
 const currentYear = ref(now.getFullYear());
 const currentMonth = ref(now.getMonth()); // 0..11
 const showBirthdays = ref(true);
+const showCanceled = ref(false);
 const selectedDateKey = ref(toDateKey(now));
 
 const loadingMonth = ref(false);
@@ -515,10 +527,29 @@ function toDateKey(d: Date): string {
 	return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 }
 
-function eventDateKey(iso: string): string {
-	const d = new Date(iso);
-	if (Number.isNaN(d.getTime())) return '';
-	return toDateKey(d);
+function getEventSpanDateKeys(ev: MoonCalendarScheduleEvent): string[] {
+	const s = new Date(ev.startAt);
+	if (Number.isNaN(s.getTime())) return [];
+	const startDay = new Date(s.getFullYear(), s.getMonth(), s.getDate());
+	let endDay = startDay;
+	if (ev.endAt) {
+		const e = new Date(ev.endAt);
+		if (!Number.isNaN(e.getTime()) && e.getTime() > s.getTime()) {
+			// 時間指定で翌日00:00ちょうど終了の場合は前日までとみなす
+			const adjusted = (!ev.allDay && e.getHours() === 0 && e.getMinutes() === 0 && e.getSeconds() === 0)
+				? new Date(e.getTime() - 1000)
+				: e;
+			endDay = new Date(adjusted.getFullYear(), adjusted.getMonth(), adjusted.getDate());
+		}
+	}
+	const keys: string[] = [];
+	const maxDays = 62;
+	for (let i = 0; i < maxDays; i++) {
+		const cur = new Date(startDay.getFullYear(), startDay.getMonth(), startDay.getDate() + i);
+		if (cur.getTime() > endDay.getTime()) break;
+		keys.push(toDateKey(cur));
+	}
+	return keys;
 }
 
 const calendarCells = computed(() => {
@@ -529,11 +560,11 @@ const calendarCells = computed(() => {
 
 	const schedByDay = new Map<string, MoonCalendarScheduleEvent[]>();
 	for (const ev of filteredMonthSchedules.value) {
-		const k = eventDateKey(ev.startAt);
-		if (!k) continue;
-		const list = schedByDay.get(k) ?? [];
-		list.push(ev);
-		schedByDay.set(k, list);
+		for (const k of getEventSpanDateKeys(ev)) {
+			const list = schedByDay.get(k) ?? [];
+			list.push(ev);
+			schedByDay.set(k, list);
+		}
 	}
 
 	const bdayByDay = new Map<string, MoonCalendarBirthdayEvent[]>();
@@ -549,6 +580,11 @@ const calendarCells = computed(() => {
 		const key = toDateKey(d);
 		const schedules = schedByDay.get(key) ?? [];
 		const birthdays = bdayByDay.get(key) ?? [];
+		const visibleBirthdays = birthdays.slice(0, 2);
+		const schedLimit = Math.max(1, 3 - visibleBirthdays.length);
+		const visibleSchedules = schedules.slice(0, schedLimit);
+		const totalItems = schedules.length + birthdays.length;
+		const hiddenCount = Math.max(0, totalItems - (visibleBirthdays.length + visibleSchedules.length));
 		cells.push({
 			dateKey: key,
 			day: d.getDate(),
@@ -557,19 +593,28 @@ const calendarCells = computed(() => {
 			isToday: key === todayKey,
 			schedules,
 			birthdays,
-			totalItems: schedules.length + birthdays.length,
+			visibleBirthdays,
+			visibleSchedules,
+			totalItems,
+			hiddenCount,
 		});
 	}
 	return cells;
 });
 
-const selectedDaySchedules = computed(() => filteredMonthSchedules.value.filter(ev => eventDateKey(ev.startAt) === selectedDateKey.value));
+const selectedDaySchedules = computed(() => filteredMonthSchedules.value.filter(ev => getEventSpanDateKeys(ev).includes(selectedDateKey.value)));
 const selectedDayBirthdays = computed(() => monthBirthdays.value.filter(b => b.date === selectedDateKey.value));
 
 function shiftMonth(delta: number) {
 	const d = new Date(currentYear.value, currentMonth.value + delta, 1);
 	currentYear.value = d.getFullYear();
 	currentMonth.value = d.getMonth();
+	const t = new Date();
+	if (d.getFullYear() === t.getFullYear() && d.getMonth() === t.getMonth()) {
+		selectedDateKey.value = toDateKey(t);
+	} else {
+		selectedDateKey.value = toDateKey(d);
+	}
 }
 
 function goToday() {
@@ -586,18 +631,7 @@ function formatShortTime(iso: string): string {
 }
 
 function formatEventRange(ev: MoonCalendarScheduleEvent): string {
-	const s = new Date(ev.startAt);
-	if (Number.isNaN(s.getTime())) return '';
-	const fmtD = (d: Date) => `${d.getFullYear()}/${pad2(d.getMonth() + 1)}/${pad2(d.getDate())}`;
-	const fmtDT = (d: Date) => `${fmtD(d)} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
-	const startStr = ev.allDay ? `${fmtD(s)} (${i18n.ts._moonArchive.allDay})` : fmtDT(s);
-	if (!ev.endAt) return startStr;
-	const e = new Date(ev.endAt);
-	if (Number.isNaN(e.getTime())) return startStr;
-	if (toDateKey(s) === toDateKey(e) && !ev.allDay) {
-		return `${fmtDT(s)}〜${pad2(e.getHours())}:${pad2(e.getMinutes())}`;
-	}
-	return `${startStr} 〜 ${ev.allDay ? fmtD(e) : fmtDT(e)}`;
+	return formatMoonScheduleRange(ev, i18n.ts._moonArchive.allDay);
 }
 
 function formatCountdown(iso: string): string {
@@ -681,6 +715,7 @@ async function fetchMonthEvents() {
 			start: gridStart.toISOString(),
 			end: gridEnd.toISOString(),
 			includeBirthdays: showBirthdays.value,
+			includeCanceled: isOwnArchive.value && showCanceled.value,
 		};
 		if (props.username) params.username = props.username;
 
@@ -836,7 +871,7 @@ async function runExport(format: MoonExportFormat) {
 	}
 }
 
-watch([currentYear, currentMonth, showBirthdays], () => {
+watch([currentYear, currentMonth, showBirthdays, showCanceled], () => {
 	fetchMonthEvents();
 });
 
@@ -1024,6 +1059,9 @@ definePage(() => ({
 
 .eventPill,
 .birthdayPill {
+	display: flex;
+	align-items: center;
+	gap: 3px;
 	font-size: 0.74em;
 	line-height: 1.25;
 	padding: 2px 5px;
@@ -1033,6 +1071,11 @@ definePage(() => ({
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
+
+	> span:last-child {
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
 }
 
 .playedPill {
@@ -1192,55 +1235,6 @@ definePage(() => ({
 	border-radius: 4px;
 	border-left: 3px solid var(--MI_THEME-accent);
 	background: var(--MI_THEME-bg);
-}
-
-.wantGrid {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-	gap: 12px;
-}
-
-.wantCard {
-	padding: 14px;
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
-}
-
-.wantHeader {
-	display: flex;
-	align-items: flex-start;
-	justify-content: space-between;
-	gap: 8px;
-}
-
-.wantComment {
-	font-size: 0.86em;
-	opacity: 0.85;
-	white-space: pre-wrap;
-	display: -webkit-box;
-	-webkit-line-clamp: 3;
-	-webkit-box-orient: vertical;
-	overflow: hidden;
-}
-
-.tagRow {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 6px;
-}
-
-.miniTag {
-	font-size: 0.78em;
-	padding: 1px 7px;
-	border-radius: 999px;
-	background: var(--MI_THEME-bg);
-	opacity: 0.85;
-}
-
-.wantFooter {
-	margin-top: auto;
-	padding-top: 4px;
 }
 
 .managePanel {
@@ -1417,5 +1411,30 @@ definePage(() => ({
 	opacity: 0.85;
 	margin-top: 3px;
 	word-break: break-all;
+}
+
+.canceledPill {
+	opacity: 0.55;
+	text-decoration: line-through;
+}
+
+.canceledTitle {
+	text-decoration: line-through;
+	opacity: 0.68;
+}
+
+.canceledBadge {
+	padding: 1px 6px;
+	border-radius: 999px;
+	font-size: 0.82em;
+	background: rgba(220, 38, 38, 0.16);
+	color: var(--MI_THEME-error);
+}
+
+.icsOptionBox {
+	padding: 8px 12px;
+	border-radius: 8px;
+	background: var(--MI_THEME-bg);
+	border: 1px solid var(--MI_THEME-divider);
 }
 </style>
