@@ -3984,6 +3984,7 @@ _moonArchive:
   chartBgColor: "Background"
   chartPlotBgColor: "Plot Area"
   chartTextColor: "Text"
+  chartAuthorColor: "Author Color"
   chartLineColor: "Lines"
   chartImageModeHint: "Load any template image locally and place character icons or text freely on top (processed locally in your browser)."
   chartLoadTemplateLocal: "Load Image File"

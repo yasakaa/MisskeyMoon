@@ -4126,6 +4126,7 @@ _moonArchive:
   chartBgColor: "背景色"
   chartPlotBgColor: "表エリア色"
   chartTextColor: "文字色"
+  chartAuthorColor: "やった人色"
   chartLineColor: "線色"
   chartImageModeHint: "手元のテンプレ画像を読み込んで、上にキャラクターアイコンや文字を自由に配置できます（画像はブラウザ内のみで処理されます）。"
   chartLoadTemplateLocal: "画像ファイルを読み込む"

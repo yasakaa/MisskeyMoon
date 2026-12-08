@@ -177,6 +177,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 										<input v-model="textColor" type="color"/>
 									</label>
 									<label :class="$style.colorPickItem">
+										<span>{{ i18n.ts._moonArchive.chartAuthorColor }}</span>
+										<input v-model="authorColor" type="color"/>
+									</label>
+									<label :class="$style.colorPickItem">
 										<span>{{ i18n.ts._moonArchive.chartLineColor }}</span>
 										<input v-model="lineColor" type="color"/>
 									</label>
@@ -510,6 +514,7 @@ const colorTheme = ref<ColorTheme>('dark');
 const bgColor = ref('#1d1e20');
 const plotBgColor = ref('#ffffff');
 const textColor = ref('#f3f4f6');
+const authorColor = ref('#b8bec8');
 const lineColor = ref('#7a7d85');
 
 // Template image state
@@ -642,11 +647,13 @@ function setColorTheme(t: 'dark' | 'light') {
 		bgColor.value = '#1d1e20';
 		plotBgColor.value = '#ffffff';
 		textColor.value = '#f3f4f6';
+		authorColor.value = '#b8bec8';
 		lineColor.value = '#7a7d85';
 	} else {
 		bgColor.value = '#f4f6f9';
 		plotBgColor.value = '#ffffff';
 		textColor.value = '#1e2430';
+		authorColor.value = '#4b5563';
 		lineColor.value = '#94a3b8';
 	}
 }
@@ -791,7 +798,7 @@ function addFreeText(initial = '') {
 		text: initial || i18n.ts._moonArchive.chartDefaultFreeText,
 		xPct: 0.5,
 		yPct: 0.18,
-		color: baseMode.value === 'image' ? '#a88bff' : textColor.value,
+		color: baseMode.value === 'image' ? '#d1d5db' : authorColor.value,
 		fontSize: 34,
 	});
 	selectedTextId.value = id;
@@ -1181,9 +1188,7 @@ function drawChartBackground(ctx: CanvasRenderingContext2D, w: number, h: number
 
 		ctx.textAlign = 'center';
 		ctx.font = `700 30px ${fontFamily}`;
-		ctx.fillStyle = colorTheme.value === 'custom'
-			? textColor.value
-			: (colorTheme.value === 'dark' ? '#b388ff' : '#4f46e5');
+		ctx.fillStyle = authorColor.value;
 		ctx.fillText(authorText.value.trim(), 700, 178, 520);
 
 		ctx.strokeStyle = lineColor.value;
@@ -1592,6 +1597,7 @@ function saveDraft() {
 			bgColor: bgColor.value,
 			plotBgColor: plotBgColor.value,
 			textColor: textColor.value,
+			authorColor: authorColor.value,
 			lineColor: lineColor.value,
 			iconSize: iconSize.value,
 			iconShape: iconShape.value,
@@ -1626,6 +1632,11 @@ function loadDraft() {
 		if (typeof d.bgColor === 'string') bgColor.value = d.bgColor;
 		if (typeof d.plotBgColor === 'string') plotBgColor.value = d.plotBgColor;
 		if (typeof d.textColor === 'string') textColor.value = d.textColor;
+		if (typeof d.authorColor === 'string') {
+			authorColor.value = d.authorColor;
+		} else {
+			authorColor.value = colorTheme.value === 'light' ? '#4b5563' : '#b8bec8';
+		}
 		if (typeof d.lineColor === 'string') lineColor.value = d.lineColor;
 		if (typeof d.iconSize === 'number') iconSize.value = Math.min(220, Math.max(52, d.iconSize));
 		if (d.iconShape === 'raw' || d.iconShape === 'circle' || d.iconShape === 'rounded' || d.iconShape === 'square') iconShape.value = d.iconShape;
@@ -1730,6 +1741,7 @@ watch(
 		bgColor,
 		plotBgColor,
 		textColor,
+		authorColor,
 		lineColor,
 	],
 	async () => {

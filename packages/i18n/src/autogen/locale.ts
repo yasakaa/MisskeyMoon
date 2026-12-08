@@ -15529,6 +15529,10 @@ export interface Locale extends ILocale {
          */
         "chartTextColor": string;
         /**
+         * やった人色
+         */
+        "chartAuthorColor": string;
+        /**
          * 線色
          */
         "chartLineColor": string;
