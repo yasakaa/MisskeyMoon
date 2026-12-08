@@ -5,97 +5,107 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <PageWithHeader :actions="headerActions">
-	<div class="_spacer" style="--MI_SPACER-w: 1080px;">
-		<div class="_gaps_m">
-			<MoonArchiveNav active="cushions" :username="props.username">
-				<template v-if="isOwnArchive && $i" #actions>
-					<MkButton inline @click="copyPublicCushionsUrl">
-						<i class="ti ti-link"></i> {{ i18n.ts._moonArchive.copyPublicCushionsUrl }}
-					</MkButton>
-				</template>
-			</MoonArchiveNav>
+	<div class="_spacer _gaps" style="--MI_SPACER-w: 1080px;">
+		<MoonArchiveNav active="cushions" :username="props.username">
+			<template v-if="isOwnArchive && $i" #actions>
+				<MkButton inline @click="copyPublicCushionsUrl">
+					<i class="ti ti-link"></i> {{ i18n.ts._moonArchive.copyPublicCushionsUrl }}
+				</MkButton>
+			</template>
+		</MoonArchiveNav>
 
-			<div :class="$style.filters">
-				<MkInput v-model="searchQuery" type="search" :debounce="true" style="flex: 1; min-width: 200px;">
-					<template #prefix><i class="ti ti-search"></i></template>
-					<template #label>{{ i18n.ts.search }}</template>
-				</MkInput>
-				<MkSelect v-model="accessFilter" :items="accessFilterDef" style="min-width: 170px;">
-					<template #label>{{ i18n.ts._moonArchive.cushionAccessMode }}</template>
-				</MkSelect>
-			</div>
+		<div :class="$style.filters">
+			<MkInput v-model="searchQuery" type="search" :debounce="true" style="flex: 1; min-width: 200px;">
+				<template #prefix><i class="ti ti-search"></i></template>
+				<template #label>{{ i18n.ts.search }}</template>
+			</MkInput>
+			<MkSelect v-model="accessFilter" :items="accessFilterDef" style="min-width: 170px;">
+				<template #label>{{ i18n.ts._moonArchive.cushionAccessMode }}</template>
+			</MkSelect>
+		</div>
 
-			<div v-if="loading" :class="$style.empty">{{ i18n.ts.loading }}</div>
-			<div v-else-if="cushions.length === 0" class="_panel" :class="$style.empty">
-				{{ i18n.ts._moonArchive.noCushions }}
-			</div>
+		<div v-if="loading" class="_panel" :class="$style.empty">{{ i18n.ts.loading }}</div>
+		<div v-else-if="cushions.length === 0" class="_panel" :class="$style.empty">
+			{{ i18n.ts._moonArchive.noCushions }}
+		</div>
 
-			<div v-else :class="$style.grid">
-				<article v-for="c in cushions" :key="c.id" class="_panel" :class="$style.card">
-					<div :class="$style.cardHead">
-						<span :class="$style.modeBadge">
-							<i class="ti" :class="modeIcon(c.accessMode)"></i> {{ modeLabel(c.accessMode) }}
-						</span>
-						<span v-if="c.mediaCount > 0" :class="$style.metaChip">
-							<i class="ti ti-photo-video"></i> {{ c.mediaCount }}
-						</span>
-						<span :class="$style.dateText">{{ formatMoonDateTimeShort(c.createdAt) }}</span>
-					</div>
+		<div v-else :class="$style.grid">
+			<article v-for="c in cushions" :key="c.id" class="_panel" :class="$style.card">
+				<div :class="$style.cardHead">
+					<span
+						:class="[
+							$style.modeBadge,
+							c.accessMode === 'password'
+								? $style.modePassword
+								: c.accessMode === 'private'
+									? $style.modePrivate
+									: $style.modePublic,
+						]"
+					>
+						<i class="ti" :class="modeIcon(c.accessMode)"></i> {{ modeLabel(c.accessMode) }}
+					</span>
+					<span v-if="c.mediaCount > 0" :class="$style.metaChip">
+						<i class="ti ti-photo-video"></i> {{ c.mediaCount }}
+					</span>
+					<span :class="$style.dateText">
+						<MkTime :time="c.createdAt" mode="detail"/>
+					</span>
+				</div>
 
-					<MkA :to="`/moon/cushions/${c.id}`" :class="$style.titleLink">
-						{{ c.title }}
+				<MkA :to="`/moon/cushions/${c.id}`" :class="$style.titleLink">
+					{{ c.title }}
+				</MkA>
+
+				<div v-if="c.cautionText" :class="$style.cautionLine">
+					<i class="ti ti-alert-triangle"></i>
+					<span>{{ c.cautionText }}</span>
+				</div>
+
+				<div v-if="c.maskedPreview" :class="$style.maskLine">
+					<Mfm :text="c.maskedPreview" :plain="true"/>
+				</div>
+
+				<div v-if="c.linkedSessions.length > 0 || c.linkedCharacters.length > 0" :class="$style.targetRow">
+					<MkA
+						v-for="s in c.linkedSessions"
+						:key="`s-${s.id}`"
+						:to="`/moon/sessions/${s.id}`"
+						class="_link"
+						:class="$style.miniChip"
+					>
+						<i class="ti" :class="s.entryType === 'memo' ? 'ti-calendar-event' : 'ti-notebook'"></i> {{ s.scenarioTitle }}
 					</MkA>
+					<MkA
+						v-for="ch in c.linkedCharacters"
+						:key="`c-${ch.id}`"
+						:to="`/moon/characters/${ch.id}`"
+						class="_link"
+						:class="$style.miniChip"
+					>
+						<i class="ti ti-user"></i> {{ ch.name }}
+					</MkA>
+				</div>
 
-					<div v-if="c.cautionText" :class="$style.cautionLine">
-						<i class="ti ti-alert-triangle"></i> {{ c.cautionText }}
+				<div :class="$style.cardFoot">
+					<MkA :to="`/moon/cushions/${c.id}`" class="_link" :class="$style.openLink">
+						<i class="ti ti-arrow-right"></i> {{ i18n.ts._moonArchive.cushionOpenBtn }}
+					</MkA>
+					<div :class="$style.cardActions">
+						<MkButton v-if="c.accessMode !== 'private'" inline :title="i18n.ts._moonArchive.cushionShareNoteBtn" @click="shareCushion(c)">
+							<i class="ti ti-pencil-plus"></i>
+						</MkButton>
+						<MkButton v-if="c.accessMode !== 'private'" inline :title="i18n.ts.copyLink" @click="copyCushionUrl(c)">
+							<i class="ti ti-link"></i>
+						</MkButton>
+						<MkButton v-if="isOwnArchive" inline :title="i18n.ts.edit" @click="openEdit(c)">
+							<i class="ti ti-pencil"></i>
+						</MkButton>
+						<MkButton v-if="isOwnArchive" inline danger :title="i18n.ts.delete" @click="removeCushion(c)">
+							<i class="ti ti-trash"></i>
+						</MkButton>
 					</div>
-
-					<div v-if="c.maskedPreview" :class="$style.maskLine">
-						{{ c.maskedPreview }}
-					</div>
-
-					<div v-if="c.linkedSessions.length > 0 || c.linkedCharacters.length > 0" :class="$style.targetRow">
-						<MkA
-							v-for="s in c.linkedSessions"
-							:key="`s-${s.id}`"
-							:to="`/moon/sessions/${s.id}`"
-							class="_link"
-							:class="$style.miniChip"
-						>
-							<i class="ti" :class="s.entryType === 'memo' ? 'ti-calendar-event' : 'ti-notebook'"></i> {{ s.scenarioTitle }}
-						</MkA>
-						<MkA
-							v-for="ch in c.linkedCharacters"
-							:key="`c-${ch.id}`"
-							:to="`/moon/characters/${ch.id}`"
-							class="_link"
-							:class="$style.miniChip"
-						>
-							<i class="ti ti-user"></i> {{ ch.name }}
-						</MkA>
-					</div>
-
-					<div :class="$style.cardFoot">
-						<MkA :to="`/moon/cushions/${c.id}`" class="_link" :class="$style.openLink">
-							<i class="ti ti-arrow-right"></i> {{ i18n.ts._moonArchive.cushionOpenBtn }}
-						</MkA>
-						<div :class="$style.cardActions">
-							<MkButton v-if="c.accessMode !== 'private'" inline :title="i18n.ts._moonArchive.cushionShareNoteBtn" @click="shareCushion(c)">
-								<i class="ti ti-pencil-plus"></i>
-							</MkButton>
-							<MkButton v-if="c.accessMode !== 'private'" inline :title="i18n.ts.copyLink" @click="copyCushionUrl(c)">
-								<i class="ti ti-link"></i>
-							</MkButton>
-							<MkButton v-if="isOwnArchive" inline :title="i18n.ts.edit" @click="openEdit(c)">
-								<i class="ti ti-pencil"></i>
-							</MkButton>
-							<MkButton v-if="isOwnArchive" inline danger :title="i18n.ts.delete" @click="removeCushion(c)">
-								<i class="ti ti-trash"></i>
-							</MkButton>
-						</div>
-					</div>
-				</article>
-			</div>
+				</div>
+			</article>
 		</div>
 	</div>
 </PageWithHeader>
@@ -114,7 +124,7 @@ import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
 import { useMkSelect } from '@/composables/use-mkselect.js';
 import MoonArchiveNav from './MoonArchiveNav.vue';
-import { buildCushionNoteShareText, formatMoonDateTimeShort } from './types.js';
+import { buildCushionNoteShareText } from './types.js';
 import type {
 	MoonCushionAccessMode,
 	MoonPackedCushionDetail,
@@ -251,58 +261,27 @@ definePage(() => ({
 </script>
 
 <style lang="scss" module>
-.topBar {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	flex-wrap: wrap;
-	gap: 8px;
-	padding-bottom: 8px;
-	border-bottom: 1px solid var(--MI_THEME-divider);
-}
-
-.navRow {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 8px;
-}
-
-.navChip {
-	display: inline-flex;
-	align-items: center;
-	gap: 5px;
-	padding: 5px 10px;
-	border-radius: 8px;
-	background: var(--MI_THEME-panel);
-	border: 1px solid var(--MI_THEME-divider);
-	font-size: 0.85em;
-	font-weight: 600;
-	text-decoration: none;
-}
-
 .filters {
 	display: flex;
-	gap: 10px;
+	gap: var(--MI-marginHalf);
 	flex-wrap: wrap;
 	align-items: flex-end;
 }
 
 .empty {
-	padding: 36px;
+	padding: 32px var(--MI-margin);
 	text-align: center;
-	border-radius: 12px;
 	opacity: 0.72;
 }
 
 .grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
-	gap: 12px;
+	grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+	gap: var(--MI-margin);
 }
 
 .card {
-	padding: 14px 16px;
-	border-radius: 12px;
+	padding: var(--MI-margin);
 	display: flex;
 	flex-direction: column;
 	gap: 8px;
@@ -321,28 +300,48 @@ definePage(() => ({
 	gap: 4px;
 	padding: 2px 8px;
 	border-radius: 999px;
-	font-size: 0.75em;
+	font-size: 0.76em;
 	font-weight: 700;
+}
+
+.modePublic {
 	background: var(--MI_THEME-accentedBg);
 	color: var(--MI_THEME-accent);
 }
 
+.modePassword {
+	background: var(--MI_THEME-infoWarnBg);
+	color: var(--MI_THEME-infoWarnFg);
+}
+
+.modePrivate {
+	background: var(--MI_THEME-bg);
+	color: var(--MI_THEME-fg);
+	border: 1px solid var(--MI_THEME-divider);
+	opacity: 0.85;
+}
+
 .metaChip {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
 	font-size: 0.78em;
 	opacity: 0.72;
 }
 
 .dateText {
 	margin-left: auto;
-	font-size: 0.76em;
-	opacity: 0.62;
+	font-size: 0.78em;
+	opacity: 0.65;
+	font-variant-numeric: tabular-nums;
 }
 
 .titleLink {
-	font-size: 1.04em;
+	font-size: 1.05em;
 	font-weight: 700;
 	color: inherit;
 	text-decoration: none;
+	line-height: 1.4;
 
 	&:hover {
 		color: var(--MI_THEME-accent);
@@ -350,21 +349,26 @@ definePage(() => ({
 }
 
 .cautionLine {
-	font-size: 0.82em;
-	padding: 5px 8px;
-	border-radius: 7px;
-	background: rgba(187, 128, 9, 0.14);
-	border: 1px solid rgba(187, 128, 9, 0.3);
+	display: flex;
+	align-items: flex-start;
+	gap: 6px;
+	font-size: 0.84em;
+	padding: 6px 10px;
+	border-radius: calc(var(--MI-radius) / 2);
+	background: var(--MI_THEME-infoWarnBg);
+	color: var(--MI_THEME-infoWarnFg);
+	line-height: 1.45;
 }
 
 .maskLine {
-	font-size: 0.84em;
+	font-size: 0.85em;
 	opacity: 0.82;
 	display: -webkit-box;
 	-webkit-line-clamp: 3;
 	-webkit-box-orient: vertical;
 	overflow: hidden;
 	white-space: pre-wrap;
+	word-break: break-word;
 }
 
 .targetRow {
@@ -388,7 +392,7 @@ definePage(() => ({
 .cardFoot {
 	margin-top: auto;
 	padding-top: 8px;
-	border-top: 1px solid var(--MI_THEME-divider);
+	border-top: solid 0.5px var(--MI_THEME-divider);
 	display: flex;
 	align-items: center;
 	justify-content: space-between;

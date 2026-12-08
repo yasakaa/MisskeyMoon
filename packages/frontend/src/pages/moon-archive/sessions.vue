@@ -5,17 +5,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <PageWithHeader v-model:tab="tab" :actions="headerActions" :tabs="headerTabs">
-	<div class="_spacer" :style="tab === 'sessions' ? '--MI_SPACER-w: 1240px;' : '--MI_SPACER-w: 960px;'">
-		<div class="_gaps_m">
-			<MoonArchiveNav active="sessions" :username="props.username">
-				<template v-if="isOwnArchive && $i" #actions>
-					<MkButton inline @click="copyPublicArchiveUrl">
-						<i class="ti ti-link"></i> {{ i18n.ts._moonArchive.copyPublicArchiveUrl }}
-					</MkButton>
-				</template>
-			</MoonArchiveNav>
-		</div>
-		<div v-if="tab === 'sessions'" class="_gaps_m" style="margin-top: 12px;">
+	<div class="_spacer _gaps" :style="tab === 'sessions' ? '--MI_SPACER-w: 1240px;' : '--MI_SPACER-w: 960px;'">
+		<MoonArchiveNav active="sessions" :username="props.username">
+			<template v-if="isOwnArchive && $i" #actions>
+				<MkButton inline @click="copyPublicArchiveUrl">
+					<i class="ti ti-link"></i> {{ i18n.ts._moonArchive.copyPublicArchiveUrl }}
+				</MkButton>
+			</template>
+		</MoonArchiveNav>
+		<div v-if="tab === 'sessions'" class="_gaps">
 			<div :class="$style.viewBar">
 				<div :class="$style.viewSwitch">
 					<button

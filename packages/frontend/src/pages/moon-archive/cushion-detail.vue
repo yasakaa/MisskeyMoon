@@ -5,26 +5,42 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <PageWithHeader :actions="headerActions">
-	<div class="_spacer" style="--MI_SPACER-w: 840px;">
-		<div v-if="loading" :class="$style.empty">{{ i18n.ts.loading }}</div>
+	<div class="_spacer _gaps" style="--MI_SPACER-w: 840px;">
+		<MoonArchiveNav
+			active="cushions"
+			:username="cushion?.owner && !isOwner ? cushion.owner.username : undefined"
+		/>
+
+		<div v-if="loading" class="_panel" :class="$style.empty">{{ i18n.ts.loading }}</div>
 		<div v-else-if="!cushion" class="_panel" :class="$style.empty">
 			{{ i18n.ts._moonArchive.cushionNotFound }}
 		</div>
 
-		<div v-else class="_gaps_m">
+		<div v-else class="_gaps">
 			<article class="_panel" :class="$style.card">
 				<!-- Header Meta -->
 				<div :class="$style.headRow">
-					<span :class="[$style.modeBadge, modeBadgeStyleClass]">
+					<span
+						:class="[
+							$style.modeBadge,
+							cushion.accessMode === 'password'
+								? $style.modePassword
+								: cushion.accessMode === 'private'
+									? $style.modePrivate
+									: $style.modePublic,
+						]"
+					>
 						<i class="ti" :class="modeIcon"></i> {{ modeLabel }}
 					</span>
 					<span v-if="cushion.mediaCount > 0" :class="$style.metaChip">
 						<i class="ti ti-photo-video"></i> {{ cushion.mediaCount }}
 					</span>
-					<span :class="$style.dateText">{{ formatMoonDateTimeShort(cushion.createdAt) }}</span>
+					<span :class="$style.dateText">
+						<MkTime :time="cushion.createdAt" mode="detail"/>
+					</span>
 				</div>
 
-				<h1 :class="$style.title">{{ cushion.title }}</h1>
+				<h1 :class="$style.title" class="_selectable">{{ cushion.title }}</h1>
 
 				<div v-if="cushion.owner" :class="$style.ownerRow">
 					<MkA :to="`/@${cushion.owner.username}/cushions`" class="_link">
@@ -32,16 +48,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</MkA>
 				</div>
 
-				<!-- Caution Banner -->
-				<div v-if="cushion.cautionText" :class="$style.cautionBox">
-					<i class="ti ti-alert-triangle"></i>
-					<span>{{ cushion.cautionText }}</span>
-				</div>
+				<!-- Caution Banner (Misskey native MkInfo warn) -->
+				<MkInfo v-if="cushion.cautionText" warn>
+					{{ cushion.cautionText }}
+				</MkInfo>
 
 				<!-- Masked Preview (shown while gated) -->
 				<div v-if="!isBodyVisible && cushion.maskedPreview" :class="$style.maskedBox">
 					<div :class="$style.maskedLabel">{{ i18n.ts._moonArchive.cushionMaskedPreviewLabel }}</div>
-					<div :class="$style.maskedText">{{ cushion.maskedPreview }}</div>
+					<div :class="$style.maskedText" class="_selectable">
+						<Mfm :text="cushion.maskedPreview" :isNote="false"/>
+					</div>
 				</div>
 
 				<!-- Password Gate (non-owner locked) -->
@@ -49,11 +66,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<div :class="$style.gateTitle">
 						<i class="ti ti-lock"></i> {{ i18n.ts._moonArchive.cushionPasswordGateTitle }}
 					</div>
-					<div v-if="cushion.passwordHint" :class="$style.hintLine">
+					<div v-if="cushion.passwordHint" :class="$style.hintLine" class="_selectable">
 						<strong>{{ i18n.ts._moonArchive.cushionPasswordHintLabel }}:</strong> {{ cushion.passwordHint }}
 					</div>
 					<form :class="$style.pwForm" @submit.prevent="unlockWithPassword">
-						<MkInput v-model="passwordInput" type="password" :placeholder="i18n.ts._moonArchive.cushionPasswordInputPlaceholder" style="flex: 1;"/>
+						<MkInput v-model="passwordInput" type="password" :placeholder="i18n.ts._moonArchive.cushionPasswordInputPlaceholder" style="flex: 1; min-width: 180px;"/>
 						<MkButton primary :disabled="unlocking || !passwordInput.trim()" type="submit">
 							<i class="ti ti-lock-open"></i> {{ unlocking ? i18n.ts.loading : i18n.ts._moonArchive.cushionUnlockBtn }}
 						</MkButton>
@@ -68,16 +85,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<div :class="$style.gateTitle">
 						<i class="ti ti-shield-check"></i> {{ i18n.ts._moonArchive.cushionOneCushionGateTitle }}
 					</div>
-					<div v-if="isOwner && cushion.accessMode === 'password' && cushion.passwordHint" :class="$style.hintLine">
+					<div v-if="isOwner && cushion.accessMode === 'password' && cushion.passwordHint" :class="$style.hintLine" class="_selectable">
 						<strong>{{ i18n.ts._moonArchive.cushionPasswordHintLabel }}:</strong> {{ cushion.passwordHint }}
 					</div>
-					<MkButton primary @click="revealed = true">
+					<MkButton primary rounded @click="revealed = true">
 						<i class="ti ti-eye"></i> {{ i18n.ts._moonArchive.cushionRevealBtn }}
 					</MkButton>
 				</div>
 
 				<!-- Revealed Body + Inline Media & Video -->
-				<div v-else :class="$style.bodyArea" class="_gaps_m">
+				<div v-else :class="$style.bodyArea" class="_gaps">
 					<div :class="$style.bodyTopBar">
 						<span :class="$style.openedBadge">
 							<i class="ti ti-eye"></i> {{ i18n.ts._moonArchive.cushionRevealedBadge }}
@@ -134,7 +151,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 
 				<!-- Action Footer -->
-				<div :class="$style.actionBar">
+				<div class="_buttons" :class="$style.actionBar">
 					<MkButton v-if="cushion.accessMode !== 'private'" inline primary @click="shareAsNote">
 						<i class="ti ti-pencil-plus"></i> {{ i18n.ts._moonArchive.cushionShareNoteBtn }}
 					</MkButton>
@@ -172,7 +189,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 						class="_link"
 						:class="$style.targetChip"
 					>
-						<img v-if="ch.avatarUrl" :src="ch.avatarUrl" :alt="ch.name" :class="$style.targetAvatar"/>
+						<img
+							v-if="ch.avatarUrl"
+							:src="ch.avatarUrl"
+							:alt="ch.name"
+							width="22"
+							height="22"
+							:class="$style.targetAvatar"
+						/>
 						<i v-else class="ti ti-user"></i>
 						<span>{{ ch.name }}</span>
 					</MkA>
@@ -190,9 +214,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, onMounted, ref, useCssModule, watch } from 'vue';
+// NOTE: Do NOT call `useCssModule()` in Misskey SFCs — `rollup-plugin-unwind-css-module-class-name`
+// strips `__cssModules` when `$style` is shadowed in `<script setup>` (see `pages/qr.show.vue`).
+import { computed, onMounted, ref, watch } from 'vue';
 import MkButton from '@/components/MkButton.vue';
 import MkInput from '@/components/MkInput.vue';
+import MkInfo from '@/components/MkInfo.vue';
 import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
@@ -200,12 +227,11 @@ import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
 import { mainRouter } from '@/router.js';
+import MoonArchiveNav from './MoonArchiveNav.vue';
 import MoonRichText from './MoonRichText.vue';
 import MoonImageLightbox from './MoonImageLightbox.vue';
-import { buildCushionNoteShareText, formatMoonDateTimeShort, isMediaInsertedInCushionBody } from './types.js';
+import { buildCushionNoteShareText, isMediaInsertedInCushionBody } from './types.js';
 import type { MoonPackedCoverFile, MoonPackedCushionDetail } from './types.js';
-
-const $style = useCssModule();
 
 const props = defineProps<{
 	cushionId: string;
@@ -239,14 +265,6 @@ const modeIcon = computed(() => {
 		case 'password': return 'ti-lock';
 		case 'private': return 'ti-eye-off';
 		default: return 'ti-shield-check';
-	}
-});
-
-const modeBadgeStyleClass = computed(() => {
-	switch (cushion.value?.accessMode) {
-		case 'password': return $style.modePassword;
-		case 'private': return $style.modePrivate;
-		default: return $style.modePublic;
 	}
 });
 
@@ -388,18 +406,16 @@ definePage(() => ({
 
 <style lang="scss" module>
 .empty {
-	padding: 36px;
+	padding: 32px var(--MI-margin);
 	text-align: center;
-	border-radius: 12px;
 	opacity: 0.78;
 }
 
 .card {
-	padding: 22px;
-	border-radius: 14px;
+	padding: 20px var(--MI-margin);
 	display: flex;
 	flex-direction: column;
-	gap: 14px;
+	gap: var(--MI-margin);
 }
 
 .headRow {
@@ -415,7 +431,7 @@ definePage(() => ({
 	gap: 5px;
 	padding: 3px 10px;
 	border-radius: 999px;
-	font-size: 0.8em;
+	font-size: 0.82em;
 	font-weight: 700;
 }
 
@@ -425,13 +441,14 @@ definePage(() => ({
 }
 
 .modePassword {
-	background: rgba(187, 128, 9, 0.2);
-	color: #d69e2e;
+	background: var(--MI_THEME-infoWarnBg);
+	color: var(--MI_THEME-infoWarnFg);
 }
 
 .modePrivate {
-	background: rgba(128, 128, 128, 0.2);
+	background: var(--MI_THEME-bg);
 	color: var(--MI_THEME-fg);
+	border: 1px solid var(--MI_THEME-divider);
 	opacity: 0.85;
 }
 
@@ -439,62 +456,52 @@ definePage(() => ({
 	display: inline-flex;
 	align-items: center;
 	gap: 4px;
-	font-size: 0.8em;
+	font-size: 0.82em;
 	opacity: 0.75;
 }
 
 .dateText {
 	margin-left: auto;
-	font-size: 0.8em;
-	opacity: 0.65;
+	font-size: 0.82em;
+	opacity: 0.68;
+	font-variant-numeric: tabular-nums;
 }
 
 .title {
 	margin: 0;
-	font-size: 1.4em;
-	line-height: 1.35;
+	font-size: 1.35em;
+	line-height: 1.4;
 }
 
 .ownerRow {
-	font-size: 0.86em;
-	opacity: 0.82;
-}
-
-.cautionBox {
-	display: flex;
-	align-items: flex-start;
-	gap: 8px;
-	padding: 10px 14px;
-	border-radius: 10px;
-	background: rgba(187, 128, 9, 0.16);
-	border: 1px solid rgba(187, 128, 9, 0.38);
-	font-size: 0.92em;
-	line-height: 1.5;
+	font-size: 0.88em;
+	opacity: 0.85;
 }
 
 .maskedBox {
 	padding: 12px 14px;
-	border-radius: 10px;
+	border-radius: var(--MI-radius);
 	background: var(--MI_THEME-bg);
 	border: 1px solid var(--MI_THEME-divider);
 }
 
 .maskedLabel {
-	font-size: 0.76em;
+	font-size: 0.78em;
 	font-weight: 700;
-	opacity: 0.65;
-	margin-bottom: 4px;
+	opacity: 0.68;
+	margin-bottom: 6px;
 }
 
 .maskedText {
 	white-space: pre-wrap;
 	font-size: 0.92em;
 	line-height: 1.65;
+	word-break: break-word;
 }
 
 .gateBox {
-	padding: 24px 18px;
-	border-radius: 12px;
+	padding: 24px var(--MI-margin);
+	border-radius: var(--MI-radius);
 	background: var(--MI_THEME-bg);
 	border: 1px dashed var(--MI_THEME-divider);
 	display: flex;
@@ -530,8 +537,8 @@ definePage(() => ({
 }
 
 .bodyArea {
-	padding-top: 8px;
-	border-top: 1px solid var(--MI_THEME-divider);
+	padding-top: var(--MI-margin);
+	border-top: solid 0.5px var(--MI_THEME-divider);
 }
 
 .bodyTopBar {
@@ -539,37 +546,38 @@ definePage(() => ({
 	align-items: center;
 	justify-content: space-between;
 	gap: 8px;
+	flex-wrap: wrap;
 }
 
 .openedBadge {
 	display: inline-flex;
 	align-items: center;
 	gap: 5px;
-	font-size: 0.82em;
+	font-size: 0.84em;
 	font-weight: 700;
 	color: var(--MI_THEME-accent);
 }
 
 .extraMediaSection {
-	padding-top: 10px;
-	border-top: 1px solid var(--MI_THEME-divider);
+	padding-top: var(--MI-marginHalf);
+	border-top: solid 0.5px var(--MI_THEME-divider);
 }
 
 .sectionTitle {
 	font-size: 0.88em;
 	font-weight: 700;
 	opacity: 0.8;
-	margin-bottom: 8px;
+	margin-bottom: 10px;
 }
 
 .extraMediaGrid {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-	gap: 10px;
+	gap: var(--MI-marginHalf);
 }
 
 .extraMediaItem {
-	border-radius: 10px;
+	border-radius: calc(var(--MI-radius) / 2);
 	overflow: hidden;
 	border: 1px solid var(--MI_THEME-divider);
 	background: var(--MI_THEME-bg);
@@ -606,16 +614,12 @@ definePage(() => ({
 }
 
 .actionBar {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 8px;
-	padding-top: 12px;
-	border-top: 1px solid var(--MI_THEME-divider);
+	padding-top: var(--MI-margin);
+	border-top: solid 0.5px var(--MI_THEME-divider);
 }
 
 .linksCard {
-	padding: 16px 20px;
-	border-radius: 12px;
+	padding: var(--MI-margin);
 }
 
 .targetChipGrid {
@@ -647,9 +651,11 @@ definePage(() => ({
 }
 
 .targetAvatar {
-	width: 20px;
-	height: 20px;
+	width: 22px;
+	height: 22px;
 	border-radius: 50%;
 	object-fit: cover;
+	object-position: center top;
+	flex-shrink: 0;
 }
 </style>

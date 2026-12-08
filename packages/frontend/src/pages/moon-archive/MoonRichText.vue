@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div :class="$style.root">
+<div :class="$style.root" class="_selectable">
 	<template v-for="(block, idx) in blocks" :key="idx">
 		<div v-if="block.type === 'table'" :class="$style.tableWrap">
 			<table :class="$style.table">

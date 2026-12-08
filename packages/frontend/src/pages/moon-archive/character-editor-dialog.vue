@@ -1094,11 +1094,11 @@ async function save() {
 }
 
 .guidelineNotice {
-	font-size: 0.82em;
-	padding: 8px 10px;
-	border-radius: 8px;
-	background: rgba(187, 128, 9, 0.16);
-	border: 1px solid rgba(187, 128, 9, 0.35);
+	font-size: 0.84em;
+	padding: 10px 12px;
+	border-radius: var(--MI-radius);
+	background: var(--MI_THEME-infoWarnBg);
+	color: var(--MI_THEME-infoWarnFg);
 }
 
 .birthdayToggles {

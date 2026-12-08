@@ -5,12 +5,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <PageWithHeader :actions="headerActions">
-	<div class="_spacer" style="--MI_SPACER-w: 960px;">
-		<div v-if="loading" :class="$style.empty">{{ i18n.ts.loading }}</div>
+	<div class="_spacer _gaps" style="--MI_SPACER-w: 960px;">
+		<MoonArchiveNav
+			active="characters"
+			:username="character?.owner && !isOwner ? character.owner.username : undefined"
+		/>
+
+		<div v-if="loading" class="_panel" :class="$style.empty">{{ i18n.ts.loading }}</div>
 		<div v-else-if="!character" :class="$style.empty" class="_panel">
 			{{ i18n.ts._moonArchive.characterNotFound }}
 		</div>
-		<div v-else class="_gaps_m">
+		<div v-else class="_gaps">
 			<article class="_panel" :class="$style.heroCard" :style="heroStyle">
 				<div :class="$style.colorAccentBar"></div>
 				<div :class="$style.heroLayout">
@@ -48,7 +53,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<span :class="$style.visBadge">{{ visibilityLabel(character.visibility) }}</span>
 						</div>
 
-						<div v-if="character.ruby" :class="$style.ruby">{{ character.ruby }}</div>
+						<div v-if="character.ruby" :class="$style.ruby" class="_selectable">{{ character.ruby }}</div>
 						<div :class="$style.nameRow">
 							<button
 								v-if="character.iconFile"
@@ -58,11 +63,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 								:title="i18n.ts._moonArchive.characterIconTitle"
 								@click="openLightbox([character.iconFile], 0)"
 							>
-								<img :src="character.iconFile.thumbnailUrl ?? character.iconFile.url" :alt="character.name" :class="$style.charIconImg"/>
+								<img :src="character.iconFile.thumbnailUrl ?? character.iconFile.url" :alt="character.name" width="36" height="36" :class="$style.charIconImg"/>
 							</button>
-							<h2 :class="$style.name">{{ character.name }}</h2>
+							<h2 :class="$style.name" class="_selectable">{{ character.name }}</h2>
 						</div>
-						<p v-if="character.summary" :class="$style.summary">{{ character.summary }}</p>
+						<p v-if="character.summary" :class="$style.summary" class="_selectable">{{ character.summary }}</p>
 
 						<button
 							v-if="character.themeColor"
@@ -198,7 +203,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 				<MkFolder v-if="character.memo && isOwner" :class="$style.section">
 					<template #label>{{ i18n.ts._moonArchive.privateMemo }}</template>
-					<p :class="$style.memoText">{{ character.memo }}</p>
+					<p :class="$style.memoText" class="_selectable">{{ character.memo }}</p>
 				</MkFolder>
 
 				<div v-if="character.clips && character.clips.length > 0" :class="$style.section">
@@ -291,6 +296,7 @@ import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
 import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
+import MoonArchiveNav from './MoonArchiveNav.vue';
 import MoonRichText from './MoonRichText.vue';
 import MoonImageLightbox from './MoonImageLightbox.vue';
 import MoonLinkedCushionsBox from './MoonLinkedCushionsBox.vue';

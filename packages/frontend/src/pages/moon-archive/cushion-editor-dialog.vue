@@ -803,11 +803,11 @@ onMounted(async () => {
 }
 
 .privateTargetWarn {
-	font-size: 0.8em;
-	padding: 8px 10px;
-	border-radius: 8px;
-	background: rgba(187, 128, 9, 0.14);
-	border: 1px solid rgba(187, 128, 9, 0.34);
+	font-size: 0.84em;
+	padding: 10px 12px;
+	border-radius: var(--MI-radius);
+	background: var(--MI_THEME-infoWarnBg);
+	color: var(--MI_THEME-infoWarnFg);
 }
 
 .footer {

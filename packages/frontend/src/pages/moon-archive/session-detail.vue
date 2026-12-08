@@ -5,12 +5,18 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <PageWithHeader :actions="headerActions">
-	<div class="_spacer" style="--MI_SPACER-w: 820px;">
-		<div v-if="loading" :class="$style.empty">{{ i18n.ts.loading }}</div>
+	<div class="_spacer _gaps" style="--MI_SPACER-w: 840px;">
+		<MoonArchiveNav
+			:active="session?.entryType === 'memo' ? 'calendar' : 'sessions'"
+			:username="session?.owner && !isOwner ? session.owner.username : undefined"
+		/>
+
+		<div v-if="loading" class="_panel" :class="$style.empty">{{ i18n.ts.loading }}</div>
 		<div v-else-if="!session" :class="$style.empty" class="_panel">
 			{{ i18n.ts._moonArchive.entryNotFound }}
 		</div>
-		<article v-else class="_panel" :class="$style.card">
+		<div v-else class="_gaps">
+			<article class="_panel" :class="$style.card">
 			<button
 				v-if="session.coverFile"
 				type="button"
@@ -39,7 +45,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</span>
 			</div>
 
-			<h2 :class="$style.title">{{ session.entryType === 'trpg' ? `「${session.scenarioTitle}」` : session.scenarioTitle }}</h2>
+			<h2 :class="$style.title" class="_selectable">{{ session.entryType === 'trpg' ? `「${session.scenarioTitle}」` : session.scenarioTitle }}</h2>
 
 			<div :class="$style.metaLine">
 				<span v-if="session.schedules.length === 0"><i class="ti ti-clock"></i> {{ formatMoonSessionDateRange(session) }}</span>
@@ -97,14 +103,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<span v-if="session.kp || session.kpUser" :class="$style.userMetaInline">
 					<span>KP：{{ session.kp || session.kpUser?.name || '' }}</span>
 					<MkA v-if="session.kpUser" :to="fediUserProfilePath(session.kpUser)" :class="$style.fediUserChip">
-						<img v-if="session.kpUser.avatarUrl" :src="session.kpUser.avatarUrl" :alt="session.kpUser.acct" :class="$style.fediAvatar"/>
+						<img v-if="session.kpUser.avatarUrl" :src="session.kpUser.avatarUrl" :alt="session.kpUser.acct" width="18" height="18" :class="$style.fediAvatar"/>
 						<span>{{ session.kpUser.acct }}</span>
 					</MkA>
 				</span>
 				<span v-if="session.skp || session.skpUser" :class="$style.userMetaInline">
 					<span>SKP：{{ session.skp || session.skpUser?.name || '' }}</span>
 					<MkA v-if="session.skpUser" :to="fediUserProfilePath(session.skpUser)" :class="$style.fediUserChip">
-						<img v-if="session.skpUser.avatarUrl" :src="session.skpUser.avatarUrl" :alt="session.skpUser.acct" :class="$style.fediAvatar"/>
+						<img v-if="session.skpUser.avatarUrl" :src="session.skpUser.avatarUrl" :alt="session.skpUser.acct" width="18" height="18" :class="$style.fediAvatar"/>
 						<span>{{ session.skpUser.acct }}</span>
 					</MkA>
 				</span>
@@ -138,7 +144,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						:to="`/moon/characters/${ch.characterId}`"
 						:class="$style.linkedCharCard"
 					>
-						<img v-if="ch.avatarUrl" :src="ch.avatarUrl" :alt="ch.name" :class="$style.linkedCharAvatar"/>
+						<img v-if="ch.avatarUrl" :src="ch.avatarUrl" :alt="ch.name" width="26" height="26" :class="$style.linkedCharAvatar"/>
 						<span v-else :class="$style.linkedCharDot" :style="{ background: ch.themeColor || 'var(--MI_THEME-accent)' }"></span>
 						<span :class="$style.linkedCharName">
 							<span v-if="ch.roleLabel" :class="$style.linkedCharRole">{{ ch.roleLabel }}</span>
@@ -160,13 +166,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</span>
 					<span v-else>{{ p.role ? `${p.role}：` : '' }}{{ [p.pcName, p.plName].filter(Boolean).join('/') || (p.user?.name ?? '') }}</span>
 					<MkA v-if="p.user" :to="fediUserProfilePath(p.user)" :class="$style.fediUserChip">
-						<img v-if="p.user.avatarUrl" :src="p.user.avatarUrl" :alt="p.user.acct" :class="$style.fediAvatar"/>
+						<img v-if="p.user.avatarUrl" :src="p.user.avatarUrl" :alt="p.user.acct" width="18" height="18" :class="$style.fediAvatar"/>
 						<span>{{ p.user.acct }}</span>
 					</MkA>
 				</div>
 			</div>
 
-			<div v-if="session.outcome" :class="$style.outcome">{{ session.outcome }}</div>
+			<div v-if="session.outcome" :class="$style.outcome" class="_selectable">{{ session.outcome }}</div>
 			<MoonRichText v-if="session.comment" :text="session.comment"/>
 
 			<div v-if="session.detailFiles.length > 0" :class="$style.detailGallerySection">
@@ -212,7 +218,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 			<MkFolder v-if="session.memo && isOwner">
 				<template #label>{{ i18n.ts._moonArchive.privateMemo }}</template>
-				<p :class="$style.comment">{{ session.memo }}</p>
+				<p :class="$style.comment" class="_selectable">{{ session.memo }}</p>
 			</MkFolder>
 
 			<div v-if="session.externalUrls.length > 0" :class="$style.links">
@@ -243,9 +249,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 		</article>
 
-		<div v-if="session" style="margin-top: 14px;">
-			<MoonLinkedCushionsBox targetType="session" :targetId="session.id" :isOwner="isOwner"/>
-		</div>
+		<MoonLinkedCushionsBox targetType="session" :targetId="session.id" :isOwner="isOwner"/>
+	</div>
 	</div>
 	<MoonImageLightbox v-model:open="lightboxOpen" :images="lightboxImages" :initialIndex="lightboxIndex"/>
 </PageWithHeader>
@@ -261,6 +266,7 @@ import { misskeyApi } from '@/utility/misskey-api.js';
 import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
+import MoonArchiveNav from './MoonArchiveNav.vue';
 import MoonRichText from './MoonRichText.vue';
 import MoonImageLightbox from './MoonImageLightbox.vue';
 import MoonLinkedCushionsBox from './MoonLinkedCushionsBox.vue';
@@ -489,18 +495,16 @@ definePage(() => ({
 
 <style lang="scss" module>
 .empty {
-	padding: 32px;
+	padding: 32px var(--MI-margin);
 	text-align: center;
 	opacity: 0.75;
-	border-radius: 12px;
 }
 
 .card {
-	padding: 20px;
-	border-radius: 12px;
+	padding: 20px var(--MI-margin);
 	display: flex;
 	flex-direction: column;
-	gap: 14px;
+	gap: var(--MI-margin);
 }
 
 .coverWrap {

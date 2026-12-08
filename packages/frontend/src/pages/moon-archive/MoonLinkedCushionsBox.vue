@@ -34,7 +34,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div v-for="c in cushions" :key="c.id" :class="$style.item">
 			<MkA :to="`/moon/cushions/${c.id}`" :class="$style.itemMain">
 				<div :class="$style.itemTop">
-					<span :class="$style.modeBadge">
+					<span
+						:class="[
+							$style.modeBadge,
+							c.accessMode === 'password'
+								? $style.modePassword
+								: c.accessMode === 'private'
+									? $style.modePrivate
+									: $style.modePublic,
+						]"
+					>
 						<i class="ti" :class="modeIcon(c.accessMode)"></i> {{ modeLabel(c.accessMode) }}
 					</span>
 					<span :class="$style.itemTitle">{{ c.title }}</span>
@@ -157,11 +166,10 @@ onMounted(() => {
 
 <style lang="scss" module>
 .box {
-	padding: 16px 20px;
-	border-radius: 12px;
+	padding: var(--MI-margin);
 	display: flex;
 	flex-direction: column;
-	gap: 10px;
+	gap: var(--MI-marginHalf);
 }
 
 .head {
@@ -211,7 +219,7 @@ onMounted(() => {
 	justify-content: space-between;
 	gap: 10px;
 	padding: 10px 12px;
-	border-radius: 10px;
+	border-radius: calc(var(--MI-radius) / 2);
 	background: var(--MI_THEME-bg);
 	border: 1px solid var(--MI_THEME-divider);
 }
@@ -242,8 +250,23 @@ onMounted(() => {
 	border-radius: 999px;
 	font-size: 0.74em;
 	font-weight: 700;
+}
+
+.modePublic {
 	background: var(--MI_THEME-accentedBg);
 	color: var(--MI_THEME-accent);
+}
+
+.modePassword {
+	background: var(--MI_THEME-infoWarnBg);
+	color: var(--MI_THEME-infoWarnFg);
+}
+
+.modePrivate {
+	background: var(--MI_THEME-panel);
+	color: var(--MI_THEME-fg);
+	border: 1px solid var(--MI_THEME-divider);
+	opacity: 0.85;
 }
 
 .itemTitle {
