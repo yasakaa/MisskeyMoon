@@ -6,6 +6,7 @@
 import { describe, expect, test } from 'vitest';
 import {
 	canViewMoonArchiveVisibility,
+	renderMoonMemoNoteText,
 	renderMoonSessionReportText,
 	resolveEffectiveVisibility,
 	sanitizeLinkedFediUser,
@@ -250,5 +251,25 @@ describe('moon-calendar-export utilities', () => {
 		expect(canViewMoonArchiveVisibility(eff, 'owner1', { id: 'otherLocal', host: null })).toBe(false);
 		expect(canViewMoonArchiveVisibility(eff, 'owner1', { id: 'remote1', host: 'example.com' })).toBe(false);
 		expect(canViewMoonArchiveVisibility(eff, 'owner1', null)).toBe(false);
+	});
+
+	test('memo calendar note uses 参加予定者 instead of PC/PL and never leaks @mentions', () => {
+		const text = renderMoonMemoNoteText({
+			title: '作業通話会',
+			scheduleSummary: '2026/12/10 21:00',
+			location: 'https://example.com/room',
+			status: 'planned',
+			participants: [
+				{ role: '主催', pcName: '', plName: 'アリス', user: { acct: '@alice@example.org', name: 'アリス' } },
+			],
+			comment: '途中参加OKです',
+			sessionUrl: 'https://minazukey.uk/moon/sessions/abc',
+		});
+		expect(text).toContain('📅 作業通話会');
+		expect(text).toContain('場所/URL：https://example.com/room');
+		expect(text).toContain('参加予定者：');
+		expect(text).toContain('アリス（主催）');
+		expect(text).not.toContain('PC/PL');
+		expect(text).not.toContain('@alice@example.org');
 	});
 });

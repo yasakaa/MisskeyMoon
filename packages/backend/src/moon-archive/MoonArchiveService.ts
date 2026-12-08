@@ -46,6 +46,7 @@ import {
 	canViewMoonArchiveVisibility,
 	DEFAULT_MOON_REPORT_TEMPLATE,
 	MOON_ARCHIVE_LIMITS,
+	renderMoonMemoNoteText,
 	renderMoonSessionReportText,
 	resolveEffectiveVisibility,
 	sanitizeExternalUrls,
@@ -1294,9 +1295,41 @@ export class MoonArchiveService {
 		const baseUrl = this.config.url.replace(/\/$/, '');
 		const sessionUrl = input.includeSessionUrl ? `${baseUrl}/moon/sessions/${session.id}` : null;
 
-		let text = input.customText?.trim()
-			? input.customText.trim()
-			: renderMoonSessionReportText({ ...session, sessionUrl }, templateStr);
+		let text: string;
+		if (input.customText?.trim()) {
+			text = input.customText.trim();
+		} else if (session.entryType === 'memo') {
+			const schedRows = await this.scheduleRepo.find({
+				where: { sessionId: session.id },
+				order: { startAt: 'ASC' },
+			});
+			let scheduleSummary: string | null = null;
+			if (schedRows.length > 0) {
+				const first = schedRows[0];
+				const fmtJst = (d: Date, allDay: boolean) => {
+					const j = new Date(d.getTime() + 9 * 60 * 60 * 1000);
+					const dp = `${j.getUTCFullYear()}/${String(j.getUTCMonth() + 1).padStart(2, '0')}/${String(j.getUTCDate()).padStart(2, '0')}`;
+					if (allDay) return `${dp}（終日）`;
+					return `${dp} ${String(j.getUTCHours()).padStart(2, '0')}:${String(j.getUTCMinutes()).padStart(2, '0')}`;
+				};
+				const startStr = fmtJst(first.startAt, first.allDay);
+				const endStr = first.endAt ? ` 〜 ${fmtJst(first.endAt, first.allDay)}` : '';
+				const extra = schedRows.length > 1 ? `（ほか${schedRows.length - 1}件）` : '';
+				scheduleSummary = `${startStr}${endStr}${extra}`;
+			}
+			text = renderMoonMemoNoteText({
+				title: session.scenarioTitle,
+				scheduleSummary,
+				location: session.location,
+				participants: session.participants,
+				status: session.status,
+				comment: session.comment,
+				externalUrls: session.externalUrls,
+				sessionUrl,
+			});
+		} else {
+			text = renderMoonSessionReportText({ ...session, sessionUrl }, templateStr);
+		}
 
 		if (sessionUrl && !text.includes(sessionUrl)) {
 			text = text ? `${text}\n\n${sessionUrl}` : sessionUrl;

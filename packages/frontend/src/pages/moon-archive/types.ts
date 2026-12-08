@@ -557,6 +557,57 @@ export function renderMoonReportPreview(
 	return rendered;
 }
 
+export function renderMoonMemoNotePreview(input: {
+	title: string;
+	scheduleSummary?: string | null;
+	location?: string | null;
+	participants?: MoonSessionParticipant[];
+	status?: string;
+	comment?: string | null;
+	externalUrls?: MoonExternalUrl[];
+	sessionUrl?: string | null;
+}): string {
+	const sections: string[] = [];
+	const title = input.title.trim();
+	if (title) sections.push(`📅 ${title}`);
+
+	const metaLines: string[] = [];
+	if (input.scheduleSummary?.trim()) metaLines.push(`日時：${input.scheduleSummary.trim()}`);
+	if (input.location?.trim()) metaLines.push(`場所/URL：${input.location.trim()}`);
+	if (metaLines.length > 0) sections.push(metaLines.join('\n'));
+
+	const attendeeLines = (input.participants ?? [])
+		.map(p => {
+			const name = (p.plName || p.pcName || p.user?.name || '').replace(/^@+/, '').trim();
+			const role = p.role.trim();
+			if (name && role) return `${name}（${role}）`;
+			return name || role;
+		})
+		.filter(line => line.length > 0);
+	if (attendeeLines.length > 0) {
+		const heading = input.status === 'done' ? '参加者' : '参加予定者';
+		sections.push(`${heading}：\n${attendeeLines.join('\n')}`);
+	}
+
+	if (input.comment?.trim()) sections.push(input.comment.trim());
+
+	const urlsBlock = (input.externalUrls ?? [])
+		.filter(u => u.url.trim().length > 0)
+		.map(u => (u.label.trim() ? `${u.label.trim()} ${u.url.trim()}` : u.url.trim()))
+		.join('\n');
+	if (urlsBlock) sections.push(urlsBlock);
+
+	if (input.sessionUrl?.trim()) sections.push(input.sessionUrl.trim());
+
+	return sections
+		.join('\n\n')
+		.split('\n')
+		.map(line => line.trimEnd())
+		.join('\n')
+		.replace(/\n{3,}/g, '\n\n')
+		.trim();
+}
+
 export function formatMoonDateTimeShort(iso: string): string {
 	const d = new Date(iso);
 	if (Number.isNaN(d.getTime())) return '';

@@ -198,8 +198,42 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 				<MkInput v-model="location" :placeholder="isTrpgMode ? i18n.ts._moonArchive.locationTrpgPlaceholder : i18n.ts._moonArchive.locationMemoPlaceholder">
 					<template #prefix><i class="ti ti-map-pin"></i></template>
-					<template #label>{{ i18n.ts._moonArchive.locationLabel }}</template>
+					<template #label>{{ isTrpgMode ? i18n.ts._moonArchive.locationTrpgLabel : i18n.ts._moonArchive.locationMemoLabel }}</template>
 				</MkInput>
+			</div>
+
+			<!-- メイン画像（通常予定・TRPG 共通） -->
+			<div :class="$style.coverSection" class="_panel">
+				<div :class="$style.coverHeader">
+					<div :class="$style.sectionHeading">
+						<i class="ti ti-photo"></i> {{ i18n.ts._moonArchive.coverImage }}
+					</div>
+					<span :class="$style.coverHint">{{ i18n.ts._moonArchive.coverImageLimitHint }}</span>
+				</div>
+				<div v-if="coverPreviewUrl" :class="$style.coverPreviewWrap">
+					<img :src="coverPreviewUrl" :alt="scenarioTitle || 'main'" :class="$style.coverPreviewImg"/>
+					<div :class="$style.coverMeta">
+						<span>{{ coverMetaText }}</span>
+						<MkButton inline danger :disabled="uploadingCover" @click="clearCover">
+							<i class="ti ti-x"></i> {{ i18n.ts.delete }}
+						</MkButton>
+					</div>
+				</div>
+				<div :class="$style.coverActions">
+					<input
+						ref="coverInputEl"
+						type="file"
+						accept="image/webp,image/png,image/jpeg,image/avif"
+						style="display: none;"
+						@change="onCoverFileInput"
+					/>
+					<MkButton inline primary :disabled="uploadingCover" @click="triggerCoverUpload">
+						<i class="ti ti-upload"></i> {{ uploadingCover ? i18n.ts.loading : i18n.ts._moonArchive.uploadCoverImage }}
+					</MkButton>
+					<MkButton inline :disabled="uploadingCover" @click="pickCoverFromDrive">
+						<i class="ti ti-cloud"></i> {{ i18n.ts._moonArchive.pickCoverFromDrive }}
+					</MkButton>
+				</div>
 			</div>
 
 			<!-- ========================================================= -->
@@ -218,10 +252,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<MkTextarea v-model="comment" :placeholder="i18n.ts._moonArchive.freeMemoPlaceholder"/>
 				</div>
 
-				<!-- 参加者（Fediユーザー紐づけ・通知なし） -->
+				<!-- 参加予定者 / 参加者（Fediユーザー紐づけ・通知なし） -->
 				<MkFolder :defaultOpen="participants.length > 0">
 					<template #label>
-						<i class="ti ti-users"></i> {{ i18n.ts._moonArchive.attendeesLabel }} ({{ participants.length }})
+						<i class="ti ti-users"></i> {{ i18n.ts._moonArchive.attendeesPlannedLabel }} ({{ participants.length }})
 					</template>
 					<div class="_gaps_s">
 						<div :class="$style.noNotifyNotice">
@@ -342,6 +376,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 						<MkTextarea v-model="memo">
 							<template #label>{{ i18n.ts._moonArchive.privateMemo }} ({{ memo.length }} / 20000)</template>
+							<template #caption>{{ i18n.ts._moonArchive.privateMemoCaption }}</template>
 						</MkTextarea>
 					</div>
 				</MkFolder>
@@ -351,40 +386,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<!-- 4B. TRPG モード（TRPG ON）                                  -->
 			<!-- ========================================================= -->
 			<template v-else>
-				<!-- 大項目1: カバー画像 -->
-				<div :class="$style.coverSection" class="_panel">
-					<div :class="$style.coverHeader">
-						<div :class="$style.sectionHeading">
-							<i class="ti ti-photo"></i> {{ i18n.ts._moonArchive.coverImage }}
-						</div>
-						<span :class="$style.coverHint">{{ i18n.ts._moonArchive.coverImageLimitHint }}</span>
-					</div>
-					<div v-if="coverPreviewUrl" :class="$style.coverPreviewWrap">
-						<img :src="coverPreviewUrl" :alt="scenarioTitle || 'cover'" :class="$style.coverPreviewImg"/>
-						<div :class="$style.coverMeta">
-							<span>{{ coverMetaText }}</span>
-							<MkButton inline danger :disabled="uploadingCover" @click="clearCover">
-								<i class="ti ti-x"></i> {{ i18n.ts.delete }}
-							</MkButton>
-						</div>
-					</div>
-					<div :class="$style.coverActions">
-						<input
-							ref="coverInputEl"
-							type="file"
-							accept="image/webp,image/png,image/jpeg,image/avif"
-							style="display: none;"
-							@change="onCoverFileInput"
-						/>
-						<MkButton inline primary :disabled="uploadingCover" @click="triggerCoverUpload">
-							<i class="ti ti-upload"></i> {{ uploadingCover ? i18n.ts.loading : i18n.ts._moonArchive.uploadCoverImage }}
-						</MkButton>
-						<MkButton inline :disabled="uploadingCover" @click="pickCoverFromDrive">
-							<i class="ti ti-cloud"></i> {{ i18n.ts._moonArchive.pickCoverFromDrive }}
-						</MkButton>
-					</div>
-				</div>
-
 				<!-- 大項目2: 予定詳細トグルメニュー（形式・参加区分・参加者情報［KP/SKP/PCPL/参加PC］・結果） -->
 				<MkFolder :defaultOpen="trpgDetailsDefaultOpen">
 					<template #label>
@@ -627,6 +628,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<MkTextarea v-model="spoilerComment"/>
 						<MkTextarea v-model="memo">
 							<template #label>{{ i18n.ts._moonArchive.privateMemo }} ({{ memo.length }} / 20000)</template>
+							<template #caption>{{ i18n.ts._moonArchive.privateMemoCaption }}</template>
 						</MkTextarea>
 					</div>
 				</MkFolder>
@@ -698,8 +700,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<template #caption>{{ i18n.ts._moonArchive.noteLocalOnlyCaption }}</template>
 					</MkSwitch>
 					<MkSwitch v-model="includeSessionUrl">
-						<template #label>{{ i18n.ts._moonArchive.includeSessionUrlLabel }}</template>
-						<template v-if="visibility === 'private'" #caption>{{ i18n.ts._moonArchive.includeSessionUrlPrivateHint }}</template>
+						<template #label>{{ isTrpgMode ? i18n.ts._moonArchive.includeSessionUrlLabel : i18n.ts._moonArchive.includeEventUrlLabel }}</template>
+						<template v-if="visibility === 'private'" #caption>{{ isTrpgMode ? i18n.ts._moonArchive.includeSessionUrlPrivateHint : i18n.ts._moonArchive.includeEventUrlPrivateHint }}</template>
 					</MkSwitch>
 					<MkSwitch v-if="coverFileId" v-model="attachCoverFile">
 						<template #label>{{ i18n.ts._moonArchive.attachCoverToNoteLabel }}</template>
@@ -765,6 +767,7 @@ import {
 	MOON_ALLOWED_IMAGE_TYPES,
 	MOON_MAX_DETAIL_IMAGES,
 	MOON_REMINDER_PRESETS,
+	renderMoonMemoNotePreview,
 	renderMoonReportPreview,
 	saveDefaultVisibility,
 } from './types.js';
@@ -1116,7 +1119,10 @@ const { model: calendarId, def: calendarSelectDef } = useMkSelect({
 			value: c.id,
 		})),
 	]),
-	initialValue: props.session?.calendarId ?? (isCalendarContext.value ? (props.calendars[0]?.id ?? '') : ''),
+	initialValue: props.session?.calendarId
+		?? (isCalendarContext.value
+			? (props.calendars.find(c => c.visibility !== 'private')?.id ?? props.calendars[0]?.id ?? '')
+			: ''),
 });
 
 const selectedCalendar = computed(() => props.calendars.find(c => c.id === calendarId.value) ?? null);
@@ -1177,17 +1183,48 @@ const previewSessionUrl = computed(() => {
 	return `${window.location.origin}/moon/sessions/${idPart}`;
 });
 
-const renderedPreview = computed(() => renderMoonReportPreview({
-	system: isTrpgMode.value ? system.value : '',
-	scenarioTitle: scenarioTitle.value,
-	kp: isTrpgMode.value ? kp.value : null,
-	skp: isTrpgMode.value ? skp.value : null,
-	participants: participants.value,
-	outcome: isTrpgMode.value ? outcome.value : null,
-	comment: comment.value,
-	externalUrls: externalUrls.value,
-	sessionUrl: previewSessionUrl.value,
-}, activeFormatTemplate.value));
+const previewScheduleSummary = computed(() => {
+	const list = collectSchedulesPayload();
+	if (list.length === 0) return null;
+	const first = list[0];
+	const fmt = (iso: string, allDay: boolean) => {
+		const d = new Date(iso);
+		if (Number.isNaN(d.getTime())) return '';
+		const dp = `${d.getFullYear()}/${pad2(d.getMonth() + 1)}/${pad2(d.getDate())}`;
+		if (allDay) return `${dp}（終日）`;
+		return `${dp} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+	};
+	const startStr = fmt(first.startAt, first.allDay);
+	const endStr = first.endAt ? ` 〜 ${fmt(first.endAt, first.allDay)}` : '';
+	const extra = list.length > 1 ? `（ほか${list.length - 1}件）` : '';
+	return `${startStr}${endStr}${extra}`;
+});
+
+const renderedPreview = computed(() => {
+	if (!isTrpgMode.value) {
+		return renderMoonMemoNotePreview({
+			title: scenarioTitle.value,
+			scheduleSummary: previewScheduleSummary.value,
+			location: location.value,
+			participants: participants.value,
+			status: resolveStatusForPayload(collectSchedulesPayload()),
+			comment: comment.value,
+			externalUrls: externalUrls.value,
+			sessionUrl: previewSessionUrl.value,
+		});
+	}
+	return renderMoonReportPreview({
+		system: system.value,
+		scenarioTitle: scenarioTitle.value,
+		kp: kp.value,
+		skp: skp.value,
+		participants: participants.value,
+		outcome: outcome.value,
+		comment: comment.value,
+		externalUrls: externalUrls.value,
+		sessionUrl: previewSessionUrl.value,
+	}, activeFormatTemplate.value);
+});
 
 watch(isPrivateCalendar, (priv) => {
 	if (priv) {
@@ -1606,7 +1643,7 @@ function buildPayload() {
 		spoilerComment: isTrpgMode.value ? (spoilerComment.value.trim() || null) : null,
 		memo: memo.value.trim() || null,
 		externalUrls: externalUrls.value.filter(u => u.url.trim().length > 0),
-		coverFileId: isTrpgMode.value ? coverFileId.value : null,
+		coverFileId: coverFileId.value,
 		detailFileIds: detailFiles.value.map(f => f.id),
 		characterLinks: isTrpgMode.value
 			? characterLinks.value.map(cl => ({

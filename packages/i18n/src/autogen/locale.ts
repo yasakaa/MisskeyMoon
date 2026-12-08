@@ -13769,9 +13769,13 @@ export interface Locale extends ILocale {
          */
         "spoilerComment": string;
         /**
-         * 自分用メモ（自陣メモ等・本人のみ表示）
+         * 自分用メモ
          */
         "privateMemo": string;
+        /**
+         * 本人のみ表示。公開されている予定でも他のユーザーは閲覧できません。
+         */
+        "privateMemoCaption": string;
         /**
          * 関連URL（Notion等）
          */
@@ -13917,6 +13921,14 @@ export interface Locale extends ILocale {
          */
         "includeSessionUrlPrivateHint": string;
         /**
+         * 投稿に予定詳細ページのURLを記載する
+         */
+        "includeEventUrlLabel": string;
+        /**
+         * ※この予定は「非公開」のため、詳細URLを開けるのは本人のみです。
+         */
+        "includeEventUrlPrivateHint": string;
+        /**
          * クリップへ自動追加
          */
         "autoClip": string;
@@ -14013,7 +14025,7 @@ export interface Locale extends ILocale {
          */
         "playedEndAt": string;
         /**
-         * カバー画像（部屋スクショ等）
+         * メイン画像
          */
         "coverImage": string;
         /**
@@ -14041,7 +14053,7 @@ export interface Locale extends ILocale {
          */
         "coverDriveFileTooLarge": string;
         /**
-         * カバー画像をノートにも直接添付する
+         * メイン画像をノートにも直接添付する
          */
         "attachCoverToNoteLabel": string;
         /**
@@ -14909,7 +14921,7 @@ export interface Locale extends ILocale {
          */
         "postNoteOnCalendarAdd": string;
         /**
-         * 既定ではオフです。卓報告や告知を同時に投稿したい場合のみオンにしてください。
+         * 既定ではオフです。予定の告知やメモを同時にノート投稿したい場合のみオンにしてください。
          */
         "postNoteOnCalendarAddCaption": string;
         /**
@@ -15144,5 +15156,21 @@ export interface Locale extends ILocale {
          * 予定としてカレンダーへ登録
          */
         "promoteToCalendarConfirm": string;
+        /**
+         * 場所 / URL（任意）
+         */
+        "locationMemoLabel": string;
+        /**
+         * 場所 / 部屋URL（任意）
+         */
+        "locationTrpgLabel": string;
+        /**
+         * 参加予定者
+         */
+        "attendeesPlannedLabel": string;
+        /**
+         * 参加者
+         */
+        "attendeesDoneLabel": string;
     };
 }

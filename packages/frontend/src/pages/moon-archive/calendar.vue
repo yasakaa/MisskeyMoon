@@ -391,6 +391,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { computed, onMounted, ref, watch } from 'vue';
+import type * as Misskey from 'misskey-js';
 import MkButton from '@/components/MkButton.vue';
 import MkInput from '@/components/MkInput.vue';
 import MkSelect from '@/components/MkSelect.vue';
@@ -444,6 +445,7 @@ const calendars = ref<MoonPackedCalendar[]>([]);
 const tags = ref<MoonPackedTag[]>([]);
 const templates = ref<MoonPackedTemplate[]>([]);
 const characters = ref<MoonPackedCharacter[]>([]);
+const clips = ref<Misskey.entities.Clip[]>([]);
 
 const creatingCal = ref(false);
 const newCalName = ref('');
@@ -713,17 +715,19 @@ async function fetchMetaData() {
 	const target = props.username ? { username: props.username } : {};
 	const calPromise = (misskeyApi as any)('moon/archive/calendars/list', target) as Promise<MoonPackedCalendar[]>;
 	if (isOwnArchive.value) {
-		const [cals, tgs, tmpls, chars] = await Promise.all([
+		const [cals, tgs, tmpls, chars, userClips] = await Promise.all([
 			calPromise,
 			(misskeyApi as any)('moon/archive/tags/list', {}) as Promise<MoonPackedTag[]>,
 			(misskeyApi as any)('moon/archive/templates/list', {}) as Promise<MoonPackedTemplate[]>,
 			(misskeyApi as any)('moon/archive/characters/list', { limit: 200 }) as Promise<MoonPackedCharacter[]>,
+			misskeyApi('clips/list', {}),
 		]);
 		calendars.value = cals;
 		syncVisibleCalendars(cals);
 		tags.value = tgs;
 		templates.value = tmpls;
 		characters.value = chars;
+		clips.value = userClips;
 	} else {
 		const cals = await calPromise;
 		calendars.value = cals;
@@ -740,7 +744,7 @@ async function openSessionEditor(session: MoonPackedSession | null, prefillDate?
 			calendars: calendars.value,
 			templates: templates.value,
 			characters: characters.value,
-			clips: [],
+			clips: clips.value,
 			calendarMode: !session,
 			initialScheduleDate: !session ? (prefillDate ?? selectedDateKey.value) : null,
 		},

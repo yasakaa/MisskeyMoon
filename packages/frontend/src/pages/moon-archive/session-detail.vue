@@ -156,9 +156,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 
 			<div v-if="session.participants.length > 0" :class="$style.participants">
-				<div :class="$style.sectionTitle">{{ i18n.ts._moonArchive.participants }}</div>
+				<div :class="$style.sectionTitle">
+					{{ session.entryType === 'memo'
+						? (session.status === 'done' ? i18n.ts._moonArchive.attendeesDoneLabel : i18n.ts._moonArchive.attendeesPlannedLabel)
+						: i18n.ts._moonArchive.participants }}
+				</div>
 				<div v-for="(p, i) in session.participants" :key="i" :class="$style.participantDisplayRow">
-					<span>{{ p.role ? `${p.role}：` : '' }}{{ [p.pcName, p.plName].filter(Boolean).join('/') || (p.user?.name ?? '') }}</span>
+					<span v-if="session.entryType === 'memo'">
+						{{ (p.plName || p.pcName || p.user?.name || '') }}{{ p.role ? `（${p.role}）` : '' }}
+					</span>
+					<span v-else>{{ p.role ? `${p.role}：` : '' }}{{ [p.pcName, p.plName].filter(Boolean).join('/') || (p.user?.name ?? '') }}</span>
 					<MkA v-if="p.user" :to="fediUserProfilePath(p.user)" :class="$style.fediUserChip">
 						<img v-if="p.user.avatarUrl" :src="p.user.avatarUrl" :alt="p.user.acct" :class="$style.fediAvatar"/>
 						<span>{{ p.user.acct }}</span>
