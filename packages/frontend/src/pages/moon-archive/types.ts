@@ -418,6 +418,7 @@ export type MoonPackedCushionSummary = {
 
 export type MoonPackedCushionDetail = MoonPackedCushionSummary & {
 	unlocked: boolean;
+	cautionRawText?: string | null;
 	bodyMarkdown: string | null;
 	mediaFileIds: string[];
 	mediaFiles: MoonPackedCoverFile[];
@@ -479,29 +480,20 @@ export function parseAllowedVideoEmbedUrl(rawUrl: string): { provider: 'youtube'
 	return null;
 }
 
-export function buildCushionMaskedPreview(body: string): string {
-	if (!/\|\|[\s\S]+?\|\|/.test(body) && !/\$\[blur\s+[^\]]+\]/.test(body)) return '';
-	return body
-		.replace(/\[media:[a-zA-Z0-9_-]+\]/g, '')
-		.replace(/\[video\]\([^)]+\)/g, '')
-		.replace(/^\s*https?:\/\/(?:(?:www\.|m\.|sp\.)?(?:youtube\.com|youtu\.be|nicovideo\.jp|nico\.ms))\/\S*\s*$/gim, '')
-		.replace(/\|\|([\s\S]+?)\|\|/g, (_m, inner: string) => {
-			const cleanLen = Array.from(inner.trim()).length;
-			const count = Math.min(Math.max(cleanLen, 3), 24);
-			return '○'.repeat(count);
-		})
-		.replace(/\$\[blur\s+([^\]]+)\]/g, (_m, inner: string) => {
-			const cleanLen = Array.from(inner.trim()).length;
-			const count = Math.min(Math.max(cleanLen, 3), 24);
-			return '○'.repeat(count);
-		})
-		.replace(/\n{3,}/g, '\n\n')
-		.trim()
-		.slice(0, 1000);
+export function maskCushionInlineSpoilers(text: string): string {
+	return text.replace(/\|\|([\s\S]+?)\|\|/g, (_m, inner: string) => {
+		const cleanLen = Array.from(inner.trim()).length;
+		const count = Math.min(Math.max(cleanLen, 3), 24);
+		return '○'.repeat(count);
+	});
+}
+
+export function unwrapCushionInlineSpoilers(text: string): string {
+	return text.replace(/\|\|([\s\S]+?)\|\|/g, '$1');
 }
 
 export function buildCushionNoteShareText(
-	cushion: Pick<MoonPackedCushionSummary, 'id' | 'title' | 'cautionText' | 'maskedPreview' | 'accessMode' | 'passwordHint'>,
+	cushion: Pick<MoonPackedCushionSummary, 'id' | 'title' | 'cautionText' | 'accessMode' | 'passwordHint'>,
 	origin: string,
 	hintLabel = 'Hint',
 ): string {
@@ -510,11 +502,7 @@ export function buildCushionNoteShareText(
 	const prefix = cushion.accessMode === 'password' ? '🔐 ' : '🛡️ ';
 	lines.push(`${prefix}${cushion.title}`);
 	if (cushion.cautionText?.trim()) {
-		lines.push(cushion.cautionText.trim());
-	}
-	if (cushion.maskedPreview?.trim()) {
-		lines.push('');
-		lines.push(cushion.maskedPreview.trim());
+		lines.push(maskCushionInlineSpoilers(cushion.cautionText.trim()));
 	}
 	if (cushion.accessMode === 'password' && cushion.passwordHint?.trim()) {
 		lines.push(`${hintLabel}: ${cushion.passwordHint.trim()}`);

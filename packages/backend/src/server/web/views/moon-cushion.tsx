@@ -13,12 +13,8 @@ export function MoonCushionPage(props: CommonProps<{
 	const c = props.cushion;
 	const prefix = c.accessMode === 'password' ? '🔐 ' : '🛡️ ';
 	const ogTitle = `${prefix}${c.title}`;
-	// NEVER include spoiler body or attached spoiler media in OGP!
-	const ogDescription = [c.cautionText, c.maskedPreview]
-		.filter((v): v is string => Boolean(v && v.trim()))
-		.map(v => v.trim().replace(/\s+/g, ' '))
-		.join(' / ')
-		.slice(0, 200)
+	// NEVER include spoiler body, unmasked caution spoilers, or attached spoiler media in OGP!
+	const ogDescription = (c.cautionText?.trim().replace(/\s+/g, ' ').slice(0, 200))
 		|| (c.accessMode === 'password' ? 'パスワード保護されたクッションメモ' : 'ワンクッション付きメモ');
 
 	function ogBlock() {

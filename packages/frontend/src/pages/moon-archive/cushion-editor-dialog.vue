@@ -44,9 +44,27 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 				<div :class="$style.hint">{{ accessModeHint }}</div>
 
-				<MkInput v-model="cautionText" :maxlength="256" :placeholder="i18n.ts._moonArchive.cushionCautionPlaceholder">
-					<template #label>{{ i18n.ts._moonArchive.cushionCautionLabel }} ({{ cautionText.length }} / 256)</template>
-				</MkInput>
+				<div class="_gaps_s">
+					<div :class="$style.fieldHeaderRow">
+						<span :class="$style.fieldLabel">{{ i18n.ts._moonArchive.cushionCautionLabel }} ({{ cautionText.length }} / 256)</span>
+						<button type="button" class="_button" :class="$style.inlineToolBtn" @click="insertCautionSpoiler">
+							<i class="ti ti-eye-closed"></i> {{ i18n.ts._moonArchive.fmtMaskSpoiler }}
+						</button>
+					</div>
+					<textarea
+						ref="cautionTextareaEl"
+						v-model="cautionText"
+						maxlength="256"
+						rows="2"
+						:placeholder="i18n.ts._moonArchive.cushionCautionPlaceholder"
+						:class="$style.cautionTextarea"
+					></textarea>
+					<div :class="$style.hint">{{ i18n.ts._moonArchive.cushionCautionMaskHint }}</div>
+					<div v-if="cautionHasMask" :class="$style.maskPreviewBox">
+						<span :class="$style.maskPreviewTag">{{ i18n.ts._moonArchive.cushionCautionPreviewLabel }}</span>
+						<span>{{ cautionMaskedPreview }}</span>
+					</div>
+				</div>
 			</div>
 
 			<!-- Body Markdown / MFM + Inline Media & Video -->
@@ -75,7 +93,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 						:text="bodyMarkdown"
 						:mediaFiles="mediaFiles"
 						:allowVideoEmbeds="true"
-						:unwrapInlineSpoilers="true"
 					/>
 				</MkFolder>
 			</div>
@@ -134,27 +151,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<div v-if="mediaFiles.length > 0" :class="$style.hint">
 						{{ i18n.ts._moonArchive.spoilerBlurImmediateHint }}
 					</div>
-				</div>
-			</MkFolder>
-
-			<!-- Masked TL Preview -->
-			<MkFolder :defaultOpen="Boolean(effectiveMaskedPreview)">
-				<template #label><i class="ti ti-eye-closed"></i> {{ i18n.ts._moonArchive.cushionMaskedPreviewSection }}</template>
-				<div class="_gaps_s">
-					<div :class="$style.hint">{{ i18n.ts._moonArchive.cushionMaskedPreviewHint }}</div>
-					<MkSwitch v-model="useCustomMask">
-						<template #label>{{ i18n.ts._moonArchive.cushionUseCustomMask }}</template>
-					</MkSwitch>
-					<MkTextarea
-						v-if="useCustomMask"
-						v-model="customMaskedPreview"
-						:maxlength="1000"
-						:placeholder="i18n.ts._moonArchive.cushionMaskedPreviewPlaceholder"
-					/>
-					<div v-else-if="autoMaskedPreview" class="_panel" :class="$style.maskPreviewBox">
-						{{ autoMaskedPreview }}
-					</div>
-					<div v-else :class="$style.hint">{{ i18n.ts._moonArchive.cushionNoAutoMaskHint }}</div>
 				</div>
 			</MkFolder>
 
@@ -263,7 +259,6 @@ import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue';
 import MkWindow from '@/components/MkWindow.vue';
 import MkButton from '@/components/MkButton.vue';
 import MkInput from '@/components/MkInput.vue';
-import MkTextarea from '@/components/MkTextarea.vue';
 import MkSelect from '@/components/MkSelect.vue';
 import MkSwitch from '@/components/MkSwitch.vue';
 import MkFolder from '@/components/MkFolder.vue';
@@ -276,9 +271,9 @@ import MoonFormatToolbar from './MoonFormatToolbar.vue';
 import MoonRichText from './MoonRichText.vue';
 import { launchUploaderSafe } from './icon-cropper.js';
 import {
-	buildCushionMaskedPreview,
 	buildCushionNoteShareText,
 	isMediaInsertedInCushionBody,
+	maskCushionInlineSpoilers,
 	MOON_CUSHION_MEDIA_TYPES,
 	MOON_MAX_CUSHION_MEDIA,
 } from './types.js';
@@ -302,6 +297,7 @@ const emit = defineEmits<{
 }>();
 
 const windowEl = useTemplateRef('windowEl');
+const cautionTextareaEl = useTemplateRef('cautionTextareaEl');
 const bodyTextareaEl = useTemplateRef('bodyTextareaEl');
 const mediaInputEl = useTemplateRef('mediaInputEl');
 
@@ -319,16 +315,12 @@ const { model: accessMode, def: accessModeDef } = useMkSelect({
 });
 
 const title = ref(props.cushion?.title ?? '');
-const cautionText = ref(props.cushion?.cautionText ?? '');
+const cautionText = ref(props.cushion?.cautionRawText ?? props.cushion?.cautionText ?? '');
 const password = ref('');
 const passwordHint = ref(props.cushion?.passwordHint ?? '');
 const bodyMarkdown = ref(props.cushion?.bodyMarkdown ?? '');
 const mediaFiles = ref<MoonPackedCoverFile[]>((props.cushion?.mediaFiles ?? []).map(f => ({ ...f })));
 
-const initialAutoMask = buildCushionMaskedPreview(bodyMarkdown.value);
-const hasInitialCustomMask = Boolean(props.cushion && (props.cushion.maskedPreview ?? '') !== initialAutoMask);
-const useCustomMask = ref(hasInitialCustomMask);
-const customMaskedPreview = ref(props.cushion?.maskedPreview ?? '');
 const lastCursorPos = ref<{ start: number; end: number } | null>(null);
 
 function rememberCursor() {
@@ -337,8 +329,27 @@ function rememberCursor() {
 	lastCursorPos.value = { start: el.selectionStart ?? bodyMarkdown.value.length, end: el.selectionEnd ?? bodyMarkdown.value.length };
 }
 
-const autoMaskedPreview = computed(() => buildCushionMaskedPreview(bodyMarkdown.value));
-const effectiveMaskedPreview = computed(() => useCustomMask.value ? customMaskedPreview.value.trim() : autoMaskedPreview.value);
+const cautionHasMask = computed(() => /\|\|[\s\S]+?\|\|/.test(cautionText.value));
+const cautionMaskedPreview = computed(() => maskCushionInlineSpoilers(cautionText.value.trim()));
+
+function insertCautionSpoiler() {
+	const el = cautionTextareaEl.value;
+	const start = el?.selectionStart ?? cautionText.value.length;
+	const end = el?.selectionEnd ?? start;
+	const selected = cautionText.value.slice(start, end);
+	const inner = selected || '伏せたい文字';
+	const snippet = `||${inner}||`;
+	const next = `${cautionText.value.slice(0, start)}${snippet}${cautionText.value.slice(end)}`.slice(0, 256);
+	cautionText.value = next;
+	if (el) {
+		nextTick(() => {
+			el.focus();
+			const selStart = Math.min(start + 2, next.length);
+			const selEnd = Math.min(selStart + inner.length, next.length);
+			el.setSelectionRange(selStart, selEnd);
+		});
+	}
+}
 
 const accessModeHint = computed(() => {
 	switch (accessMode.value) {
@@ -556,7 +567,6 @@ async function save(openNotePost: boolean) {
 			title: title.value.trim(),
 			cautionText: cautionText.value.trim() || null,
 			passwordHint: accessMode.value === 'password' ? (passwordHint.value.trim() || null) : null,
-			maskedPreview: effectiveMaskedPreview.value || null,
 			bodyMarkdown: bodyMarkdown.value,
 			mediaFileIds: mediaFiles.value.map(f => f.id),
 			sessionIds: selectedSessionIds.value,
@@ -660,6 +670,44 @@ onMounted(async () => {
 	font-size: 0.8em;
 	opacity: 0.72;
 	line-height: 1.45;
+}
+
+.inlineToolBtn {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 3px 9px;
+	border-radius: calc(var(--MI-radius) / 2);
+	border: 1px solid var(--MI_THEME-divider);
+	background: var(--MI_THEME-bg);
+	color: var(--MI_THEME-fg);
+	font-size: 0.78em;
+	font-weight: 700;
+
+	&:hover {
+		border-color: var(--MI_THEME-accent);
+		color: var(--MI_THEME-accent);
+	}
+}
+
+.cautionTextarea {
+	width: 100%;
+	min-height: 58px;
+	padding: 8px 12px;
+	border-radius: calc(var(--MI-radius) / 1.5);
+	border: 1px solid var(--MI_THEME-divider);
+	background: var(--MI_THEME-bg);
+	color: var(--MI_THEME-fg);
+	font: inherit;
+	font-size: 0.92em;
+	line-height: 1.55;
+	resize: vertical;
+	box-sizing: border-box;
+
+	&:focus {
+		outline: 2px solid var(--MI_THEME-accent);
+		outline-offset: -1px;
+	}
 }
 
 .bodyTextarea {
@@ -769,11 +817,24 @@ onMounted(async () => {
 }
 
 .maskPreviewBox {
-	padding: 10px 12px;
-	border-radius: 8px;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 6px;
+	padding: 8px 12px;
+	border-radius: calc(var(--MI-radius) / 1.5);
+	background: var(--MI_THEME-infoWarnBg);
+	color: var(--MI_THEME-infoWarnFg);
 	white-space: pre-wrap;
-	font-size: 0.88em;
-	line-height: 1.6;
+	word-break: break-word;
+	font-size: 0.86em;
+	line-height: 1.55;
+}
+
+.maskPreviewTag {
+	font-weight: 700;
+	opacity: 0.85;
+	flex-shrink: 0;
 }
 
 .chipList {

@@ -15789,19 +15789,27 @@ export interface Locale extends ILocale {
          */
         "cushionCautionLabel": string;
         /**
-         * 例: 〇〇現行未通過× / 秘匿HO1のネタバレを含みます
+         * 例: 〇〇現行未通過× / ||HO1の秘匿||についての語り
          */
         "cushionCautionPlaceholder": string;
         /**
-         * 本文（Markdown / MFM / 伏せ字 / 画像・動画対応）
+         * 開く前・一覧・ノート共有時に表示されます。||文字|| で囲むと開くまで ○○○ に伏せられ、開くと中身が見えます。
+         */
+        "cushionCautionMaskHint": string;
+        /**
+         * 外からの見え方:
+         */
+        "cushionCautionPreviewLabel": string;
+        /**
+         * 本文（開くまで外には一切表示されません）
          */
         "cushionBodyLabel": string;
         /**
-         * 本文を入力してください。||伏せたい文字|| で囲むとノート共有用の伏せ字プレビューが自動生成されます。
+         * 本文を入力してください（Markdown / MFM / ぼかし / 画像・動画埋め込み対応）。「内容を表示する」を押すまで外からは1文字も見えません。
          */
         "cushionBodyPlaceholder": string;
         /**
-         * 「||...||」はノート共有時に自動で○○○へ伏せ字変換されます。添付した画像・動画は下の「本文に挿入」で好きな位置に差し込めます。
+         * 本文は開くまで外から見えません。添付した画像・動画は下の「本文に挿入」で好きな位置に差し込めます。
          */
         "cushionInlineHint": string;
         /**
@@ -15829,26 +15837,6 @@ export interface Locale extends ILocale {
          */
         "cushionInsertedBadge": string;
         /**
-         * ノート共有用の伏せ字プレビュー
-         */
-        "cushionMaskedPreviewSection": string;
-        /**
-         * 本文に ||...|| があると自動生成されます。全文を隠したい場合はカスタムをオンにして空欄にしてください。
-         */
-        "cushionMaskedPreviewHint": string;
-        /**
-         * 伏せ字プレビューを手動で編集する
-         */
-        "cushionUseCustomMask": string;
-        /**
-         * タイムラインに表示したいプレビュー文（空欄ならタイトルと注意書き＋URLのみ）
-         */
-        "cushionMaskedPreviewPlaceholder": string;
-        /**
-         * 本文に ||...|| が無いため、ノート共有時はタイトル・注意書き・URLのみ添付されます。
-         */
-        "cushionNoAutoMaskHint": string;
-        /**
          * 紐づけ先（卓記録・キャラクター図鑑・任意）
          */
         "cushionLinksSection": string;
@@ -15868,10 +15856,6 @@ export interface Locale extends ILocale {
          * 保存してノートに添付
          */
         "cushionSaveAndShareNote": string;
-        /**
-         * 伏せ字プレビュー
-         */
-        "cushionMaskedPreviewLabel": string;
         /**
          * このクッションメモは合言葉で保護されています
          */

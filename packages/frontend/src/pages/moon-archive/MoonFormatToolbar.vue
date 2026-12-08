@@ -23,9 +23,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<button type="button" class="_button" :class="$style.btn" @click="emit('insert', '$[blur ぼかし]')">
 		<i class="ti ti-eye-off"></i> {{ i18n.ts._moonArchive.fmtBlur }}
 	</button>
-	<button v-if="props.showCushionTools" type="button" class="_button" :class="$style.btn" @click="emit('insert', '||ここにネタバレ||')">
-		<i class="ti ti-eye-closed"></i> {{ i18n.ts._moonArchive.fmtMaskSpoiler }}
-	</button>
 	<button v-if="props.showCushionTools" type="button" class="_button" :class="$style.btn" @click="insertVideoUrl">
 		<i class="ti ti-video-plus"></i> {{ i18n.ts._moonArchive.fmtVideoEmbed }}
 	</button>

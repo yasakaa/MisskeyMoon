@@ -16,8 +16,16 @@ import {
 	sanitizeProfileFields,
 } from '@/moon-archive/moon-archive-formatter.js';
 import { MoonArchiveService } from '@/moon-archive/MoonArchiveService.js';
+import {
+	hashCushionPassword,
+	maskInlineSpoilers,
+	MoonCushionService,
+	unwrapInlineSpoilers,
+} from '@/moon-archive/MoonCushionService.js';
 import { resolveMoonArchiveOwnerId } from '@/moon-archive/resolve-owner.js';
 import { MoonCalendar } from '@/models/moon-archive/MoonCalendar.js';
+import { MoonCushion } from '@/models/moon-archive/MoonCushion.js';
+import { MoonCushionLink } from '@/models/moon-archive/MoonCushionLink.js';
 import { MoonSession } from '@/models/moon-archive/MoonSession.js';
 import { MoonSessionSchedule } from '@/models/moon-archive/MoonSessionSchedule.js';
 import { MoonEntityTag } from '@/models/moon-archive/MoonEntityTag.js';
@@ -528,5 +536,113 @@ describe('MoonArchiveService', () => {
 		});
 		const privSvc = createService({ session: privSession });
 		await expect(privSvc.service.postSessionNote({ id: 'owner' } as any, { sessionId: 's-priv' })).rejects.toThrow();
+	});
+});
+
+describe('MoonCushionService spoiler masking', () => {
+	function createCushionService(cushion: MoonCushion | null) {
+		const cushionRepo = {
+			findOneBy: vi.fn().mockResolvedValue(cushion),
+		};
+		const linkRepo = {
+			find: vi.fn().mockResolvedValue([]),
+		};
+		const sessionRepo = {
+			findBy: vi.fn().mockResolvedValue([]),
+		};
+		const calendarRepo = {
+			findBy: vi.fn().mockResolvedValue([]),
+		};
+		const characterRepo = {
+			findBy: vi.fn().mockResolvedValue([]),
+		};
+		const driveFileRepo = {
+			findBy: vi.fn().mockResolvedValue([]),
+		};
+		const userRepo = {
+			find: vi.fn().mockResolvedValue([{ id: 'owner', username: 'alice', name: 'Alice', avatarId: null }]),
+			findOne: vi.fn().mockResolvedValue({ id: 'owner', username: 'alice', name: 'Alice', avatarId: null }),
+		};
+		const userProfileRepo = {
+			findOneBy: vi.fn().mockResolvedValue({ userId: 'owner', noCrawle: false, preventAiLearning: false }),
+		};
+		const db = {
+			getRepository: vi.fn((entity: unknown) => {
+				if (entity === MoonCushion) return cushionRepo;
+				if (entity === MoonCushionLink) return linkRepo;
+				if (entity === MoonSession) return sessionRepo;
+				if (entity === MoonCalendar) return calendarRepo;
+				if (entity === MoonCharacter) return characterRepo;
+				if (entity === MiDriveFile) return driveFileRepo;
+				if (entity === MiUser) return userRepo;
+				if (entity === MiUserProfile) return userProfileRepo;
+				throw new Error('Unexpected repo');
+			}),
+		};
+		const driveFileEntityService = {
+			getPublicUrl: vi.fn((f: any) => f.url),
+			getThumbnailUrl: vi.fn((f: any) => f.thumbnailUrl ?? f.url),
+		};
+		return new MoonCushionService(db as any, { gen: () => 'gen-c1' } as any, driveFileEntityService as any);
+	}
+
+	test('maskInlineSpoilers and unwrapInlineSpoilers handle Japanese text and bounds cleanly', () => {
+		expect(maskInlineSpoilers('現行未通過× / ||HO1の秘匿||について')).toBe('現行未通過× / ○○○○○○について');
+		expect(maskInlineSpoilers('||あ|| と ||123456789012345678901234567890||')).toBe(`○○○ と ${'○'.repeat(24)}`);
+		expect(maskInlineSpoilers('伏せ字なし')).toBe('伏せ字なし');
+		expect(unwrapInlineSpoilers('現行未通過× / ||HO1の秘匿||について')).toBe('現行未通過× / HO1の秘匿について');
+	});
+
+	test('locked password cushion masks cautionText and never leaks cautionRawText or bodyMarkdown', async () => {
+		const now = new Date();
+		const passwordHash = await hashCushionPassword('秘密の合言葉');
+		const cushion = Object.assign(new MoonCushion(), {
+			id: 'cush-1',
+			userId: 'owner',
+			accessMode: 'password' as const,
+			title: '通過感想',
+			cautionText: '現行未通過× / ||犯人の正体||と||真エンド||について',
+			passwordHash,
+			passwordHint: '合言葉ヒント',
+			bodyMarkdown: '絶対に外に出てはいけない本文のネタバレ',
+			maskedPreview: '現行未通過× / ○○○○○と○○○○について',
+			mediaFileIds: ['file-1'],
+			createdAt: now,
+			updatedAt: now,
+		});
+		const service = createCushionService(cushion);
+
+		// Guest without password -> strictly locked
+		const locked = await service.showCushion({ id: 'cush-1', viewer: null });
+		expect(locked.unlocked).toBe(false);
+		expect(locked.cautionText).toBe('現行未通過× / ○○○○○と○○○○について');
+		expect(locked.cautionText).not.toContain('犯人の正体');
+		expect(locked.cautionRawText).toBeNull();
+		expect(locked.bodyMarkdown).toBeNull();
+		expect(locked.maskedPreview).toBeNull();
+		expect(locked.mediaFileIds).toEqual([]);
+		expect(locked.mediaFiles).toEqual([]);
+
+		// Guest with correct password -> unlocked
+		const unlocked = await service.showCushion({ id: 'cush-1', viewer: null, password: '秘密の合言葉' });
+		expect(unlocked.unlocked).toBe(true);
+		expect(unlocked.cautionText).toBe('現行未通過× / ○○○○○と○○○○について');
+		expect(unlocked.cautionRawText).toBe('現行未通過× / ||犯人の正体||と||真エンド||について');
+		expect(unlocked.bodyMarkdown).toBe('絶対に外に出てはいけない本文のネタバレ');
+		expect(unlocked.maskedPreview).toBeNull();
+
+		// Owner without password -> unlocked, cautionText stays masked for pre-reveal view while cautionRawText is available
+		const ownerView = await service.showCushion({ id: 'cush-1', viewer: { id: 'owner', host: null } as any });
+		expect(ownerView.unlocked).toBe(true);
+		expect(ownerView.cautionText).toBe('現行未通過× / ○○○○○と○○○○について');
+		expect(ownerView.cautionRawText).toBe('現行未通過× / ||犯人の正体||と||真エンド||について');
+		expect(ownerView.bodyMarkdown).toBe('絶対に外に出てはいけない本文のネタバレ');
+
+		// Public OGP -> masked cautionText only, never raw or body
+		const ogp = await service.getPublicCushionOgpData('cush-1');
+		expect(ogp).not.toBeNull();
+		expect(ogp?.cautionText).toBe('現行未通過× / ○○○○○と○○○○について');
+		expect(ogp?.cautionText).not.toContain('犯人の正体');
+		expect(ogp?.maskedPreview).toBeNull();
 	});
 });

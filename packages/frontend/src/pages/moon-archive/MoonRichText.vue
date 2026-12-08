@@ -123,7 +123,6 @@ const props = defineProps<{
 	text?: string | null;
 	mediaFiles?: MoonPackedCoverFile[];
 	allowVideoEmbeds?: boolean;
-	unwrapInlineSpoilers?: boolean;
 	revealedSensitiveIds?: Set<string>;
 }>();
 
@@ -168,12 +167,6 @@ function isTableSeparator(line: string): boolean {
 	return cells.every(c => /^:?-{3,}:?$/.test(c));
 }
 
-function unwrapSpoilersOutsideCode(text: string): string {
-	// Skip fenced code blocks and inline code spans so || operators in code stay intact
-	const parts = text.split(/(```[\s\S]*?```|`[^`\n]+`)/g);
-	return parts.map((seg, idx) => (idx % 2 === 1 ? seg : seg.replace(/\|\|([\s\S]+?)\|\|/g, '$1'))).join('');
-}
-
 const mediaMap = computed(() => new Map((props.mediaFiles ?? []).map(f => [f.id, f])));
 
 const blocks = computed<RichBlock[]>(() => {
@@ -187,8 +180,7 @@ const blocks = computed<RichBlock[]>(() => {
 	const flushText = () => {
 		const joined = buf.join('\n').trim();
 		if (joined) {
-			const rendered = props.unwrapInlineSpoilers ? unwrapSpoilersOutsideCode(joined) : joined;
-			result.push({ type: 'mfm', text: rendered });
+			result.push({ type: 'mfm', text: joined });
 		}
 		buf = [];
 	};

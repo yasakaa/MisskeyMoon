@@ -61,10 +61,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<span>{{ c.cautionText }}</span>
 				</div>
 
-				<div v-if="c.maskedPreview" :class="$style.maskLine">
-					<Mfm :text="c.maskedPreview" :plain="true"/>
-				</div>
-
 				<div v-if="c.linkedSessions.length > 0 || c.linkedCharacters.length > 0" :class="$style.targetRow">
 					<MkA
 						v-for="s in c.linkedSessions"
@@ -358,17 +354,6 @@ definePage(() => ({
 	background: var(--MI_THEME-infoWarnBg);
 	color: var(--MI_THEME-infoWarnFg);
 	line-height: 1.45;
-}
-
-.maskLine {
-	font-size: 0.85em;
-	opacity: 0.82;
-	display: -webkit-box;
-	-webkit-line-clamp: 3;
-	-webkit-box-orient: vertical;
-	overflow: hidden;
-	white-space: pre-wrap;
-	word-break: break-word;
 }
 
 .targetRow {

@@ -48,18 +48,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</MkA>
 				</div>
 
-				<!-- Caution Banner (Misskey native MkInfo warn) -->
-				<MkInfo v-if="cushion.cautionText" warn>
-					{{ cushion.cautionText }}
+				<!-- Caution Banner (masked until revealed/unlocked!) -->
+				<MkInfo v-if="displayedCautionText" warn>
+					{{ displayedCautionText }}
 				</MkInfo>
-
-				<!-- Masked Preview (shown while gated) -->
-				<div v-if="!isBodyVisible && cushion.maskedPreview" :class="$style.maskedBox">
-					<div :class="$style.maskedLabel">{{ i18n.ts._moonArchive.cushionMaskedPreviewLabel }}</div>
-					<div :class="$style.maskedText" class="_selectable">
-						<Mfm :text="cushion.maskedPreview" :isNote="false"/>
-					</div>
-				</div>
 
 				<!-- Password Gate (non-owner locked) -->
 				<div v-if="cushion.accessMode === 'password' && !cushion.unlocked" :class="$style.gateBox">
@@ -108,7 +100,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 						:text="cushion.bodyMarkdown"
 						:mediaFiles="cushion.mediaFiles"
 						:allowVideoEmbeds="true"
-						:unwrapInlineSpoilers="true"
 						:revealedSensitiveIds="revealedSensitiveIds"
 						@revealSensitive="revealSensitive"
 						@openImage="file => openLightboxForFile(file)"
@@ -230,7 +221,7 @@ import { mainRouter } from '@/router.js';
 import MoonArchiveNav from './MoonArchiveNav.vue';
 import MoonRichText from './MoonRichText.vue';
 import MoonImageLightbox from './MoonImageLightbox.vue';
-import { buildCushionNoteShareText, isMediaInsertedInCushionBody } from './types.js';
+import { buildCushionNoteShareText, isMediaInsertedInCushionBody, unwrapCushionInlineSpoilers } from './types.js';
 import type { MoonPackedCoverFile, MoonPackedCushionDetail } from './types.js';
 
 const props = defineProps<{
@@ -251,6 +242,14 @@ const lightboxIndex = ref(0);
 
 const isOwner = computed(() => $i != null && cushion.value != null && cushion.value.userId === $i.id);
 const isBodyVisible = computed(() => Boolean(cushion.value?.unlocked && revealed.value));
+const displayedCautionText = computed(() => {
+	if (!cushion.value) return '';
+	if (isBodyVisible.value) {
+		const raw = cushion.value.cautionRawText ?? cushion.value.cautionText ?? '';
+		return unwrapCushionInlineSpoilers(raw);
+	}
+	return cushion.value.cautionText ?? '';
+});
 
 const modeLabel = computed(() => {
 	switch (cushion.value?.accessMode) {
@@ -476,27 +475,6 @@ definePage(() => ({
 .ownerRow {
 	font-size: 0.88em;
 	opacity: 0.85;
-}
-
-.maskedBox {
-	padding: 12px 14px;
-	border-radius: var(--MI-radius);
-	background: var(--MI_THEME-bg);
-	border: 1px solid var(--MI_THEME-divider);
-}
-
-.maskedLabel {
-	font-size: 0.78em;
-	font-weight: 700;
-	opacity: 0.68;
-	margin-bottom: 6px;
-}
-
-.maskedText {
-	white-space: pre-wrap;
-	font-size: 0.92em;
-	line-height: 1.65;
-	word-break: break-word;
 }
 
 .gateBox {

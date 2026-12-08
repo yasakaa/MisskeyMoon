@@ -89,6 +89,7 @@ export type MoonPackedCushionSummary = {
 
 export type MoonPackedCushionDetail = MoonPackedCushionSummary & {
 	unlocked: boolean;
+	cautionRawText: string | null;
 	bodyMarkdown: string | null;
 	mediaFileIds: string[];
 	mediaFiles: MoonPackedCoverFile[];
@@ -131,27 +132,16 @@ export async function verifyCushionPassword(plain: string, stored: string | null
 	}
 }
 
-export function buildMaskedPreviewFromBody(body: string): string | null {
-	const hasInlineSpoiler = /\|\|[\s\S]+?\|\|/.test(body) || /\$\[blur\s+[^\]]+\]/.test(body);
-	if (!hasInlineSpoiler) return null;
-	const masked = body
-		.replace(/\[media:[a-zA-Z0-9_-]+\]/g, '')
-		.replace(/\[video\]\([^)]+\)/g, '')
-		.replace(/^\s*https?:\/\/(?:(?:www\.|m\.|sp\.)?(?:youtube\.com|youtu\.be|nicovideo\.jp|nico\.ms))\/\S*\s*$/gim, '')
-		.replace(/\|\|([\s\S]+?)\|\|/g, (_m, inner: string) => {
-			const cleanLen = Array.from(inner.trim()).length;
-			const count = Math.min(Math.max(cleanLen, 3), 24);
-			return '○'.repeat(count);
-		})
-		.replace(/\$\[blur\s+([^\]]+)\]/g, (_m, inner: string) => {
-			const cleanLen = Array.from(inner.trim()).length;
-			const count = Math.min(Math.max(cleanLen, 3), 24);
-			return '○'.repeat(count);
-		})
-		.replace(/\n{3,}/g, '\n\n')
-		.trim()
-		.slice(0, MOON_CUSHION_LIMITS.maxMaskedPreviewLength);
-	return masked || null;
+export function maskInlineSpoilers(text: string): string {
+	return text.replace(/\|\|([\s\S]+?)\|\|/g, (_m, inner: string) => {
+		const cleanLen = Array.from(inner.trim()).length;
+		const count = Math.min(Math.max(cleanLen, 3), 24);
+		return '○'.repeat(count);
+	});
+}
+
+export function unwrapInlineSpoilers(text: string): string {
+	return text.replace(/\|\|([\s\S]+?)\|\|/g, '$1');
 }
 
 @Injectable()
@@ -354,10 +344,10 @@ export class MoonCushionService {
 			owner: ownerMap.get(c.userId) ?? null,
 			accessMode: c.accessMode,
 			title: c.title,
-			cautionText: c.cautionText,
+			cautionText: c.cautionText ? maskInlineSpoilers(c.cautionText) : null,
 			passwordHint: c.passwordHint,
 			hasPassword: c.accessMode === 'password' && Boolean(c.passwordHash),
-			maskedPreview: c.maskedPreview,
+			maskedPreview: null,
 			mediaCount: (c.mediaFileIds ?? []).length,
 			linkedSessions: sessionsByCushion.get(c.id) ?? [],
 			linkedCharacters: charsByCushion.get(c.id) ?? [],
@@ -419,11 +409,11 @@ export class MoonCushionService {
 		}
 		if (opts.query?.trim()) {
 			const q = `%${opts.query.trim().toLowerCase().replace(/[\\%_]/g, '\\$&')}%`;
-			// Note: NEVER search inside bodyMarkdown for non-owners to prevent blind oracle leaks!
+			// Note: NEVER search inside raw cautionText (may contain ||spoiler||) or bodyMarkdown for non-owners!
 			if (opts.viewer && opts.ownerId && opts.viewer.id === opts.ownerId) {
 				qb.andWhere('(LOWER(c.title) LIKE :q OR LOWER(COALESCE(c."cautionText", \'\')) LIKE :q OR LOWER(COALESCE(c."maskedPreview", \'\')) LIKE :q OR LOWER(c."bodyMarkdown") LIKE :q)', { q });
 			} else {
-				qb.andWhere('(LOWER(c.title) LIKE :q OR LOWER(COALESCE(c."cautionText", \'\')) LIKE :q OR LOWER(COALESCE(c."maskedPreview", \'\')) LIKE :q)', { q });
+				qb.andWhere('(LOWER(c.title) LIKE :q OR LOWER(COALESCE(c."maskedPreview", \'\')) LIKE :q)', { q });
 			}
 		}
 
@@ -462,6 +452,7 @@ export class MoonCushionService {
 			return {
 				...summary,
 				unlocked: false,
+				cautionRawText: null,
 				bodyMarkdown: null,
 				mediaFileIds: [],
 				mediaFiles: [],
@@ -480,6 +471,7 @@ export class MoonCushionService {
 		return {
 			...summary,
 			unlocked: true,
+			cautionRawText: c.cautionText,
 			bodyMarkdown: c.bodyMarkdown,
 			mediaFileIds: mediaFiles.map(f => f.id),
 			mediaFiles,
@@ -524,9 +516,10 @@ export class MoonCushionService {
 			this.validateTargetLinks(me.id, input.sessionIds, input.characterIds),
 		]);
 
-		const customMask = input.maskedPreview !== undefined
-			? (input.maskedPreview?.trim().slice(0, MOON_CUSHION_LIMITS.maxMaskedPreviewLength) || null)
-			: buildMaskedPreviewFromBody(bodyMarkdown);
+		const cautionText = input.cautionText?.trim().slice(0, MOON_CUSHION_LIMITS.maxCautionLength) || null;
+		const maskedCaution = cautionText
+			? maskInlineSpoilers(cautionText).slice(0, MOON_CUSHION_LIMITS.maxMaskedPreviewLength)
+			: null;
 
 		const now = new Date();
 		const cushionId = this.idService.gen();
@@ -535,12 +528,12 @@ export class MoonCushionService {
 			userId: me.id,
 			accessMode,
 			title,
-			cautionText: input.cautionText?.trim().slice(0, MOON_CUSHION_LIMITS.maxCautionLength) || null,
+			cautionText,
 			passwordHint: accessMode === 'password'
 				? (input.passwordHint?.trim().slice(0, MOON_CUSHION_LIMITS.maxHintLength) || null)
 				: null,
 			passwordHash,
-			maskedPreview: customMask,
+			maskedPreview: maskedCaution,
 			bodyMarkdown,
 			mediaFileIds,
 			createdAt: now,
@@ -600,9 +593,10 @@ export class MoonCushionService {
 		if (input.bodyMarkdown !== undefined) {
 			c.bodyMarkdown = input.bodyMarkdown.slice(0, MOON_CUSHION_LIMITS.maxBodyLength);
 		}
-		if (input.maskedPreview !== undefined) {
-			c.maskedPreview = input.maskedPreview?.trim().slice(0, MOON_CUSHION_LIMITS.maxMaskedPreviewLength) || null;
-		}
+		// Keep maskedPreview strictly synced to masked cautionText (never bodyMarkdown)
+		c.maskedPreview = c.cautionText
+			? maskInlineSpoilers(c.cautionText).slice(0, MOON_CUSHION_LIMITS.maxMaskedPreviewLength)
+			: null;
 
 		const nextMode = input.accessMode ?? c.accessMode;
 		c.accessMode = nextMode;
@@ -698,8 +692,8 @@ export class MoonCushionService {
 			id: c.id,
 			accessMode: c.accessMode,
 			title: c.title,
-			cautionText: c.cautionText,
-			maskedPreview: c.maskedPreview,
+			cautionText: c.cautionText ? maskInlineSpoilers(c.cautionText) : null,
+			maskedPreview: null,
 			owner: {
 				id: owner.id,
 				username: owner.username,
