@@ -90,6 +90,55 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 			</div>
 
+			<!-- Dedicated Character Icon (optional, 1 image, supports cropping for charts/badges) -->
+			<div class="_panel" :class="$style.imageBox">
+				<div :class="$style.imageBoxHeader">
+					<div :class="$style.fieldLabel" style="margin-bottom: 0;">
+						<i class="ti ti-face-id"></i> {{ i18n.ts._moonArchive.characterIconTitle }}
+					</div>
+					<span :class="$style.hint">{{ i18n.ts._moonArchive.characterIconHint }}</span>
+				</div>
+				<div :class="$style.iconEditorRow">
+					<div :class="$style.iconPreviewBox">
+						<img
+							v-if="iconFile"
+							:src="iconFile.thumbnailUrl ?? iconFile.url"
+							:alt="iconFile.name"
+							:class="$style.iconPreviewImg"
+						/>
+						<div v-else :class="$style.iconPreviewEmpty">
+							<i class="ti ti-user-square-rounded"></i>
+						</div>
+					</div>
+					<div :class="$style.iconControls">
+						<input ref="iconCropInputEl" type="file" accept="image/webp,image/png,image/jpeg,image/avif" style="display: none;" @change="ev => onIconFileInput(ev, false)"/>
+						<input ref="iconRawInputEl" type="file" accept="image/webp,image/png,image/jpeg,image/avif" style="display: none;" @change="ev => onIconFileInput(ev, true)"/>
+						<div :class="$style.imgBtns">
+							<MkButton inline primary :disabled="uploading" @click="iconCropInputEl?.click()">
+								<i class="ti ti-crop"></i> {{ i18n.ts._moonArchive.uploadAndCropIcon }}
+							</MkButton>
+							<MkButton inline :disabled="uploading" @click="iconRawInputEl?.click()">
+								<i class="ti ti-upload"></i> {{ i18n.ts._moonArchive.uploadIconDirect }}
+							</MkButton>
+							<MkButton inline :disabled="uploading" @click="pickIconFromDrive">
+								<i class="ti ti-cloud"></i> {{ i18n.ts._moonArchive.pickCoverFromDrive }}
+							</MkButton>
+							<MkButton v-if="profileImages.length > 0" inline :disabled="uploading" @click="cropIconFromPortrait">
+								<i class="ti ti-scissors"></i> {{ i18n.ts._moonArchive.cropIconFromPortrait }}
+							</MkButton>
+						</div>
+						<div v-if="iconFile" :class="$style.imgBtns">
+							<MkButton inline :disabled="uploading" @click="recropCurrentIcon">
+								<i class="ti ti-crop"></i> {{ i18n.ts._moonArchive.recropIcon }}
+							</MkButton>
+							<MkButton inline danger :disabled="uploading" @click="iconFile = null">
+								<i class="ti ti-trash"></i> {{ i18n.ts.delete }}
+							</MkButton>
+						</div>
+					</div>
+				</div>
+			</div>
+
 			<!-- Alignment & Arcana -->
 			<div :class="$style.grid3">
 				<MkSelect v-model="alignment" :items="alignmentSelectDef">
@@ -313,6 +362,7 @@ import { i18n } from '@/i18n.js';
 import { useMkSelect } from '@/composables/use-mkselect.js';
 import MoonFormatToolbar from './MoonFormatToolbar.vue';
 import MoonRichText from './MoonRichText.vue';
+import { fetchImageUrlAsFile, launchUploaderSafe, uploadCharacterIconFile } from './icon-cropper.js';
 import {
 	getSavedDefaultVisibility,
 	getSavedProfileFieldKeys,
@@ -340,6 +390,14 @@ import type {
 const props = defineProps<{
 	character?: MoonPackedCharacter | null;
 	tags: MoonPackedTag[];
+	initialPreset?: {
+		alignment?: MoonCharacterAlignment;
+		arcana?: string;
+		arcanaPosition?: MoonCharacterArcanaPosition;
+		gender?: MoonCharacterGender;
+		system?: string;
+		status?: MoonCharacterStatus;
+	} | null;
 }>();
 
 const emit = defineEmits<{
@@ -349,13 +407,15 @@ const emit = defineEmits<{
 
 const windowEl = useTemplateRef('windowEl');
 const avatarInputEl = useTemplateRef('avatarInputEl');
+const iconCropInputEl = useTemplateRef('iconCropInputEl');
+const iconRawInputEl = useTemplateRef('iconRawInputEl');
 const detailInputEl = useTemplateRef('detailInputEl');
 const saving = ref(false);
 const uploading = ref(false);
 
 const name = ref(props.character?.name ?? '');
 const ruby = ref(props.character?.ruby ?? '');
-const system = ref(props.character?.system ?? 'CoC6');
+const system = ref(props.character?.system ?? props.initialPreset?.system ?? 'CoC6');
 const summary = ref(props.character?.summary ?? '');
 const themeColor = ref(props.character?.themeColor ?? '');
 const themeColorPicker = ref(props.character?.themeColor ?? '#66aa88');
@@ -363,6 +423,7 @@ const profileImages = ref<MoonPackedCoverFile[]>([
 	...(props.character?.avatarFile ? [{ ...props.character.avatarFile }] : []),
 	...(props.character?.profileFiles ?? []).map(f => ({ ...f })),
 ].slice(0, MOON_MAX_PROFILE_IMAGES));
+const iconFile = ref<MoonPackedCoverFile | null>(props.character?.iconFile ? { ...props.character.iconFile } : null);
 const detailFiles = ref<MoonPackedCoverFile[]>((props.character?.detailFiles ?? []).map(f => ({ ...f })));
 
 const ageStr = ref(props.character?.age != null ? String(props.character.age) : '');
@@ -415,7 +476,7 @@ const { model: status, def: statusSelectDef } = useMkSelect({
 		{ label: i18n.ts._moonArchive.charStatusRetired, value: 'retired' as MoonCharacterStatus },
 		{ label: i18n.ts._moonArchive.charStatusOther, value: 'other' as MoonCharacterStatus },
 	],
-	initialValue: (props.character?.status ?? 'alive') as MoonCharacterStatus,
+	initialValue: (props.character?.status ?? props.initialPreset?.status ?? 'alive') as MoonCharacterStatus,
 });
 
 const { model: gender, def: genderSelectDef } = useMkSelect({
@@ -429,7 +490,7 @@ const { model: gender, def: genderSelectDef } = useMkSelect({
 		{ label: i18n.ts._moonArchive.genderUnknown, value: 'unknown' as MoonCharacterGender },
 		{ label: i18n.ts._moonArchive.genderOther, value: 'other' as MoonCharacterGender },
 	],
-	initialValue: (props.character?.gender ?? '') as MoonCharacterGender,
+	initialValue: (props.character?.gender ?? props.initialPreset?.gender ?? '') as MoonCharacterGender,
 });
 
 const { model: visibility, def: visibilitySelectDef } = useMkSelect({
@@ -454,7 +515,7 @@ const { model: alignment, def: alignmentSelectDef } = useMkSelect({
 		{ label: i18n.ts._moonArchive.alignNE, value: 'neutral_evil' as MoonCharacterAlignment },
 		{ label: i18n.ts._moonArchive.alignCE, value: 'chaotic_evil' as MoonCharacterAlignment },
 	],
-	initialValue: (props.character?.alignment ?? '') as MoonCharacterAlignment,
+	initialValue: (props.character?.alignment ?? props.initialPreset?.alignment ?? '') as MoonCharacterAlignment,
 });
 
 const { model: arcana, def: arcanaSelectDef } = useMkSelect({
@@ -462,7 +523,7 @@ const { model: arcana, def: arcanaSelectDef } = useMkSelect({
 		{ label: i18n.ts.none, value: '' as string },
 		...MOON_MAJOR_ARCANA.map(a => ({ label: a.label, value: a.id as string })),
 	],
-	initialValue: (props.character?.arcana ?? '') as string,
+	initialValue: (props.character?.arcana ?? props.initialPreset?.arcana ?? '') as string,
 });
 
 const { model: arcanaPosition, def: arcanaPositionSelectDef } = useMkSelect({
@@ -470,7 +531,7 @@ const { model: arcanaPosition, def: arcanaPositionSelectDef } = useMkSelect({
 		{ label: i18n.ts._moonArchive.arcanaUpright, value: 'upright' as MoonCharacterArcanaPosition },
 		{ label: i18n.ts._moonArchive.arcanaReversed, value: 'reversed' as MoonCharacterArcanaPosition },
 	],
-	initialValue: (props.character?.arcanaPosition || 'upright') as MoonCharacterArcanaPosition,
+	initialValue: (props.character?.arcanaPosition || props.initialPreset?.arcanaPosition || 'upright') as MoonCharacterArcanaPosition,
 });
 
 function onColorSwatchInput() {
@@ -497,7 +558,7 @@ async function uploadWithNativeUploader(rawFiles: File[]): Promise<MoonPackedCov
 		await os.alert({ type: 'error', text: i18n.ts._moonArchive.coverUnsupportedType });
 		return [];
 	}
-	const uploadedFiles = await os.launchUploader(validFiles, { multiple: validFiles.length > 1 });
+	const uploadedFiles = await launchUploaderSafe(validFiles, { multiple: validFiles.length > 1 });
 	return uploadedFiles
 		.filter(f => (MOON_ALLOWED_IMAGE_TYPES as readonly string[]).includes(f.type))
 		.map(uploaded => ({
@@ -532,7 +593,9 @@ async function onProfileImagesInput(ev: Event) {
 			}
 		}
 	} catch (err: any) {
-		if (err != null) {
+		if (err?.message === 'UNSUPPORTED_IMAGE_TYPE') {
+			await os.alert({ type: 'error', text: i18n.ts._moonArchive.coverUnsupportedType });
+		} else if (err != null) {
 			await os.alert({ type: 'error', text: err?.message ?? String(err) });
 		}
 	} finally {
@@ -571,6 +634,78 @@ function moveProfileImage(idx: number, delta: number) {
 	profileImages.value = list;
 }
 
+async function onIconFileInput(ev: Event, skipCrop: boolean) {
+	const input = ev.target as HTMLInputElement;
+	const file = input.files?.[0];
+	input.value = '';
+	if (!file) return;
+	uploading.value = true;
+	try {
+		const uploaded = await uploadCharacterIconFile(file, { aspectRatio: 1, skipCrop });
+		if (uploaded) {
+			iconFile.value = uploaded;
+		}
+	} catch (err: any) {
+		if (err?.message === 'UNSUPPORTED_IMAGE_TYPE') {
+			await os.alert({ type: 'error', text: i18n.ts._moonArchive.coverUnsupportedType });
+		} else if (err != null) {
+			await os.alert({ type: 'error', text: err?.message ?? String(err) });
+		}
+	} finally {
+		uploading.value = false;
+	}
+}
+
+async function pickIconFromDrive() {
+	const files = await chooseDriveFile({ multiple: false });
+	const selected = files[0];
+	if (!selected) return;
+	if (!(MOON_ALLOWED_IMAGE_TYPES as readonly string[]).includes(selected.type)) {
+		await os.alert({ type: 'error', text: i18n.ts._moonArchive.coverUnsupportedType });
+		return;
+	}
+	iconFile.value = {
+		id: selected.id,
+		url: selected.url,
+		thumbnailUrl: selected.thumbnailUrl ?? null,
+		name: selected.name,
+		type: selected.type,
+		size: selected.size,
+		blurhash: selected.blurhash ?? null,
+		isSensitive: selected.isSensitive,
+	};
+}
+
+async function cropFromUrlToIcon(url: string, fallbackName: string) {
+	uploading.value = true;
+	try {
+		const sourceFile = await fetchImageUrlAsFile(url, fallbackName);
+		const uploaded = await uploadCharacterIconFile(sourceFile, { aspectRatio: 1, skipCrop: false });
+		if (uploaded) {
+			iconFile.value = uploaded;
+		}
+	} catch (err: any) {
+		if (err?.message === 'UNSUPPORTED_IMAGE_TYPE') {
+			await os.alert({ type: 'error', text: i18n.ts._moonArchive.coverUnsupportedType });
+		} else if (err != null) {
+			await os.alert({ type: 'error', text: err?.message ?? String(err) });
+		}
+	} finally {
+		uploading.value = false;
+	}
+}
+
+async function cropIconFromPortrait() {
+	const target = profileImages.value[0];
+	if (!target) return;
+	await cropFromUrlToIcon(target.url, `${(name.value.trim() || 'character')}-icon.png`);
+}
+
+async function recropCurrentIcon() {
+	if (!iconFile.value) return;
+	await cropFromUrlToIcon(iconFile.value.url, iconFile.value.name || 'character-icon.png');
+}
+
 async function onDetailFilesInput(ev: Event) {
 	const input = ev.target as HTMLInputElement;
 	const rawFiles = Array.from(input.files ?? []);
@@ -591,7 +726,9 @@ async function onDetailFilesInput(ev: Event) {
 			}
 		}
 	} catch (err: any) {
-		if (err != null) {
+		if (err?.message === 'UNSUPPORTED_IMAGE_TYPE') {
+			await os.alert({ type: 'error', text: i18n.ts._moonArchive.coverUnsupportedType });
+		} else if (err != null) {
 			await os.alert({ type: 'error', text: err?.message ?? String(err) });
 		}
 	} finally {
@@ -699,6 +836,7 @@ async function save() {
 			spoilerBody: spoilerBody.value.trim() || null,
 			externalUrls: externalUrls.value.filter(u => u.url.trim().length > 0),
 			avatarFileId: profileImages.value[0]?.id ?? null,
+			iconFileId: iconFile.value?.id ?? null,
 			profileFileIds: profileImages.value.slice(1, MOON_MAX_PROFILE_IMAGES).map(f => f.id),
 			backgroundFileId: null,
 			detailFileIds: detailFiles.value.map(f => f.id),
@@ -846,6 +984,48 @@ async function save() {
 	color: var(--MI_THEME-fgOnAccent);
 	font-size: 0.72em;
 	font-weight: 700;
+}
+
+.iconEditorRow {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	flex-wrap: wrap;
+}
+
+.iconPreviewBox {
+	width: 78px;
+	height: 78px;
+	border-radius: 12px;
+	overflow: hidden;
+	flex-shrink: 0;
+	border: 1px solid var(--MI_THEME-divider);
+	background:
+		repeating-conic-gradient(rgba(128, 128, 128, 0.12) 0% 25%, transparent 0% 50%)
+		50% / 14px 14px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.iconPreviewImg {
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
+	display: block;
+}
+
+.iconPreviewEmpty {
+	font-size: 28px;
+	opacity: 0.35;
+}
+
+.iconControls {
+	flex: 1;
+	min-width: 220px;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
 }
 
 .birthdayRow {

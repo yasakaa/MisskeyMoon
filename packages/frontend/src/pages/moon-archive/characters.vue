@@ -25,6 +25,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 					>
 						<i class="ti ti-table"></i> {{ i18n.ts._moonArchive.viewTable }}
 					</button>
+					<button
+						type="button"
+						class="_button"
+						:class="[$style.viewTab, viewMode === 'board' ? $style.viewTabActive : null]"
+						@click="viewMode = 'board'"
+					>
+						<i class="ti ti-layout-board-split"></i> {{ i18n.ts._moonArchive.viewBoard }}
+					</button>
 				</div>
 
 				<div v-if="viewMode === 'gallery'" :class="$style.ratioSwitch">
@@ -42,6 +50,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 
 				<div :class="$style.shareActions">
+					<MkA v-if="isOwnArchive" to="/moon/characters/chart" class="_link" :class="[$style.navChip, $style.chartChip]">
+						<i class="ti ti-chart-dots"></i> {{ i18n.ts._moonArchive.chartMakerTitle }}
+					</MkA>
 					<MkA :to="props.username ? `/@${props.username}/calendar` : '/moon/calendar'" class="_link" :class="$style.navChip">
 						<i class="ti ti-calendar-event"></i> {{ i18n.ts._moonArchive.calendarTitle }}
 					</MkA>
@@ -117,8 +128,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<div :class="$style.portraitWrap" :style="{ aspectRatio: portraitAspectRatio }">
 						<MkA :to="`/moon/characters/${ch.id}`" :class="$style.portraitLink">
 							<img
-								v-if="ch.avatarFile"
-								:src="ch.avatarFile.thumbnailUrl ?? ch.avatarFile.url"
+								v-if="getCharacterIconUrl(ch, false)"
+								:src="getCharacterIconUrl(ch, false)!"
 								:alt="ch.name"
 								loading="lazy"
 								:class="$style.portraitImg"
@@ -168,7 +179,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 
 			<!-- Sortable Notion-style Table View -->
-			<div v-else class="_panel" :class="$style.tableWrap">
+			<div v-else-if="viewMode === 'table'" class="_panel" :class="$style.tableWrap">
 				<table :class="$style.table">
 					<thead>
 						<tr>
@@ -220,7 +231,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<tr v-for="ch in characters" :key="ch.id">
 							<td :class="$style.tdTitle">
 								<MkA :to="`/moon/characters/${ch.id}`" :class="$style.tableNameLink">
-									<img v-if="ch.avatarFile" :src="ch.avatarFile.thumbnailUrl ?? ch.avatarFile.url" :alt="ch.name" loading="lazy" :class="$style.tableAvatar"/>
+									<img v-if="getCharacterIconUrl(ch, true)" :src="getCharacterIconUrl(ch, true)!" :alt="ch.name" loading="lazy" :class="$style.tableAvatar"/>
 									<span v-else :class="$style.colorDot" :style="{ background: ch.themeColor || 'var(--MI_THEME-accent)' }"></span>
 									<span>{{ ch.name }}</span>
 								</MkA>
@@ -265,6 +276,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</tbody>
 				</table>
 			</div>
+
+			<!-- Classification Board View (Alignment / Arcana / Zodiac / Custom) -->
+			<CharacterBoardView
+				v-else
+				:characters="characters"
+				:isOwnArchive="isOwnArchive"
+				@edit="ch => openEditor(ch)"
+				@createWithPreset="preset => openEditor(undefined, preset)"
+			/>
 		</div>
 	</div>
 </PageWithHeader>
@@ -282,9 +302,11 @@ import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
 import { useMkSelect } from '@/composables/use-mkselect.js';
+import CharacterBoardView from './CharacterBoardView.vue';
 import {
 	formatMoonArcanaLabel,
 	formatMoonBirthday,
+	getCharacterIconUrl,
 	getSavedCharacterCardRatio,
 	getWesternZodiac,
 	saveCharacterCardRatio,
@@ -292,6 +314,7 @@ import {
 import type {
 	MoonArchiveVisibility,
 	MoonCharacterAlignment,
+	MoonCharacterArcanaPosition,
 	MoonCharacterCardRatio,
 	MoonCharacterGender,
 	MoonCharacterSortOrder,
@@ -306,7 +329,7 @@ const props = defineProps<{
 
 const isOwnArchive = computed(() => $i != null && (!props.username || props.username.toLowerCase() === $i.username.toLowerCase()));
 
-const viewMode = ref<'gallery' | 'table'>('gallery');
+const viewMode = ref<'gallery' | 'table' | 'board'>('gallery');
 const ratioOptions: MoonCharacterCardRatio[] = ['1:1', '4:5', '16:9'];
 const cardRatio = ref<MoonCharacterCardRatio>(getSavedCharacterCardRatio());
 const portraitAspectRatio = computed(() => {
@@ -518,10 +541,21 @@ onMounted(async () => {
 	await fetchCharacters();
 });
 
-async function openEditor(character?: MoonPackedCharacter) {
+async function openEditor(
+	character?: MoonPackedCharacter,
+	initialPreset?: {
+		alignment?: MoonCharacterAlignment;
+		arcana?: string;
+		arcanaPosition?: MoonCharacterArcanaPosition;
+		gender?: MoonCharacterGender;
+		system?: string;
+		status?: MoonCharacterStatus;
+	},
+) {
 	const { dispose } = await os.popupAsyncWithDialog(import('./character-editor-dialog.vue').then(x => x.default), {
 		character: character ?? null,
 		tags: tags.value,
+		initialPreset: initialPreset ?? null,
 	}, {
 		saved: () => {
 			fetchCharacters();
@@ -645,6 +679,12 @@ definePage(() => ({
 	font-size: 0.85em;
 	font-weight: 600;
 	text-decoration: none;
+}
+
+.chartChip {
+	background: var(--MI_THEME-accentedBg);
+	color: var(--MI_THEME-accent);
+	border-color: color-mix(in srgb, var(--MI_THEME-accent) 35%, transparent);
 }
 
 .filters {

@@ -189,6 +189,8 @@ export type MoonPackedCharacter = {
 	externalUrls: MoonExternalUrl[];
 	avatarFileId: string | null;
 	avatarFile: MoonPackedCoverFile | null;
+	iconFileId: string | null;
+	iconFile: MoonPackedCoverFile | null;
 	profileFileIds: string[];
 	profileFiles: MoonPackedCoverFile[];
 	backgroundFileId: string | null;
@@ -775,7 +777,8 @@ export class MoonArchiveService {
 			? await this.characterRepo.findBy({ id: In(linkedCharIds) })
 			: [];
 		for (const ch of linkedChars) {
-			if (ch.avatarFileId) sessionFileIds.add(ch.avatarFileId);
+			const thumbId = ch.iconFileId ?? ch.avatarFileId;
+			if (thumbId) sessionFileIds.add(thumbId);
 		}
 
 		const allFileIds = [...sessionFileIds];
@@ -819,7 +822,8 @@ export class MoonArchiveService {
 		for (const row of sessionCharRows) {
 			const ch = charMap.get(row.characterId);
 			if (!ch || !canViewMoonArchiveVisibility(ch.visibility, ch.userId, viewer)) continue;
-			const avatarPacked = ch.avatarFileId ? fileMap.get(ch.avatarFileId) : null;
+			const thumbId = ch.iconFileId ?? ch.avatarFileId;
+			const avatarPacked = thumbId ? fileMap.get(thumbId) : null;
 			const list = charsBySession.get(row.sessionId) ?? [];
 			list.push({
 				characterId: ch.id,
@@ -1400,6 +1404,7 @@ export class MoonArchiveService {
 		const fileIdSet = new Set<string>();
 		for (const c of visibleChars) {
 			if (c.avatarFileId) fileIdSet.add(c.avatarFileId);
+			if (c.iconFileId) fileIdSet.add(c.iconFileId);
 			for (const fid of c.profileFileIds ?? []) {
 				if (fid) fileIdSet.add(fid);
 			}
@@ -1501,6 +1506,8 @@ export class MoonArchiveService {
 				externalUrls: c.externalUrls ?? [],
 				avatarFileId: c.avatarFileId,
 				avatarFile: c.avatarFileId ? (fileMap.get(c.avatarFileId) ?? null) : null,
+				iconFileId: c.iconFileId ?? null,
+				iconFile: c.iconFileId ? (fileMap.get(c.iconFileId) ?? null) : null,
 				profileFileIds: profileFiles.map(f => f.id),
 				profileFiles,
 				backgroundFileId: c.backgroundFileId,
@@ -1626,7 +1633,7 @@ export class MoonArchiveService {
 		const ch = await this.characterRepo.findOneBy({ id: characterId });
 		if (!ch || ch.visibility !== 'public') return null;
 
-		const imageFileId = ch.avatarFileId ?? ch.backgroundFileId;
+		const imageFileId = ch.avatarFileId ?? ch.iconFileId ?? ch.backgroundFileId;
 		const [owner, profile, imageFile] = await Promise.all([
 			this.db.getRepository(MiUser).findOne({
 				where: { id: ch.userId },
@@ -1697,6 +1704,7 @@ export class MoonArchiveService {
 		spoilerBody?: string | null;
 		externalUrls?: MoonExternalUrl[];
 		avatarFileId?: string | null;
+		iconFileId?: string | null;
 		profileFileIds?: string[];
 		backgroundFileId?: string | null;
 		detailFileIds?: string[];
@@ -1711,8 +1719,9 @@ export class MoonArchiveService {
 			this.fail('CHARACTER_LIMIT_EXCEEDED', 'Character limit exceeded.', '4e20581d-92be-4136-b6de-56fc04d03b02');
 		}
 
-		const [avatarFileId, profileFileIds, backgroundFileId, detailFileIds, tagIds] = await Promise.all([
+		const [avatarFileId, iconFileId, profileFileIds, backgroundFileId, detailFileIds, tagIds] = await Promise.all([
 			this.assertOwnedDriveFile(me.id, input.avatarFileId),
+			this.assertOwnedDriveFile(me.id, input.iconFileId),
 			this.assertOwnedDriveFileIds(me.id, input.profileFileIds, MOON_ARCHIVE_LIMITS.maxExtraProfileImagesPerCharacter),
 			this.assertOwnedDriveFile(me.id, input.backgroundFileId),
 			this.assertOwnedDriveFileIds(me.id, input.detailFileIds, MOON_ARCHIVE_LIMITS.maxDetailImagesPerCharacter),
@@ -1751,6 +1760,7 @@ export class MoonArchiveService {
 			spoilerBody: input.spoilerBody?.trim().slice(0, 20000) || null,
 			externalUrls: sanitizeExternalUrls(input.externalUrls),
 			avatarFileId,
+			iconFileId,
 			profileFileIds,
 			backgroundFileId,
 			detailFileIds,
@@ -1800,6 +1810,7 @@ export class MoonArchiveService {
 		spoilerBody?: string | null;
 		externalUrls?: MoonExternalUrl[];
 		avatarFileId?: string | null;
+		iconFileId?: string | null;
 		profileFileIds?: string[];
 		backgroundFileId?: string | null;
 		detailFileIds?: string[];
@@ -1853,6 +1864,7 @@ export class MoonArchiveService {
 		if (input.spoilerBody !== undefined) ch.spoilerBody = input.spoilerBody?.trim().slice(0, 20000) || null;
 		if (input.externalUrls !== undefined) ch.externalUrls = sanitizeExternalUrls(input.externalUrls);
 		if (input.avatarFileId !== undefined) ch.avatarFileId = await this.assertOwnedDriveFile(me.id, input.avatarFileId);
+		if (input.iconFileId !== undefined) ch.iconFileId = await this.assertOwnedDriveFile(me.id, input.iconFileId);
 		if (input.profileFileIds !== undefined) {
 			ch.profileFileIds = await this.assertOwnedDriveFileIds(me.id, input.profileFileIds, MOON_ARCHIVE_LIMITS.maxExtraProfileImagesPerCharacter);
 		}

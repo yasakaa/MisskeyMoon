@@ -232,22 +232,25 @@ export class MoonCalendarExportService {
 				.getMany();
 
 			const visibleChars = chars.filter(c => canViewMoonArchiveVisibility(c.visibility, c.userId, opts.viewer));
-			const avatarIds = [...new Set(visibleChars.map(c => c.avatarFileId).filter((x): x is string => x != null))];
+			const avatarIds = [...new Set(visibleChars.map(c => c.iconFileId ?? c.avatarFileId).filter((x): x is string => x != null))];
 			const avatarFiles = avatarIds.length > 0 ? await this.driveFileRepo.findBy({ id: In(avatarIds) }) : [];
 			const avatarMap = new Map(avatarFiles.map(f => [f.id, f.thumbnailUrl ?? f.url]));
 
 			birthdays = expandCharacterBirthdaysInRange(
-				visibleChars.map(c => ({
-					id: c.id,
-					name: c.name,
-					ruby: c.ruby,
-					system: c.system,
-					themeColor: c.themeColor,
-					avatarUrl: c.avatarFileId ? (avatarMap.get(c.avatarFileId) ?? null) : null,
-					birthdayYear: c.birthdayYear,
-					birthdayMonth: c.birthdayMonth,
-					birthdayDay: c.birthdayDay,
-				})),
+				visibleChars.map(c => {
+					const thumbId = c.iconFileId ?? c.avatarFileId;
+					return {
+						id: c.id,
+						name: c.name,
+						ruby: c.ruby,
+						system: c.system,
+						themeColor: c.themeColor,
+						avatarUrl: thumbId ? (avatarMap.get(thumbId) ?? null) : null,
+						birthdayYear: c.birthdayYear,
+						birthdayMonth: c.birthdayMonth,
+						birthdayDay: c.birthdayDay,
+					};
+				}),
 				startDate,
 				clampedEnd,
 			);

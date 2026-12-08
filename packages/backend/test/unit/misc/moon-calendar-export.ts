@@ -192,6 +192,8 @@ describe('moon-calendar-export utilities', () => {
 				externalUrls: [],
 				avatarFileId: null,
 				avatarFile: null,
+				iconFileId: null,
+				iconFile: null,
 				profileFileIds: [],
 				profileFiles: [],
 				backgroundFileId: null,

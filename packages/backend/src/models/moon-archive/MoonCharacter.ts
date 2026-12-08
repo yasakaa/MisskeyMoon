@@ -133,6 +133,13 @@ export class MoonCharacter {
 	@JoinColumn({ name: 'avatarFileId', foreignKeyConstraintName: 'FK_moon_character_avatarFile' })
 	public avatarFile: MiDriveFile | null;
 
+	@Column({ ...id(), nullable: true })
+	public iconFileId: MiDriveFile['id'] | null;
+
+	@ManyToOne(() => MiDriveFile, { onDelete: 'SET NULL' })
+	@JoinColumn({ name: 'iconFileId', foreignKeyConstraintName: 'FK_moon_character_iconFile' })
+	public iconFile: MiDriveFile | null;
+
 	@Column('jsonb', { default: [] })
 	public profileFileIds: string[];
 

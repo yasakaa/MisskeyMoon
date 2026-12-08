@@ -15272,5 +15272,449 @@ export interface Locale extends ILocale {
          * 更新を保存
          */
         "saveChangesOnly": string;
+        /**
+         * キャラクターアイコン（任意・1枚）
+         */
+        "characterIconTitle": string;
+        /**
+         * 顔アイコンや透過バストアップを登録できます。未設定時は立ち絵が使用されます。
+         */
+        "characterIconHint": string;
+        /**
+         * 画像を切り抜いて登録
+         */
+        "uploadAndCropIcon": string;
+        /**
+         * そのまま登録
+         */
+        "uploadIconDirect": string;
+        /**
+         * 立ち絵から切り抜く
+         */
+        "cropIconFromPortrait": string;
+        /**
+         * 切り抜き直す
+         */
+        "recropIcon": string;
+        /**
+         * 分類ビュー
+         */
+        "viewBoard": string;
+        /**
+         * アライメント × アルカナ
+         */
+        "boardPresetAlignArcana": string;
+        /**
+         * アライメント 3×3
+         */
+        "boardPresetAlign3x3": string;
+        /**
+         * アルカナ別
+         */
+        "boardPresetArcana": string;
+        /**
+         * 星座別
+         */
+        "boardPresetZodiac": string;
+        /**
+         * カスタム2軸
+         */
+        "boardPresetCustom": string;
+        /**
+         * 横軸
+         */
+        "boardXAxis": string;
+        /**
+         * 縦軸
+         */
+        "boardYAxis": string;
+        /**
+         * 正位置・逆位置を分ける
+         */
+        "boardSplitArcanaPosition": string;
+        /**
+         * 空のグループを隠す
+         */
+        "boardHideEmpty": string;
+        /**
+         * 未設定を表示
+         */
+        "boardShowUnassigned": string;
+        /**
+         * アイコン優先
+         */
+        "boardThumbIcon": string;
+        /**
+         * 立ち絵
+         */
+        "boardThumbPortrait": string;
+        /**
+         * すべて展開
+         */
+        "boardExpandAll": string;
+        /**
+         * すべて折りたたむ
+         */
+        "boardCollapseAll": string;
+        /**
+         * 追加
+         */
+        "boardQuickAdd": string;
+        /**
+         * 未設定
+         */
+        "boardUnassigned": string;
+        /**
+         * 表示できるグループがありません。「空のグループを隠す」をオフにするか、絞り込み条件を変更してください。
+         */
+        "boardNoMatchingGroups": string;
+        /**
+         * 秩序 (Lawful)
+         */
+        "alignAxisLawful": string;
+        /**
+         * 中立 (Neutral)
+         */
+        "alignAxisNeutralCol": string;
+        /**
+         * 混沌 (Chaotic)
+         */
+        "alignAxisChaotic": string;
+        /**
+         * 善
+         */
+        "alignAxisGood": string;
+        /**
+         * 中庸
+         */
+        "alignAxisNeutralRow": string;
+        /**
+         * 悪
+         */
+        "alignAxisEvil": string;
+        /**
+         * チャート作成
+         */
+        "chartMakerTitle": string;
+        /**
+         * 2軸チャート
+         */
+        "chartModeQuadrant": string;
+        /**
+         * グリッド表
+         */
+        "chartModeGrid": string;
+        /**
+         * テンプレ画像
+         */
+        "chartModeImage": string;
+        /**
+         * 画像をコピー
+         */
+        "chartCopyImage": string;
+        /**
+         * ノートに投稿
+         */
+        "chartPostNote": string;
+        /**
+         * PNG保存
+         */
+        "chartDownloadPng": string;
+        /**
+         * チャート設定
+         */
+        "chartSettingsSection": string;
+        /**
+         * タイトル
+         */
+        "chartTitleLabel": string;
+        /**
+         * やった人
+         */
+        "chartAuthorLabel": string;
+        /**
+         * やった人
+         */
+        "chartAuthorPrefix": string;
+        /**
+         * クレジット（任意）
+         */
+        "chartCreditLabel": string;
+        /**
+         * 例: テンプレ作成 @xxx
+         */
+        "chartCreditPlaceholder": string;
+        /**
+         * 上軸
+         */
+        "chartAxisTop": string;
+        /**
+         * 下軸
+         */
+        "chartAxisBottom": string;
+        /**
+         * 左軸
+         */
+        "chartAxisLeft": string;
+        /**
+         * 右軸
+         */
+        "chartAxisRight": string;
+        /**
+         * アライメント 3×3
+         */
+        "chartGridPresetAlign": string;
+        /**
+         * ティア表 (S/A/B/C)
+         */
+        "chartGridPresetTier": string;
+        /**
+         * 横軸（列）
+         */
+        "chartGridCols": string;
+        /**
+         * 縦軸（行）
+         */
+        "chartGridRows": string;
+        /**
+         * 列
+         */
+        "chartGridColDefault": string;
+        /**
+         * 行
+         */
+        "chartGridRowDefault": string;
+        /**
+         * 列を追加
+         */
+        "chartGridAddCol": string;
+        /**
+         * 行を追加
+         */
+        "chartGridAddRow": string;
+        /**
+         * 図鑑のアライメントで自動配置
+         */
+        "chartAutoPlaceAlign": string;
+        /**
+         * アライメントが設定されているキャラクターが見つかりませんでした。
+         */
+        "chartAutoPlaceAlignEmpty": string;
+        /**
+         * 配色
+         */
+        "chartColorTheme": string;
+        /**
+         * ダーク
+         */
+        "chartThemeDark": string;
+        /**
+         * ライト
+         */
+        "chartThemeLight": string;
+        /**
+         * カスタム
+         */
+        "chartThemeCustom": string;
+        /**
+         * 背景色
+         */
+        "chartBgColor": string;
+        /**
+         * 表エリア色
+         */
+        "chartPlotBgColor": string;
+        /**
+         * 文字色
+         */
+        "chartTextColor": string;
+        /**
+         * 線色
+         */
+        "chartLineColor": string;
+        /**
+         * 手元のテンプレ画像を読み込んで、上にキャラクターアイコンや文字を自由に配置できます（画像はブラウザ内のみで処理されます）。
+         */
+        "chartImageModeHint": string;
+        /**
+         * 画像ファイルを読み込む
+         */
+        "chartLoadTemplateLocal": string;
+        /**
+         * ドライブから選ぶ
+         */
+        "chartLoadTemplateDrive": string;
+        /**
+         * 画像を解除
+         */
+        "chartClearTemplate": string;
+        /**
+         * テンプレート画像を読み込むとここに表示されます
+         */
+        "chartEmptyTemplatePrompt": string;
+        /**
+         * アイコン表示設定（全員共通）
+         */
+        "chartIconStyleSection": string;
+        /**
+         * アイコンサイズ（統一）
+         */
+        "chartIconSize": string;
+        /**
+         * 切り抜き形状
+         */
+        "chartIconShape": string;
+        /**
+         * そのまま
+         */
+        "chartShapeRaw": string;
+        /**
+         * 丸抜き
+         */
+        "chartShapeCircle": string;
+        /**
+         * 角丸
+         */
+        "chartShapeRounded": string;
+        /**
+         * 正方形
+         */
+        "chartShapeSquare": string;
+        /**
+         * キャラのテーマカラー枠線を使う
+         */
+        "chartUseThemeBorder": string;
+        /**
+         * キャラ名を表示する
+         */
+        "chartShowNames": string;
+        /**
+         * 使用画像
+         */
+        "chartImageSource": string;
+        /**
+         * 自由テキスト配置
+         */
+        "chartFreeTextSection": string;
+        /**
+         * テキストを追加
+         */
+        "chartAddText": string;
+        /**
+         * テキスト
+         */
+        "chartDefaultFreeText": string;
+        /**
+         * キャラクター一覧
+         */
+        "chartPaletteTitle": string;
+        /**
+         * 表示中を全員追加
+         */
+        "chartAddAllFiltered": string;
+        /**
+         * 配置を全解除
+         */
+        "chartClearAll": string;
+        /**
+         * アイコン設定済み
+         */
+        "chartIconReady": string;
+        /**
+         * 立ち絵を使用中
+         */
+        "chartIconFallback": string;
+        /**
+         * このキャラのアイコンを切り抜いて図鑑に登録
+         */
+        "chartCropIconTooltip": string;
+        /**
+         * ドライブ画像から切り抜く
+         */
+        "chartCropIconFromDrive": string;
+        /**
+         * アイコンやテキストをドラッグして自由に配置できます
+         */
+        "chartDragHint": string;
+        /**
+         * 最前面へ
+         */
+        "chartBringFront": string;
+        /**
+         * アイコン設定
+         */
+        "chartSetIconBtn": string;
+        /**
+         * 配置解除
+         */
+        "chartRemoveFromCanvas": string;
+        /**
+         * このブラウザでは画像のクリップボードコピーに対応していません。「PNG保存」をご利用ください。
+         */
+        "chartClipboardUnsupported": string;
+        /**
+         * リセット
+         */
+        "chartResetBtn": string;
+        /**
+         * 編集中のチャート設定と配置を初期状態に戻しますか？
+         */
+        "chartResetConfirm": string;
+        /**
+         * キャラクター傾向チャート
+         */
+        "chartDefaultTitle": string;
+        /**
+         * 無自覚
+         */
+        "chartDefaultAxisTop": string;
+        /**
+         * 自覚的
+         */
+        "chartDefaultAxisBottom": string;
+        /**
+         * 有害
+         */
+        "chartDefaultAxisLeft": string;
+        /**
+         * 無害
+         */
+        "chartDefaultAxisRight": string;
+        /**
+         * アライメント分布チャート
+         */
+        "chartPresetAlignTitle": string;
+        /**
+         * 戦闘スタイルチャート
+         */
+        "chartPresetBattleTitle": string;
+        /**
+         * 理性
+         */
+        "chartPresetReason": string;
+        /**
+         * 感情
+         */
+        "chartPresetEmotion": string;
+        /**
+         * 前衛
+         */
+        "chartPresetFront": string;
+        /**
+         * 後衛
+         */
+        "chartPresetBack": string;
+        /**
+         * 画像未設定
+         */
+        "chartNoImage": string;
+        /**
+         * 現在の配置を上書きして、アライメントごとに自動配置しますか？
+         */
+        "chartAutoPlaceConfirm": string;
+        /**
+         * 一部のキャラクター画像（{names}）を読み込めなかったため、仮アイコンで書き出しました。
+         */
+        "chartExportPartialWarning": ParameterizedString<"names">;
     };
 }

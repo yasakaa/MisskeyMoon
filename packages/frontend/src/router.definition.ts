@@ -379,6 +379,10 @@ export const ROUTE_DEF = [{
 	path: '/moon/sessions',
 	component: page(() => import('@/pages/moon-archive/sessions.vue')),
 }, {
+	path: '/moon/characters/chart',
+	component: page(() => import('@/pages/moon-archive/character-chart.vue')),
+	loginRequired: true,
+}, {
 	path: '/moon/characters/:characterId',
 	component: page(() => import('@/pages/moon-archive/character-detail.vue')),
 }, {

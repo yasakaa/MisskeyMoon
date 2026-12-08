@@ -49,7 +49,19 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</div>
 
 						<div v-if="character.ruby" :class="$style.ruby">{{ character.ruby }}</div>
-						<h2 :class="$style.name">{{ character.name }}</h2>
+						<div :class="$style.nameRow">
+							<button
+								v-if="character.iconFile"
+								type="button"
+								class="_button"
+								:class="$style.charIconBtn"
+								:title="i18n.ts._moonArchive.characterIconTitle"
+								@click="openLightbox([character.iconFile], 0)"
+							>
+								<img :src="character.iconFile.thumbnailUrl ?? character.iconFile.url" :alt="character.name" :class="$style.charIconImg"/>
+							</button>
+							<h2 :class="$style.name">{{ character.name }}</h2>
+						</div>
 						<p v-if="character.summary" :class="$style.summary">{{ character.summary }}</p>
 
 						<button
@@ -623,6 +635,32 @@ definePage(() => ({
 	height: 18px;
 	border-radius: 5px;
 	border: 1px solid var(--MI_THEME-divider);
+}
+
+.nameRow {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-wrap: wrap;
+}
+
+.charIconBtn {
+	width: 48px;
+	height: 48px;
+	border-radius: 50%;
+	overflow: hidden;
+	border: 2px solid var(--moon-char-color, var(--MI_THEME-accent));
+	background: var(--MI_THEME-bg);
+	padding: 0;
+	flex-shrink: 0;
+	cursor: pointer;
+}
+
+.charIconImg {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	display: block;
 }
 
 .colorLabel {

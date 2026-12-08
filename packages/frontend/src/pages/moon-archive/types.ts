@@ -141,6 +141,33 @@ export type MoonCharacterSortOrder =
 	| 'birthday_asc'
 	| 'birthday_desc';
 
+export const MOON_ALIGNMENTS = [
+	{ id: 'lawful_good', i18nKey: 'alignLG', group: 'good', tint: '#2b6cb0' },
+	{ id: 'neutral_good', i18nKey: 'alignNG', group: 'good', tint: '#3182ce' },
+	{ id: 'chaotic_good', i18nKey: 'alignCG', group: 'good', tint: '#3b82f6' },
+	{ id: 'lawful_neutral', i18nKey: 'alignLN', group: 'neutral', tint: '#6b46c1' },
+	{ id: 'true_neutral', i18nKey: 'alignTN', group: 'neutral', tint: '#7c3aed' },
+	{ id: 'chaotic_neutral', i18nKey: 'alignCN', group: 'neutral', tint: '#8b5cf6' },
+	{ id: 'lawful_evil', i18nKey: 'alignLE', group: 'evil', tint: '#c53030' },
+	{ id: 'neutral_evil', i18nKey: 'alignNE', group: 'evil', tint: '#dc2626' },
+	{ id: 'chaotic_evil', i18nKey: 'alignCE', group: 'evil', tint: '#ef4444' },
+] as const;
+
+export const MOON_ZODIAC_SIGNS = [
+	{ key: 'zodiacAries', symbol: '♈', range: '3/21〜4/19' },
+	{ key: 'zodiacTaurus', symbol: '♉', range: '4/20〜5/20' },
+	{ key: 'zodiacGemini', symbol: '♊', range: '5/21〜6/21' },
+	{ key: 'zodiacCancer', symbol: '♋', range: '6/22〜7/22' },
+	{ key: 'zodiacLeo', symbol: '♌', range: '7/23〜8/22' },
+	{ key: 'zodiacVirgo', symbol: '♍', range: '8/23〜9/22' },
+	{ key: 'zodiacLibra', symbol: '♎', range: '9/23〜10/23' },
+	{ key: 'zodiacScorpio', symbol: '♏', range: '10/24〜11/22' },
+	{ key: 'zodiacSagittarius', symbol: '♐', range: '11/23〜12/21' },
+	{ key: 'zodiacCapricorn', symbol: '♑', range: '12/22〜1/19' },
+	{ key: 'zodiacAquarius', symbol: '♒', range: '1/20〜2/18' },
+	{ key: 'zodiacPisces', symbol: '♓', range: '2/19〜3/20' },
+] as const;
+
 export const MOON_MAJOR_ARCANA = [
 	{ id: '0_fool', label: '0 愚者 (The Fool)' },
 	{ id: '1_magician', label: 'I 魔術師 (The Magician)' },
@@ -217,6 +244,8 @@ export type MoonPackedCharacter = {
 	externalUrls: MoonExternalUrl[];
 	avatarFileId: string | null;
 	avatarFile: MoonPackedCoverFile | null;
+	iconFileId: string | null;
+	iconFile: MoonPackedCoverFile | null;
 	profileFileIds: string[];
 	profileFiles: MoonPackedCoverFile[];
 	backgroundFileId: string | null;
@@ -723,6 +752,32 @@ export function getWesternZodiac(month: number | null, day: number | null): Moon
 	if (md >= 1222 || md <= 119) return { symbol: '♑', key: 'zodiacCapricorn' };
 	if (md >= 120 && md <= 218) return { symbol: '♒', key: 'zodiacAquarius' };
 	return { symbol: '♓', key: 'zodiacPisces' };
+}
+
+export function getCharacterIconUrl(ch: Pick<MoonPackedCharacter, 'iconFile' | 'avatarFile'>, preferIcon = true): string | null {
+	if (preferIcon && ch.iconFile) {
+		return ch.iconFile.thumbnailUrl ?? ch.iconFile.url;
+	}
+	if (ch.avatarFile) {
+		return ch.avatarFile.thumbnailUrl ?? ch.avatarFile.url;
+	}
+	if (ch.iconFile) {
+		return ch.iconFile.thumbnailUrl ?? ch.iconFile.url;
+	}
+	return null;
+}
+
+export function getCharacterIconOriginalUrl(ch: Pick<MoonPackedCharacter, 'iconFile' | 'avatarFile'>, preferIcon = true): string | null {
+	if (preferIcon && ch.iconFile) {
+		return ch.iconFile.url;
+	}
+	if (ch.avatarFile) {
+		return ch.avatarFile.url;
+	}
+	if (ch.iconFile) {
+		return ch.iconFile.url;
+	}
+	return null;
 }
 
 export type MoonCharacterCardRatio = '1:1' | '4:5' | '16:9';
