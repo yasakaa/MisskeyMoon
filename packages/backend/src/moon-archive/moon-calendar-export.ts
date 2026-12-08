@@ -396,6 +396,21 @@ function nl2brEscaped(input: string | null | undefined): string {
 	return escapeHtml(input).replace(/\r?\n/g, '<br>');
 }
 
+export type MoonExportCushionItem = {
+	id: string;
+	accessMode: 'public' | 'password' | 'private';
+	title: string;
+	cautionText: string | null;
+	passwordHint: string | null;
+	maskedPreview: string | null;
+	bodyMarkdown: string;
+	mediaFileIds: string[];
+	linkedSessionIds: string[];
+	linkedCharacterIds: string[];
+	createdAt: string;
+	updatedAt: string;
+};
+
 /**
  * オフラインで単体閲覧できる XSS 安全な静的 HTML アーカイブを生成する。
  */
@@ -404,26 +419,38 @@ export function buildOfflineArchiveHtml(opts: {
 	exportedAt: Date;
 	sessions: MoonPackedSession[];
 	characters: MoonPackedCharacter[];
+	cushions?: MoonExportCushionItem[];
 }): string {
 	const title = `${opts.ownerName} - TRPGアーカイブ`;
 	const exportedStr = opts.exportedAt.toISOString();
+	const cushions = opts.cushions ?? [];
 
 	const sessionCards = opts.sessions.map(s => {
 		const tagsHtml = s.tags.map(t => `<span class="tag">#${escapeHtml(t.name)}</span>`).join(' ');
 		const charsHtml = s.characters.map(c => `<span class="badge">${escapeHtml(c.roleLabel ? `${c.roleLabel}: ${c.name}` : c.name)}</span>`).join(' ');
+		const participantsHtml = s.participants.length > 0
+			? `<div class="meta">参加: ${s.participants.map(p => escapeHtml([p.role, p.pcName, p.plName ? `(${p.plName})` : ''].filter(Boolean).join(' '))).join(' / ')}</div>`
+			: '';
+		const urlsHtml = s.externalUrls.length > 0
+			? `<div class="row">${s.externalUrls.map(u => `<a class="tag" href="${escapeHtml(u.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(u.label || u.url)}</a>`).join(' ')}</div>`
+			: '';
 		const metaParts = [
+			s.entryType === 'memo' ? '通常メモ' : 'TRPG',
 			s.system ? escapeHtml(s.system) : '',
 			s.playedAt ? escapeHtml(s.playedAt.slice(0, 10)) : '',
+			s.location ? `場所: ${escapeHtml(s.location)}` : '',
 			s.outcome ? escapeHtml(s.outcome) : '',
 			s.kp ? `KP: ${escapeHtml(s.kp)}` : '',
+			s.skp ? `SKP: ${escapeHtml(s.skp)}` : '',
 		].filter(Boolean).join(' / ');
 
 		return `<article class="card">
 	<h3>${escapeHtml(s.scenarioTitle)}</h3>
 	<div class="meta">${metaParts}</div>
+	${participantsHtml}
 	${charsHtml ? `<div class="row">${charsHtml}</div>` : ''}
 	${tagsHtml ? `<div class="row">${tagsHtml}</div>` : ''}
-	${s.quote ? `<blockquote>${nl2brEscaped(s.quote)}</blockquote>` : ''}
+	${urlsHtml}
 	${s.comment ? `<p>${nl2brEscaped(s.comment)}</p>` : ''}
 	${s.spoilerComment ? `<details><summary>ネタバレ感想</summary><p>${nl2brEscaped(s.spoilerComment)}</p></details>` : ''}
 	${s.memo ? `<details><summary>非公開メモ</summary><p>${nl2brEscaped(s.memo)}</p></details>` : ''}
@@ -432,6 +459,9 @@ export function buildOfflineArchiveHtml(opts: {
 
 	const characterCards = opts.characters.map(c => {
 		const tagsHtml = c.tags.map(t => `<span class="tag">#${escapeHtml(t.name)}</span>`).join(' ');
+		const urlsHtml = c.externalUrls.length > 0
+			? `<div class="row">${c.externalUrls.map(u => `<a class="tag" href="${escapeHtml(u.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(u.label || u.url)}</a>`).join(' ')}</div>`
+			: '';
 		const specs = [
 			c.system ? escapeHtml(c.system) : '',
 			c.gender ? `性別: ${escapeHtml(c.gender)}` : '',
@@ -441,6 +471,8 @@ export function buildOfflineArchiveHtml(opts: {
 			c.birthdayMonth && c.birthdayDay
 				? `誕生日: ${c.birthdayYear != null ? `${c.birthdayYear}/` : ''}${c.birthdayMonth}/${c.birthdayDay}`
 				: '',
+			c.alignment ? `アライメント: ${escapeHtml(c.alignment)}` : '',
+			c.arcana ? `アルカナ: ${escapeHtml(c.arcana)}${c.arcanaPosition ? ` (${escapeHtml(c.arcanaPosition)})` : ''}` : '',
 		].filter(Boolean).join(' / ');
 		const fieldsHtml = c.profileFields.length > 0
 			? `<dl class="fields">${c.profileFields.map(f => `<dt>${escapeHtml(f.key)}</dt><dd>${escapeHtml(f.value)}</dd>`).join('')}</dl>`
@@ -451,10 +483,21 @@ export function buildOfflineArchiveHtml(opts: {
 	<div class="meta">${specs}</div>
 	${c.summary ? `<p><strong>${escapeHtml(c.summary)}</strong></p>` : ''}
 	${tagsHtml ? `<div class="row">${tagsHtml}</div>` : ''}
+	${urlsHtml}
 	${fieldsHtml}
 	${c.bioMarkdown ? `<p>${nl2brEscaped(c.bioMarkdown)}</p>` : ''}
 	${c.spoilerBody ? `<details><summary>${escapeHtml(c.spoilerNotice || 'ネタバレメモ')}</summary><p>${nl2brEscaped(c.spoilerBody)}</p></details>` : ''}
 	${c.memo ? `<details><summary>非公開メモ</summary><p>${nl2brEscaped(c.memo)}</p></details>` : ''}
+</article>`;
+	}).join('\n');
+
+	const cushionCards = cushions.map(cu => {
+		const modeLabel = cu.accessMode === 'private' ? '自分のみ' : cu.accessMode === 'password' ? 'パスワード保護' : '誰でも';
+		return `<article class="card">
+	<h3>${escapeHtml(cu.title)}</h3>
+	<div class="meta">${modeLabel} / ${escapeHtml(cu.createdAt.slice(0, 10))}</div>
+	${cu.cautionText ? `<p><em>${escapeHtml(cu.cautionText)}</em></p>` : ''}
+	<details><summary>本文を開く</summary><p>${nl2brEscaped(cu.bodyMarkdown)}</p></details>
 </article>`;
 	}).join('\n');
 
@@ -470,14 +513,14 @@ export function buildOfflineArchiveHtml(opts: {
 body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--fg); margin: 0; padding: 24px; line-height: 1.65; }
 main { max-width: 1040px; margin: 0 auto; }
 header { border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 24px; }
-nav { display: flex; gap: 12px; margin-top: 8px; }
+nav { display: flex; gap: 12px; margin-top: 8px; flex-wrap: wrap; }
 nav a { color: var(--accent); text-decoration: none; font-weight: 600; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
 .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
 .card h3 { margin: 0 0 6px; font-size: 1.08rem; }
 .meta { font-size: 0.85rem; color: var(--muted); margin-bottom: 8px; }
 .row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-.tag, .badge { font-size: 0.78rem; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); }
+.tag, .badge { font-size: 0.78rem; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); color: inherit; text-decoration: none; }
 blockquote { margin: 8px 0; padding: 6px 10px; border-left: 3px solid var(--accent); color: var(--muted); }
 dl.fields { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; font-size: 0.88rem; margin: 8px 0; }
 dl.fields dt { font-weight: 700; }
@@ -490,10 +533,11 @@ summary { cursor: pointer; font-weight: 600; }
 <main>
 <header>
 	<h1>${escapeHtml(title)}</h1>
-	<div class="meta">Exported at ${escapeHtml(exportedStr)} / 卓記録 ${opts.sessions.length}件 / キャラクター ${opts.characters.length}件</div>
+	<div class="meta">Exported at ${escapeHtml(exportedStr)} / 卓記録 ${opts.sessions.length}件 / キャラクター ${opts.characters.length}件${cushions.length > 0 ? ` / クッションメモ ${cushions.length}件` : ''}</div>
 	<nav>
 		<a href="#sessions">卓記録 (${opts.sessions.length})</a>
 		<a href="#characters">キャラクター (${opts.characters.length})</a>
+		${cushions.length > 0 ? `<a href="#cushions">クッションメモ (${cushions.length})</a>` : ''}
 	</nav>
 </header>
 <section id="sessions">
@@ -508,6 +552,12 @@ ${sessionCards}
 ${characterCards}
 	</div>
 </section>
+${cushions.length > 0 ? `<section id="cushions" style="margin-top: 32px;">
+	<h2>クッションメモ (${cushions.length})</h2>
+	<div class="grid">
+${cushionCards}
+	</div>
+</section>` : ''}
 </main>
 </body>
 </html>

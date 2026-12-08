@@ -7,17 +7,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 <PageWithHeader>
 	<div class="_spacer" style="--MI_SPACER-w: 1120px;">
 		<div class="_gaps_m">
-			<div :class="$style.topBar">
-				<div :class="$style.hint">{{ i18n.ts._moonArchive.tagHubHint }}</div>
-				<div :class="$style.navLinks">
-					<MkA :to="props.username ? `/@${props.username}/sessions` : '/moon/sessions'" class="_link" :class="$style.navChip">
-						<i class="ti ti-notebook"></i> {{ i18n.ts._moonArchive.title }}
-					</MkA>
-					<MkA :to="props.username ? `/@${props.username}/characters` : '/moon/characters'" class="_link" :class="$style.navChip">
-						<i class="ti ti-users"></i> {{ i18n.ts._moonArchive.openCharacterEncyclopedia }}
-					</MkA>
-				</div>
-			</div>
+			<MoonArchiveNav active="tags" :username="props.username"/>
+			<div :class="$style.hint">{{ i18n.ts._moonArchive.tagHubHint }}</div>
 
 			<div v-if="tags.length === 0" class="_panel" :class="$style.empty">
 				{{ i18n.ts._moonArchive.tagHubEmpty }}
@@ -58,7 +49,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 								:style="ch.themeColor ? { borderTop: `3px solid ${ch.themeColor}` } : undefined"
 							>
 								<div :class="$style.miniCharRow">
-									<img v-if="ch.avatarFile" :src="ch.avatarFile.thumbnailUrl ?? ch.avatarFile.url" :alt="ch.name" loading="lazy" :class="$style.miniAvatar"/>
+									<img v-if="getCharacterIconUrl(ch)" :src="getCharacterIconUrl(ch)!" :alt="ch.name" loading="lazy" :class="$style.miniAvatar"/>
 									<div v-else :class="$style.miniAvatarFallback" :style="{ background: ch.themeColor || 'var(--MI_THEME-accent)' }">
 										<i class="ti ti-user"></i>
 									</div>
@@ -110,7 +101,8 @@ import { onMounted, ref } from 'vue';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
-import { formatMoonSessionDateRange } from './types.js';
+import MoonArchiveNav from './MoonArchiveNav.vue';
+import { formatMoonSessionDateRange, getCharacterIconUrl } from './types.js';
 import type { MoonPackedTag, MoonTagHubResult } from './types.js';
 
 const props = defineProps<{

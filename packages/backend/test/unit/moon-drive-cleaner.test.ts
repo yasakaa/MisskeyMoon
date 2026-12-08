@@ -16,7 +16,7 @@ import {
 	MOON_COMPRESSIBLE_STATIC_IMAGE_MIMES,
 	MOON_COMPRESSIBLE_VIDEO_MIMES,
 	MOON_HIGH_IMAGE_MAX_EDGE,
-} from '@/moon-archive/MoonDriveCleanerService.js';
+} from '@/moon-drive/MoonDriveCleanerService.js';
 
 describe('MoonDriveCleanerService High-preset image & video compression', () => {
 	test('allowlists include static images and videos but exclude audio, gif, and svg', () => {

@@ -5,7 +5,7 @@
 
 import { randomUUID } from 'node:crypto';
 import * as fs from 'node:fs';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import sharp from 'sharp';
 import type { Sharp } from 'sharp';
 import { sharpBmp } from '@misskey-dev/sharp-read-bmp';
@@ -44,6 +44,7 @@ import { correctFilename } from '@/misc/correct-filename.js';
 import { isMimeImage } from '@/misc/is-mime-image.js';
 import { ModerationLogService } from '@/core/ModerationLogService.js';
 import { UtilityService } from '@/core/UtilityService.js';
+import { MoonArchiveCleanupService } from '@/moon-archive/MoonArchiveCleanupService.js';
 
 type AddFileArgs = {
 	/** User who wish to add file */
@@ -131,6 +132,8 @@ export class DriveService {
 		private perUserDriveChart: PerUserDriveChart,
 		private instanceChart: InstanceChart,
 		private utilityService: UtilityService,
+		@Optional()
+		private moonArchiveCleanupService?: MoonArchiveCleanupService,
 	) {
 		const logger = new Logger('drive', 'blue');
 		this.registerLogger = logger.createSubLogger('register', 'yellow');
@@ -820,7 +823,7 @@ export class DriveService {
 			});
 		} else {
 			await this.driveFilesRepository.delete(file.id);
-			await this.pruneMoonArchiveDriveFileReferences(file.id);
+			await this.moonArchiveCleanupService?.onDriveFileDeleted(file.id, file.userId);
 		}
 
 		this.driveChart.update(file, false);
@@ -845,25 +848,6 @@ export class DriveService {
 				fileUserUsername: user?.username ?? null,
 				fileUserHost: user?.host ?? null,
 			});
-		}
-	}
-
-	@bindThis
-	private async pruneMoonArchiveDriveFileReferences(fileId: string): Promise<void> {
-		try {
-			await this.driveFilesRepository.manager.query(
-				'UPDATE "moon_session" SET "detailFileIds" = "detailFileIds" - $1::text WHERE "detailFileIds" ? $1::text',
-				[fileId],
-			);
-			await this.driveFilesRepository.manager.query(
-				'UPDATE "moon_character" SET "profileFileIds" = "profileFileIds" - $1::text, "detailFileIds" = "detailFileIds" - $1::text WHERE "profileFileIds" ? $1::text OR "detailFileIds" ? $1::text',
-				[fileId],
-			);
-			await this.driveFilesRepository.manager.query(
-				'UPDATE "moon_character" SET "avatarFileId" = "profileFileIds"->>0, "profileFileIds" = "profileFileIds" - 0 WHERE "avatarFileId" IS NULL AND jsonb_array_length("profileFileIds") > 0',
-			);
-		} catch (err) {
-			this.deleteLogger.warn(`Failed to prune MoonArchive drive file references for ${fileId}: ${err}`);
 		}
 	}
 

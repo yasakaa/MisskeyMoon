@@ -1025,10 +1025,12 @@ const savedEndTime = ref(primaryEndLocal.value.includes('T') ? primaryEndLocal.v
 
 const multiScheduleMode = ref(existingSchedules.length > 1);
 const recurringMode = ref(false);
+const primaryScheduleId = ref<string | undefined>(existingSchedules[0]?.id);
 
-const schedules = ref<{ label: string; startLocal: string; endLocal: string; allDay: boolean }[]>(
+const schedules = ref<{ id?: string; label: string; startLocal: string; endLocal: string; allDay: boolean }[]>(
 	existingSchedules.length > 0
 		? existingSchedules.map(sc => ({
+			id: sc.id,
 			label: sc.label ?? '',
 			startLocal: toLocalInput(sc.startAt, sc.allDay),
 			endLocal: toLocalInput(sc.endAt, sc.allDay),
@@ -1098,6 +1100,7 @@ async function onToggleMultiSchedule(next: boolean) {
 		recurringMode.value = false;
 		if (schedules.value.length <= 1) {
 			schedules.value = [{
+				id: schedules.value[0]?.id ?? primaryScheduleId.value,
 				label: schedules.value[0]?.label || 'Day1',
 				startLocal: primaryStartLocal.value || `${initialDateBase}T${defaultTimeForMode(isTrpgMode.value)}`,
 				endLocal: primaryEndLocal.value,
@@ -1116,6 +1119,7 @@ async function onToggleMultiSchedule(next: boolean) {
 		if (canceled) return;
 	}
 	if (schedules.value[0]) {
+		primaryScheduleId.value = schedules.value[0].id;
 		primaryAllDay.value = schedules.value[0].allDay;
 		primaryStartLocal.value = schedules.value[0].startLocal;
 		primaryEndLocal.value = schedules.value[0].endLocal;
@@ -1696,7 +1700,7 @@ function toggleTag(id: string) {
 
 function collectSchedulesPayload() {
 	const remind = [...selectedReminderOffsets.value];
-	let rawRows: { label: string; startLocal: string; endLocal: string; allDay: boolean }[];
+	let rawRows: { id?: string; label: string; startLocal: string; endLocal: string; allDay: boolean }[];
 
 	if (showTopScheduleBlock.value) {
 		if (recurringMode.value) {
@@ -1706,6 +1710,7 @@ function collectSchedulesPayload() {
 		} else {
 			rawRows = primaryStartLocal.value.trim()
 				? [{
+					id: primaryScheduleId.value,
 					label: '',
 					startLocal: primaryStartLocal.value,
 					endLocal: primaryEndLocal.value,
@@ -1722,6 +1727,7 @@ function collectSchedulesPayload() {
 			const startAt = fromLocalInput(sc.startLocal, sc.allDay);
 			if (!startAt) return null;
 			return {
+				...(sc.id ? { id: sc.id } : {}),
 				label: sc.label.trim() || null,
 				startAt,
 				endAt: fromLocalInput(sc.endLocal, sc.allDay),
@@ -1786,7 +1792,6 @@ function buildPayload() {
 			user: p.user ?? null,
 		})),
 		outcome: isTrpgMode.value ? (outcome.value.trim() || null) : null,
-		quote: null,
 		comment: comment.value.trim() || null,
 		spoilerComment: isTrpgMode.value ? (spoilerComment.value.trim() || null) : null,
 		memo: memo.value.trim() || null,
@@ -1873,9 +1878,13 @@ async function saveAndPost() {
 			clipId: clipId.value || null,
 			attachCoverFile: attachCoverFile.value,
 			includeSessionUrl: includeSessionUrl.value,
-		}) as { noteId: string; session: MoonPackedSession };
+		}) as { noteId: string; session: MoonPackedSession; clipWarning?: string };
 		emit('saved', postRes.session);
-		os.success();
+		if (postRes.clipWarning) {
+			await os.alert({ type: 'warning', text: postRes.clipWarning });
+		} else {
+			os.success();
+		}
 		windowEl.value?.close();
 	} catch (err: any) {
 		await os.alert({ type: 'error', text: err?.message ?? String(err) });

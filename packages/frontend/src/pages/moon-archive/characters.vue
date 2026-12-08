@@ -7,6 +7,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 <PageWithHeader :actions="headerActions">
 	<div class="_spacer" style="--MI_SPACER-w: 1280px;">
 		<div class="_gaps_m">
+			<MoonArchiveNav active="characters" :username="props.username">
+				<template v-if="isOwnArchive && $i" #actions>
+					<MkA to="/moon/characters/chart" class="_link" :class="[$style.navChip, $style.chartChip]">
+						<i class="ti ti-chart-dots"></i> {{ i18n.ts._moonArchive.chartMakerTitle }}
+					</MkA>
+					<MkButton inline @click="copyPublicCharactersUrl">
+						<i class="ti ti-link"></i> {{ i18n.ts._moonArchive.copyPublicCharactersUrl }}
+					</MkButton>
+				</template>
+			</MoonArchiveNav>
 			<div :class="$style.viewBar">
 				<div :class="$style.viewSwitch">
 					<button
@@ -47,27 +57,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 					>
 						{{ r }}
 					</button>
-				</div>
-
-				<div :class="$style.shareActions">
-					<MkA v-if="isOwnArchive" to="/moon/characters/chart" class="_link" :class="[$style.navChip, $style.chartChip]">
-						<i class="ti ti-chart-dots"></i> {{ i18n.ts._moonArchive.chartMakerTitle }}
-					</MkA>
-					<MkA :to="props.username ? `/@${props.username}/calendar` : '/moon/calendar'" class="_link" :class="$style.navChip">
-						<i class="ti ti-calendar-event"></i> {{ i18n.ts._moonArchive.calendarTitle }}
-					</MkA>
-					<MkA :to="props.username ? `/@${props.username}/sessions` : '/moon/sessions'" class="_link" :class="$style.navChip">
-						<i class="ti ti-notebook"></i> {{ i18n.ts._moonArchive.title }}
-					</MkA>
-					<MkA :to="props.username ? `/@${props.username}/archive-tags` : '/moon/tags'" class="_link" :class="$style.navChip">
-						<i class="ti ti-hash"></i> {{ i18n.ts._moonArchive.openTagHub }}
-					</MkA>
-					<MkA :to="props.username ? `/@${props.username}/cushions` : '/moon/cushions'" class="_link" :class="$style.navChip">
-						<i class="ti ti-shield-lock"></i> {{ i18n.ts._moonArchive.cushionsTitle }}
-					</MkA>
-					<MkButton v-if="isOwnArchive && $i" inline @click="copyPublicCharactersUrl">
-						<i class="ti ti-link"></i> {{ i18n.ts._moonArchive.copyPublicCharactersUrl }}
-					</MkButton>
 				</div>
 			</div>
 
@@ -306,6 +295,7 @@ import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
 import { useMkSelect } from '@/composables/use-mkselect.js';
 import CharacterBoardView from './CharacterBoardView.vue';
+import MoonArchiveNav from './MoonArchiveNav.vue';
 import {
 	formatMoonArcanaLabel,
 	formatMoonBirthday,

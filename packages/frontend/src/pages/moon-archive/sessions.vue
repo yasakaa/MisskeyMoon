@@ -6,7 +6,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <PageWithHeader v-model:tab="tab" :actions="headerActions" :tabs="headerTabs">
 	<div class="_spacer" :style="tab === 'sessions' ? '--MI_SPACER-w: 1240px;' : '--MI_SPACER-w: 960px;'">
-		<div v-if="tab === 'sessions'" class="_gaps_m">
+		<div class="_gaps_m">
+			<MoonArchiveNav active="sessions" :username="props.username">
+				<template v-if="isOwnArchive && $i" #actions>
+					<MkButton inline @click="copyPublicArchiveUrl">
+						<i class="ti ti-link"></i> {{ i18n.ts._moonArchive.copyPublicArchiveUrl }}
+					</MkButton>
+				</template>
+			</MoonArchiveNav>
+		</div>
+		<div v-if="tab === 'sessions'" class="_gaps_m" style="margin-top: 12px;">
 			<div :class="$style.viewBar">
 				<div :class="$style.viewSwitch">
 					<button
@@ -54,24 +63,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 					>
 						{{ yr }}
 					</button>
-				</div>
-
-				<div :class="$style.shareActions">
-					<MkA :to="props.username ? `/@${props.username}/calendar` : '/moon/calendar'" class="_link" :class="$style.navChip">
-						<i class="ti ti-calendar-event"></i> {{ i18n.ts._moonArchive.calendarTitle }}
-					</MkA>
-					<MkA :to="props.username ? `/@${props.username}/characters` : '/moon/characters'" class="_link" :class="$style.navChip">
-						<i class="ti ti-users"></i> {{ i18n.ts._moonArchive.openCharacterEncyclopedia }}
-					</MkA>
-					<MkA :to="props.username ? `/@${props.username}/archive-tags` : '/moon/tags'" class="_link" :class="$style.navChip">
-						<i class="ti ti-hash"></i> {{ i18n.ts._moonArchive.openTagHub }}
-					</MkA>
-					<MkA :to="props.username ? `/@${props.username}/cushions` : '/moon/cushions'" class="_link" :class="$style.navChip">
-						<i class="ti ti-shield-lock"></i> {{ i18n.ts._moonArchive.cushionsTitle }}
-					</MkA>
-					<MkButton v-if="isOwnArchive && $i" inline @click="copyPublicArchiveUrl">
-						<i class="ti ti-link"></i> {{ i18n.ts._moonArchive.copyPublicArchiveUrl }}
-					</MkButton>
 				</div>
 			</div>
 
@@ -355,7 +346,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 					<MkFolder v-if="s.spoilerComment">
 						<template #label>{{ i18n.ts._moonArchive.spoilerComment }}</template>
-						<p :class="$style.comment">{{ s.spoilerComment }}</p>
+						<MoonRichText :text="s.spoilerComment"/>
 					</MkFolder>
 
 					<div v-if="s.externalUrls.length > 0" :class="$style.links">
@@ -554,6 +545,8 @@ import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
 import { useMkSelect } from '@/composables/use-mkselect.js';
+import MoonArchiveNav from './MoonArchiveNav.vue';
+import MoonRichText from './MoonRichText.vue';
 import {
 	DEFAULT_MOON_REPORT_TEMPLATE,
 	formatMoonSessionDateRange,

@@ -3,14 +3,16 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { DI } from '@/di-symbols.js';
+import type { UsersRepository } from '@/models/_.js';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { MoonArchiveService } from '@/moon-archive/MoonArchiveService.js';
+import { resolveMoonArchiveOwnerId } from '@/moon-archive/resolve-owner.js';
 
 export const meta = {
 	tags: ['moon'],
-	requireCredential: true,
-	kind: 'read:account',
+	requireCredential: false,
 	res: {
 		type: 'array',
 		optional: false, nullable: false,
@@ -22,15 +24,21 @@ export const paramDef = {
 	type: 'object',
 	properties: {
 		userId: { type: 'string', format: 'misskey:id' },
+		username: { type: 'string', maxLength: 128 },
 	},
 	required: [],
 } as const;
 
 @Injectable()
 export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-disable-line import/no-default-export
-	constructor(private moonArchiveService: MoonArchiveService) {
+	constructor(
+		@Inject(DI.usersRepository) private usersRepository: UsersRepository,
+		private moonArchiveService: MoonArchiveService,
+	) {
 		super(meta, paramDef, async (ps, me) => {
-			return await this.moonArchiveService.listTags(ps.userId ?? me.id, me);
+			const ownerId = await resolveMoonArchiveOwnerId(this.usersRepository, ps, me);
+			if (!ownerId) return [];
+			return await this.moonArchiveService.listTags(ownerId, me);
 		});
 	}
 }

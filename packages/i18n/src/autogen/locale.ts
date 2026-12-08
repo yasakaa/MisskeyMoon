@@ -13621,6 +13621,10 @@ export interface Locale extends ILocale {
     };
     "_moonArchive": {
         /**
+         * 卓アーカイブ
+         */
+        "archiveHubTitle": string;
+        /**
          * 卓記録・卓報告
          */
         "title": string;
@@ -13749,14 +13753,6 @@ export interface Locale extends ILocale {
          */
         "outcome": string;
         /**
-         * 強調表示（一言・引用など）
-         */
-        "highlightText": string;
-        /**
-         * 例: 「だから、今一度――僕に信じさせてくれ」
-         */
-        "highlightPlaceholder": string;
-        /**
          * 感想
          */
         "comment": string;
@@ -13796,10 +13792,6 @@ export interface Locale extends ILocale {
          * タグ名を入力してください。
          */
         "tagNameRequired": string;
-        /**
-         * カレンダー名を入力してください。
-         */
-        "calendarNameRequired": string;
         /**
          * 使用するテンプレート
          */
@@ -13876,14 +13868,6 @@ export interface Locale extends ILocale {
          * 結果（例: 8生還、4ロスト、4消息不明）
          */
         "varOutcome": string;
-        /**
-         * 強調テキストを太字（**...**）で出力
-         */
-        "varQuoteBlock": string;
-        /**
-         * 強調テキストをそのまま出力
-         */
-        "varQuote": string;
         /**
          * 感想本文
          */
@@ -13969,10 +13953,6 @@ export interface Locale extends ILocale {
          */
         "copyPublicArchiveUrl": string;
         /**
-         * 卓記録が見つからないか、閲覧権限がありません。
-         */
-        "sessionNotFound": string;
-        /**
          * 形式
          */
         "playStyle": string;
@@ -14044,14 +14024,6 @@ export interface Locale extends ILocale {
          * 静止画（WebP / PNG / JPEG / AVIF）のみ添付できます。動画・GIF・音声は添付できません。
          */
         "coverUnsupportedType": string;
-        /**
-         * 画像を400KB以下へ圧縮できませんでした。別の画像をお試しください。
-         */
-        "coverTooLarge": string;
-        /**
-         * 選択されたドライブ画像は400KBを超えています。「画像をアップロード（自動圧縮）」から登録してください。
-         */
-        "coverDriveFileTooLarge": string;
         /**
          * メイン画像をノートにも直接添付する
          */
@@ -14144,10 +14116,6 @@ export interface Locale extends ILocale {
          * 参加PC（自キャラ図鑑から紐づけ）
          */
         "linkedCharacters": string;
-        /**
-         * 自分のキャラクター図鑑に登録したPCを紐づけると、卓報告とキャラ詳細ページが相互にリンクされます。
-         */
-        "linkedCharactersHint": string;
         /**
          * 自PCを紐づけ
          */
@@ -14284,10 +14252,6 @@ export interface Locale extends ILocale {
          * 図鑑の公開URLをコピー
          */
         "copyPublicCharactersUrl": string;
-        /**
-         * このユーザーのキャラ図鑑を見る
-         */
-        "viewUserCharacters": string;
         /**
          * キャラクター図鑑
          */
@@ -14745,10 +14709,6 @@ export interface Locale extends ILocale {
          */
         "calendarTabUpcoming": string;
         /**
-         * やりたいことリスト
-         */
-        "calendarTabWant": string;
-        /**
          * 外部連携・出力
          */
         "calendarTabManage": string;
@@ -14809,10 +14769,6 @@ export interface Locale extends ILocale {
          */
         "noWantSessions": string;
         /**
-         * 予定を入れて編集
-         */
-        "planThisSession": string;
-        /**
          * カレンダー管理・iCal (.ics) 購読
          */
         "calendarSyncSection": string;
@@ -14857,7 +14813,7 @@ export interface Locale extends ILocale {
          */
         "exportSectionTitle": string;
         /**
-         * 登録済みの卓記録・キャラクター図鑑を手元へ一括保存できます。CSV は Excel で文字化けしない UTF-8 (BOM付き)、HTML はオフラインでそのまま閲覧できます。
+         * 登録済みの卓記録・キャラクター図鑑・クッションメモを手元へ持ち出し保存できます。CSV は Excel で文字化けしない UTF-8 (BOM付き)、HTML はオフラインでそのまま閲覧できます。
          */
         "exportSectionDesc": string;
         /**
@@ -14873,7 +14829,7 @@ export interface Locale extends ILocale {
          */
         "exportHtmlArchive": string;
         /**
-         * JSON バックアップ
+         * JSON データ出力
          */
         "exportJsonBackup": string;
         /**
@@ -15049,10 +15005,6 @@ export interface Locale extends ILocale {
          */
         "memoEventTitle": string;
         /**
-         * 場所 / 部屋URL（任意）
-         */
-        "locationLabel": string;
-        /**
          * 例: 会議URL / 会場名 / 地図URL
          */
         "locationMemoPlaceholder": string;
@@ -15068,10 +15020,6 @@ export interface Locale extends ILocale {
          * 持ち物・URL・感想などを自由に記入できます（Markdown・MFM・カスタム絵文字対応）
          */
         "freeMemoPlaceholder": string;
-        /**
-         * 参加者
-         */
-        "attendeesLabel": string;
         /**
          * 参加者名
          */

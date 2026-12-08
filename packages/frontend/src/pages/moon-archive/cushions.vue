@@ -7,25 +7,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 <PageWithHeader :actions="headerActions">
 	<div class="_spacer" style="--MI_SPACER-w: 1080px;">
 		<div class="_gaps_m">
-			<div :class="$style.topBar">
-				<div :class="$style.navRow">
-					<MkA :to="props.username ? `/@${props.username}/calendar` : '/moon/calendar'" class="_link" :class="$style.navChip">
-						<i class="ti ti-calendar-event"></i> {{ i18n.ts._moonArchive.calendarTitle }}
-					</MkA>
-					<MkA :to="props.username ? `/@${props.username}/sessions` : '/moon/sessions'" class="_link" :class="$style.navChip">
-						<i class="ti ti-notebook"></i> {{ i18n.ts._moonArchive.title }}
-					</MkA>
-					<MkA :to="props.username ? `/@${props.username}/characters` : '/moon/characters'" class="_link" :class="$style.navChip">
-						<i class="ti ti-users"></i> {{ i18n.ts._moonArchive.charactersTitle }}
-					</MkA>
-					<MkA :to="props.username ? `/@${props.username}/archive-tags` : '/moon/tags'" class="_link" :class="$style.navChip">
-						<i class="ti ti-hash"></i> {{ i18n.ts._moonArchive.openTagHub }}
-					</MkA>
-				</div>
-				<MkButton v-if="isOwnArchive && $i" inline @click="copyPublicCushionsUrl">
-					<i class="ti ti-link"></i> {{ i18n.ts._moonArchive.copyPublicCushionsUrl }}
-				</MkButton>
-			</div>
+			<MoonArchiveNav active="cushions" :username="props.username">
+				<template v-if="isOwnArchive && $i" #actions>
+					<MkButton inline @click="copyPublicCushionsUrl">
+						<i class="ti ti-link"></i> {{ i18n.ts._moonArchive.copyPublicCushionsUrl }}
+					</MkButton>
+				</template>
+			</MoonArchiveNav>
 
 			<div :class="$style.filters">
 				<MkInput v-model="searchQuery" type="search" :debounce="true" style="flex: 1; min-width: 200px;">
@@ -125,6 +113,7 @@ import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
 import { useMkSelect } from '@/composables/use-mkselect.js';
+import MoonArchiveNav from './MoonArchiveNav.vue';
 import { buildCushionNoteShareText, formatMoonDateTimeShort } from './types.js';
 import type {
 	MoonCushionAccessMode,

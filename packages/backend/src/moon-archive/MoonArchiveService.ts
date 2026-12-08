@@ -58,6 +58,7 @@ import {
 } from './moon-archive-formatter.js';
 
 export type MoonScheduleInput = {
+	id?: string;
 	label?: string | null;
 	startAt: string;
 	endAt?: string | null;
@@ -448,10 +449,16 @@ export class MoonArchiveService {
 		return parsed;
 	}
 
-	private parseSchedules(inputs: MoonScheduleInput[] | undefined, userId: string, sessionId: string): MoonSessionSchedule[] {
+	private parseSchedules(
+		inputs: MoonScheduleInput[] | undefined,
+		userId: string,
+		sessionId: string,
+		existingMap?: Map<string, MoonSessionSchedule>,
+	): MoonSessionSchedule[] {
 		if (!inputs || inputs.length === 0) return [];
 		const nowMs = Date.now();
 		const rows: MoonSessionSchedule[] = [];
+		const usedExistingIds = new Set<string>();
 		for (const item of inputs.slice(0, MOON_ARCHIVE_LIMITS.maxSchedulesPerSession)) {
 			const startAt = new Date(item.startAt);
 			if (Number.isNaN(startAt.getTime())) {
@@ -464,21 +471,41 @@ export class MoonArchiveService {
 					this.fail('INVALID_SCHEDULE_DATE', 'Schedule end date must be after start date.', '62bf8f6a-a7a6-47e7-a74d-2f7ef5603e07');
 				}
 			}
+			const allDay = Boolean(item.allDay);
 			const offsets = [...new Set((item.remindMinutesBefore ?? [])
 				.filter(n => Number.isInteger(n) && n >= 0 && n <= 60 * 24 * 14))]
 				.slice(0, 8);
 			// 作成・更新時点で既に通知時刻を過ぎているオフセットは再送防止のため送信済み扱いとする
 			const alreadyPassedOffsets = offsets.filter(mins => (startAt.getTime() - mins * 60 * 1000) <= nowMs);
+
+			const existing = item.id && !usedExistingIds.has(item.id) ? existingMap?.get(item.id) : undefined;
+			let id: string;
+			let remindedOffsets: number[];
+			if (existing) {
+				usedExistingIds.add(existing.id);
+				id = existing.id;
+				const timingUnchanged =
+					existing.startAt.getTime() === startAt.getTime()
+					&& (existing.endAt?.getTime() ?? null) === (endAt?.getTime() ?? null)
+					&& existing.allDay === allDay;
+				remindedOffsets = timingUnchanged
+					? [...new Set([...(existing.remindedOffsets ?? []).filter(o => offsets.includes(o)), ...alreadyPassedOffsets])]
+					: alreadyPassedOffsets;
+			} else {
+				id = this.idService.gen();
+				remindedOffsets = alreadyPassedOffsets;
+			}
+
 			rows.push(Object.assign(new MoonSessionSchedule(), {
-				id: this.idService.gen(),
+				id,
 				sessionId,
 				userId,
 				label: item.label?.trim().slice(0, 128) || null,
 				startAt,
 				endAt,
-				allDay: Boolean(item.allDay),
+				allDay,
 				remindMinutesBefore: offsets,
-				remindedOffsets: alreadyPassedOffsets,
+				remindedOffsets,
 			}));
 		}
 		return rows;
@@ -1278,14 +1305,32 @@ export class MoonArchiveService {
 
 		const characterLinks = input.characterLinks !== undefined ? await this.assertOwnedCharacterLinks(me.id, input.characterLinks) : undefined;
 		const tagIds = input.tagIds !== undefined ? await this.assertOwnedTagIds(me.id, input.tagIds) : undefined;
-		const scheduleRows = input.schedules !== undefined ? this.parseSchedules(input.schedules, me.id, session.id) : undefined;
+		let existingSchedules: MoonSessionSchedule[] = [];
+		let scheduleRows: MoonSessionSchedule[] | undefined;
+		if (input.schedules !== undefined) {
+			existingSchedules = await this.scheduleRepo.findBy({ sessionId: session.id, userId: me.id });
+			const existingMap = new Map(existingSchedules.map(sc => [sc.id, sc]));
+			scheduleRows = this.parseSchedules(input.schedules, me.id, session.id, existingMap);
+			if (input.playedAt === undefined && input.playedEndAt === undefined && scheduleRows.length > 0) {
+				session.playedAt = scheduleRows[0].startAt;
+				session.playedEndAt = scheduleRows[0].endAt;
+			}
+		}
 		session.updatedAt = new Date();
 
 		await this.db.transaction(async manager => {
 			await manager.save(MoonSession, session);
 			if (scheduleRows !== undefined) {
-				await manager.delete(MoonSessionSchedule, { sessionId: session.id });
-				if (scheduleRows.length > 0) await manager.insert(MoonSessionSchedule, scheduleRows);
+				const keptIds = new Set(scheduleRows.map(r => r.id));
+				const removedIds = existingSchedules.filter(e => !keptIds.has(e.id)).map(e => e.id);
+				if (removedIds.length > 0) {
+					await manager.delete(MoonSessionSchedule, { id: In(removedIds), sessionId: session.id });
+				}
+				const existingIdSet = new Set(existingSchedules.map(e => e.id));
+				const toUpdate = scheduleRows.filter(r => existingIdSet.has(r.id));
+				const toInsert = scheduleRows.filter(r => !existingIdSet.has(r.id));
+				if (toUpdate.length > 0) await manager.save(MoonSessionSchedule, toUpdate);
+				if (toInsert.length > 0) await manager.insert(MoonSessionSchedule, toInsert);
 			}
 			if (characterLinks !== undefined) {
 				await manager.delete(MoonSessionCharacter, { sessionId: session.id });
@@ -1332,10 +1377,13 @@ export class MoonArchiveService {
 		clipId?: string | null;
 		attachCoverFile?: boolean;
 		includeSessionUrl?: boolean;
-	}): Promise<{ noteId: string; session: MoonPackedSession }> {
+	}): Promise<{ noteId: string; session: MoonPackedSession; clipWarning?: string }> {
 		const session = await this.sessionRepo.findOneBy({ id: input.sessionId, userId: me.id });
 		if (!session) this.fail('NO_SUCH_SESSION', 'No such session.', '1cf4589d-b472-46c1-80f5-830dc2094d16');
 
+		if (session.visibility === 'private') {
+			this.fail('PRIVATE_SESSION_NO_NOTE', 'Cannot post a note for a private session.', '5b9f6e1c-6c30-4c9a-9f88-1d7e0b42c8a2');
+		}
 		if (session.calendarId) {
 			const cal = await this.calendarRepo.findOneBy({ id: session.calendarId, userId: me.id });
 			if (cal?.visibility === 'private') {
@@ -1414,18 +1462,27 @@ export class MoonArchiveService {
 			reactionAcceptance: null,
 		});
 
-		if (targetClipId) {
-			await this.clipService.addNote(me, targetClipId, note.id);
-		}
-
+		// Persist noteId immediately after note creation so a clip failure cannot cause duplicate posts on retry
 		session.noteId = note.id;
-		if (targetClipId) session.clipId = targetClipId;
 		session.updatedAt = new Date();
 		await this.sessionRepo.save(session);
+
+		let clipWarning: string | undefined;
+		if (targetClipId) {
+			try {
+				await this.clipService.addNote(me, targetClipId, note.id);
+				session.clipId = targetClipId;
+				session.updatedAt = new Date();
+				await this.sessionRepo.save(session);
+			} catch (err) {
+				clipWarning = err instanceof Error ? err.message : 'Failed to add note to clip.';
+			}
+		}
 
 		return {
 			noteId: note.id,
 			session: (await this.packSessions([session], me))[0],
+			...(clipWarning ? { clipWarning } : {}),
 		};
 	}
 
@@ -1562,7 +1619,7 @@ export class MoonArchiveService {
 				backgroundFile: c.backgroundFileId ? (fileMap.get(c.backgroundFileId) ?? null) : null,
 				detailFileIds: detailFiles.map(f => f.id),
 				detailFiles,
-				clipIds: isOwner ? (c.clipIds ?? []) : [],
+				clipIds: isOwner ? (c.clipIds ?? []).filter(cid => charClipMap.has(cid)) : [],
 				clips: (c.clipIds ?? [])
 					.map(cid => charClipMap.get(cid))
 					.filter((cl): cl is MoonPackedClipSummary => cl != null && (isOwner || cl.isPublic)),
@@ -1670,6 +1727,7 @@ export class MoonArchiveService {
 		const sessions = await this.listSessions({
 			ownerId: ch.userId,
 			viewer,
+			entryType: 'all',
 			characterId: ch.id,
 			sort: 'played_desc',
 			limit: 200,

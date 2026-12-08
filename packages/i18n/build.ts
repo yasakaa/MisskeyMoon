@@ -58,7 +58,18 @@ function copyLocales(): void {
 	for (const file of files) {
 		fs.copyFileSync(resolve(srcDir, file), resolve(destDir, file));
 	}
-	console.log(`[${_package.name}] locales copied (${files.length} files).`);
+	const moonSrcDir = resolve(srcDir, 'moon');
+	let moonCount = 0;
+	if (fs.existsSync(moonSrcDir)) {
+		const moonDestDir = resolve(destDir, 'moon');
+		fs.mkdirSync(moonDestDir, { recursive: true });
+		const moonFiles = fs.readdirSync(moonSrcDir).filter(f => f.endsWith('.yml'));
+		for (const file of moonFiles) {
+			fs.copyFileSync(resolve(moonSrcDir, file), resolve(moonDestDir, file));
+		}
+		moonCount = moonFiles.length;
+	}
+	console.log(`[${_package.name}] locales copied (${files.length} files, ${moonCount} moon overlays).`);
 }
 
 /**

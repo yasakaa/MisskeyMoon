@@ -215,15 +215,32 @@ describe('moon-calendar-export utilities', () => {
 		expect(charCsv).toContain('5/12');
 	});
 
-	test('offline HTML archive escapes script tags against XSS', () => {
+	test('offline HTML archive escapes script tags against XSS and renders cushions', () => {
 		const html = buildOfflineArchiveHtml({
 			ownerName: '<script>alert(1)</script>',
 			exportedAt: new Date('2026-12-07T00:00:00Z'),
 			sessions: [],
 			characters: [],
+			cushions: [{
+				id: 'cu-1',
+				accessMode: 'password',
+				title: '<b>秘匿感想</b>',
+				cautionText: 'ネタバレ注意',
+				passwordHint: null,
+				maskedPreview: null,
+				bodyMarkdown: '本文 <script>evil()</script>',
+				mediaFileIds: [],
+				linkedSessionIds: [],
+				linkedCharacterIds: [],
+				createdAt: '2026-12-07T00:00:00.000Z',
+				updatedAt: '2026-12-07T00:00:00.000Z',
+			}],
 		});
 		expect(html).not.toContain('<script>alert(1)</script>');
+		expect(html).not.toContain('<script>evil()</script>');
 		expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+		expect(html).toContain('&lt;b&gt;秘匿感想&lt;/b&gt;');
+		expect(html).toContain('クッションメモ (1)');
 	});
 
 	test('linked Fediverse users sanitize safely and never leak @mentions into note text', () => {

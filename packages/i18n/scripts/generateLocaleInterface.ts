@@ -61,8 +61,26 @@ function createMembers(record: LocaleRecord): ts.TypeElement[] {
 	});
 }
 
+function mergeLocaleRecord(base: LocaleRecord, overlay: LocaleRecord): LocaleRecord {
+	const out: LocaleRecord = { ...base };
+	for (const [k, v] of Object.entries(overlay)) {
+		const prev = out[k];
+		if (prev && typeof prev === 'object' && v && typeof v === 'object') {
+			out[k] = mergeLocaleRecord(prev, v);
+		} else {
+			out[k] = v;
+		}
+	}
+	return out;
+}
+
 export async function generateLocaleInterface(localesDir: string): Promise<void> {
-	const locale = loadYaml(fs.readFileSync(`${localesDir}/ja-JP.yml`, 'utf-8').toString()) as LocaleRecord;
+	let locale = loadYaml(fs.readFileSync(`${localesDir}/ja-JP.yml`, 'utf-8').toString()) as LocaleRecord;
+	const moonOverlayPath = `${localesDir}/moon/ja-JP.yml`;
+	if (fs.existsSync(moonOverlayPath)) {
+		const overlay = (loadYaml(fs.readFileSync(moonOverlayPath, 'utf-8').toString()) ?? {}) as LocaleRecord;
+		locale = mergeLocaleRecord(locale, overlay);
+	}
 	const members = createMembers(locale);
 
 	const elements: ts.Statement[] = [

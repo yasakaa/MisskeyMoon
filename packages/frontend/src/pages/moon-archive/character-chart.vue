@@ -7,6 +7,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <PageWithHeader :actions="headerActions">
 	<div class="_spacer" style="--MI_SPACER-w: 1360px;">
 		<div class="_gaps_m">
+			<MoonArchiveNav active="chart"/>
 			<!-- Top bar: Mode switch & Navigation -->
 			<div :class="$style.topBar">
 				<div :class="$style.modeTabs">
@@ -442,6 +443,7 @@ import MkFolder from '@/components/MkFolder.vue';
 import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { chooseDriveFile } from '@/utility/drive.js';
+import MoonArchiveNav from './MoonArchiveNav.vue';
 import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
@@ -473,7 +475,9 @@ type PlacedText = {
 	fontSize: number;
 };
 
-const STORAGE_DRAFT_KEY = 'moonArchive:charChartDraftV1';
+function getDraftStorageKey(): string | null {
+	return $i ? `moonArchive:charChartDraftV1:${$i.id}` : null;
+}
 
 const stageEl = useTemplateRef('stageEl');
 const bgCanvasEl = useTemplateRef('bgCanvasEl');
@@ -1607,7 +1611,10 @@ function saveDraft() {
 			placedCharacters: placedCharacters.value,
 			placedTexts: placedTexts.value,
 		};
-		window.localStorage.setItem(STORAGE_DRAFT_KEY, JSON.stringify(draft));
+		const key = getDraftStorageKey();
+		if (key) {
+			window.localStorage.setItem(key, JSON.stringify(draft));
+		}
 	} catch {
 		// ignore storage errors
 	}
@@ -1615,7 +1622,8 @@ function saveDraft() {
 
 function loadDraft() {
 	try {
-		const raw = window.localStorage.getItem(STORAGE_DRAFT_KEY);
+		const key = getDraftStorageKey();
+		const raw = key ? window.localStorage.getItem(key) : null;
 		if (!raw) return;
 		const d = JSON.parse(raw);
 		if (d.baseMode === 'quadrant' || d.baseMode === 'grid' || d.baseMode === 'image') baseMode.value = d.baseMode;
@@ -1671,7 +1679,10 @@ async function resetDraft() {
 		text: i18n.ts._moonArchive.chartResetConfirm,
 	});
 	if (canceled) return;
-	window.localStorage.removeItem(STORAGE_DRAFT_KEY);
+	const key = getDraftStorageKey();
+	if (key) {
+		window.localStorage.removeItem(key);
+	}
 	baseMode.value = 'quadrant';
 	chartTitle.value = i18n.ts._moonArchive.chartDefaultTitle;
 	authorText.value = defaultAuthorLabel.value;

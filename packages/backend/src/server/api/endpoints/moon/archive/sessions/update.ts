@@ -118,6 +118,7 @@ export const paramDef = {
 			items: {
 				type: 'object',
 				properties: {
+					id: { type: 'string', format: 'misskey:id' },
 					label: { type: 'string', maxLength: 128, nullable: true },
 					startAt: { type: 'string', maxLength: 64 },
 					endAt: { type: 'string', maxLength: 64, nullable: true },

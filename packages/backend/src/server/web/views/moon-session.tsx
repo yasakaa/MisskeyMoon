@@ -12,7 +12,7 @@ export function MoonSessionPage(props: CommonProps<{
 }>) {
 	const s = props.session;
 	const ogTitle = s.system ? `${s.scenarioTitle} (${s.system})` : s.scenarioTitle;
-	const ogDescription = [s.outcome, s.quote, s.comment]
+	const ogDescription = [s.outcome, s.comment]
 		.filter((v): v is string => Boolean(v && v.trim()))
 		.map(v => v.trim().replace(/\s+/g, ' '))
 		.join(' / ')

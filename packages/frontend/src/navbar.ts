@@ -14,6 +14,7 @@ import { lookup } from '@/utility/lookup.js';
 import * as os from '@/os.js';
 import { i18n } from '@/i18n.js';
 import { unisonReload } from '@/utility/unison-reload.js';
+import { MOON_ARCHIVE_NAVBAR_ITEMS } from '@/pages/moon-archive/navbar-items.js';
 
 export const navbarItemDef = reactive<{
 	[key: string]: {
@@ -186,36 +187,7 @@ export const navbarItemDef = reactive<{
 		show: computed(() => canAccessCustomEmojiManager($i)),
 		to: '/custom-emojis-manager',
 	},
-	moonSessions: {
-		title: i18n.ts._moonArchive.title,
-		icon: 'ti ti-notebook',
-		show: computed(() => $i != null),
-		to: '/moon/sessions',
-	},
-	moonCalendar: {
-		title: i18n.ts._moonArchive.calendarTitle,
-		icon: 'ti ti-calendar-event',
-		show: computed(() => $i != null),
-		to: '/moon/calendar',
-	},
-	moonCharacters: {
-		title: i18n.ts._moonArchive.charactersTitle,
-		icon: 'ti ti-users',
-		show: computed(() => $i != null),
-		to: '/moon/characters',
-	},
-	moonTagHub: {
-		title: i18n.ts._moonArchive.openTagHub,
-		icon: 'ti ti-hash',
-		show: computed(() => $i != null),
-		to: '/moon/tags',
-	},
-	moonCushions: {
-		title: i18n.ts._moonArchive.cushionsTitle,
-		icon: 'ti ti-shield-lock',
-		show: computed(() => $i != null),
-		to: '/moon/cushions',
-	},
+	...MOON_ARCHIVE_NAVBAR_ITEMS,
 	reload: {
 		title: i18n.ts.reload,
 		icon: 'ti ti-refresh',

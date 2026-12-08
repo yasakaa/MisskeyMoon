@@ -43,6 +43,7 @@ import { AnnouncementEntityService } from '@/core/entities/AnnouncementEntitySer
 import { MoonArchiveService } from '@/moon-archive/MoonArchiveService.js';
 import { MoonCushionService } from '@/moon-archive/MoonCushionService.js';
 import { MoonCalendarExportService } from '@/moon-archive/MoonCalendarExportService.js';
+import { registerMoonArchiveWebRoutes } from '@/moon-archive/register-moon-web-routes.js';
 import { FeedService } from './FeedService.js';
 import { UrlPreviewService } from './UrlPreviewService.js';
 import { ClientLoggerService } from './ClientLoggerService.js';
@@ -56,9 +57,6 @@ import { PagePage } from './views/page.js';
 import { ClipPage } from './views/clip.js';
 import { FlashPage } from './views/flash.js';
 import { GalleryPostPage } from './views/gallery-post.js';
-import { MoonSessionPage } from './views/moon-session.js';
-import { MoonCharacterPage } from './views/moon-character.js';
-import { MoonCushionPage } from './views/moon-cushion.js';
 import { ChannelPage } from './views/channel.js';
 import { ReversiGamePage } from './views/reversi-game.js';
 import { AnnouncementPage } from './views/announcement.js';
@@ -743,85 +741,13 @@ export class ClientServerService {
 			}
 		});
 
-		// MoonArchive public session detail (OGP only for public visibility)
-		fastify.get<{ Params: { sessionId: string; } }>('/moon/sessions/:sessionId', async (request, reply) => {
-			const session = this.moonArchiveService
-				? await this.moonArchiveService.getPublicSessionOgpData(request.params.sessionId)
-				: null;
-
-			if (session) {
-				reply.header('Cache-Control', 'public, max-age=15');
-				if (session.profile?.preventAiLearning) {
-					reply.header('X-Robots-Tag', 'noimageai');
-					reply.header('X-Robots-Tag', 'noai');
-				}
-				return await HtmlTemplateService.replyHtml(reply, MoonSessionPage({
-					session,
-					...(await this.htmlTemplateService.getCommonData()),
-				}));
-			} else {
-				return await renderBase(reply);
-			}
-		});
-
-		// MoonArchive public character detail (OGP only for public visibility)
-		fastify.get<{ Params: { characterId: string; } }>('/moon/characters/:characterId', async (request, reply) => {
-			const character = this.moonArchiveService
-				? await this.moonArchiveService.getPublicCharacterOgpData(request.params.characterId)
-				: null;
-
-			if (character) {
-				reply.header('Cache-Control', 'public, max-age=15');
-				if (character.profile?.preventAiLearning) {
-					reply.header('X-Robots-Tag', 'noimageai');
-					reply.header('X-Robots-Tag', 'noai');
-				}
-				return await HtmlTemplateService.replyHtml(reply, MoonCharacterPage({
-					character,
-					...(await this.htmlTemplateService.getCommonData()),
-				}));
-			} else {
-				return await renderBase(reply);
-			}
-		});
-
-		// MoonArchive public/password cushion memo (OGP never leaks spoiler body or media!)
-		fastify.get<{ Params: { cushionId: string; } }>('/moon/cushions/:cushionId', async (request, reply) => {
-			const cushion = this.moonCushionService
-				? await this.moonCushionService.getPublicCushionOgpData(request.params.cushionId)
-				: null;
-
-			if (cushion) {
-				reply.header('Cache-Control', 'public, max-age=15');
-				if (cushion.profile?.preventAiLearning) {
-					reply.header('X-Robots-Tag', 'noimageai, noai');
-				}
-				return await HtmlTemplateService.replyHtml(reply, MoonCushionPage({
-					cushion,
-					...(await this.htmlTemplateService.getCommonData()),
-				}));
-			} else {
-				return await renderBase(reply);
-			}
-		});
-
-		// MoonArchive iCalendar (.ics) subscription feed (secret token gated)
-		fastify.get<{ Params: { token: string; }; Querystring: { birthdays?: string; } }>('/moon/calendars/:token.ics', async (request, reply) => {
-			if (!this.moonCalendarExportService) {
-				reply.code(404);
-				return 'Not Found';
-			}
-			const includeBirthdays = request.query.birthdays === '1' || request.query.birthdays === 'true';
-			const ics = await this.moonCalendarExportService.generateIcsByToken(request.params.token, includeBirthdays);
-			if (!ics) {
-				reply.code(404);
-				return 'Not Found';
-			}
-			reply.header('Content-Type', 'text/calendar; charset=utf-8');
-			reply.header('Cache-Control', 'private, max-age=300');
-			reply.header('X-Robots-Tag', 'noindex, nofollow');
-			reply.header('Content-Disposition', `inline; filename="${ics.filename.replace(/"/g, '')}"`);
-			return ics.content;
+		// MoonArchive OGP & iCalendar routes
+		registerMoonArchiveWebRoutes(fastify, {
+			htmlTemplateService: this.htmlTemplateService,
+			renderBase,
+			moonArchiveService: this.moonArchiveService,
+			moonCushionService: this.moonCushionService,
+			moonCalendarExportService: this.moonCalendarExportService,
 		});
 
 		// Channel

@@ -7,25 +7,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 <PageWithHeader v-model:tab="tab" :actions="headerActions" :tabs="headerTabs">
 	<div :class="$style.root" class="_spacer">
 		<!-- Cross-navigation bar -->
-		<div :class="$style.topBar">
-			<div :class="$style.shareActions">
-				<MkA :to="props.username ? `/@${props.username}/sessions` : '/moon/sessions'" class="_link" :class="$style.navChip">
-					<i class="ti ti-notebook"></i> {{ i18n.ts._moonArchive.title }}
-				</MkA>
-				<MkA :to="props.username ? `/@${props.username}/characters` : '/moon/characters'" class="_link" :class="$style.navChip">
-					<i class="ti ti-users"></i> {{ i18n.ts._moonArchive.charactersTitle }}
-				</MkA>
-				<MkA :to="props.username ? `/@${props.username}/archive-tags` : '/moon/tags'" class="_link" :class="$style.navChip">
-					<i class="ti ti-hash"></i> {{ i18n.ts._moonArchive.openTagHub }}
-				</MkA>
-				<MkA :to="props.username ? `/@${props.username}/cushions` : '/moon/cushions'" class="_link" :class="$style.navChip">
-					<i class="ti ti-shield-lock"></i> {{ i18n.ts._moonArchive.cushionsTitle }}
-				</MkA>
-				<MkButton v-if="isOwnArchive && $i" inline @click="copyPublicCalendarUrl">
+		<MoonArchiveNav active="calendar" :username="props.username">
+			<template v-if="isOwnArchive && $i" #actions>
+				<MkButton inline @click="copyPublicCalendarUrl">
 					<i class="ti ti-link"></i> {{ i18n.ts._moonArchive.copyPublicCalendarUrl }}
 				</MkButton>
-			</div>
-		</div>
+			</template>
+		</MoonArchiveNav>
 
 		<!-- Calendar visibility toggle checkboxes (shared by Month & Upcoming) -->
 		<div v-if="(tab === 'month' || tab === 'upcoming') && calendars.length > 0" class="_panel" :class="$style.calToggleBar">
@@ -417,6 +405,7 @@ import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
 import { useMkSelect } from '@/composables/use-mkselect.js';
+import MoonArchiveNav from './MoonArchiveNav.vue';
 import { buildGoogleCalendarSubscribeUrl, buildGoogleCalendarUrl, fediUserProfilePath, formatMoonScheduleRange, isHttpUrl } from './types.js';
 import type {
 	MoonArchiveVisibility,
@@ -825,7 +814,7 @@ async function regenerateToken(cal: MoonPackedCalendar) {
 	});
 	if (canceled) return;
 	try {
-		const updated = await (misskeyApi as any)('moon/archive/calendars/regenerate-token', { id: cal.id }) as MoonPackedCalendar;
+		const updated = await (misskeyApi as any)('moon/archive/calendars/update', { id: cal.id, regenerateToken: true }) as MoonPackedCalendar;
 		calendars.value = calendars.value.map(c => c.id === updated.id ? updated : c);
 		os.success();
 	} catch (err: any) {

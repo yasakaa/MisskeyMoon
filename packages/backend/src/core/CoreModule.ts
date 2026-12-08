@@ -26,10 +26,8 @@ import { AvatarDecorationService } from './AvatarDecorationService.js';
 import { CaptchaService } from './CaptchaService.js';
 import { CustomEmojiService } from './CustomEmojiService.js';
 import { MoonEmojiPermissionService } from './MoonEmojiPermissionService.js';
-import { MoonArchiveService } from '@/moon-archive/MoonArchiveService.js';
-import { MoonCushionService } from '@/moon-archive/MoonCushionService.js';
-import { MoonCalendarExportService } from '@/moon-archive/MoonCalendarExportService.js';
-import { MoonDriveCleanerService } from '@/moon-archive/MoonDriveCleanerService.js';
+import { MOON_ARCHIVE_PROVIDERS } from '@/moon-archive/providers.js';
+import { MoonDriveCleanerService } from '@/moon-drive/MoonDriveCleanerService.js';
 import { DeleteAccountService } from './DeleteAccountService.js';
 import { DownloadService } from './DownloadService.js';
 import { DriveService } from './DriveService.js';
@@ -330,9 +328,7 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		CaptchaService,
 		CustomEmojiService,
 		MoonEmojiPermissionService,
-		MoonArchiveService,
-		MoonCushionService,
-		MoonCalendarExportService,
+		...MOON_ARCHIVE_PROVIDERS,
 		MoonDriveCleanerService,
 		DeleteAccountService,
 		DownloadService,
@@ -637,9 +633,7 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		CaptchaService,
 		CustomEmojiService,
 		MoonEmojiPermissionService,
-		MoonArchiveService,
-		MoonCushionService,
-		MoonCalendarExportService,
+		...MOON_ARCHIVE_PROVIDERS,
 		MoonDriveCleanerService,
 		DeleteAccountService,
 		DownloadService,

@@ -10,6 +10,7 @@ import { $i, iAmModerator } from '@/i.js';
 import MkLoading from '@/pages/_loading_.vue';
 import MkError from '@/pages/_error_.vue';
 import PageTimeline from '@/pages/timeline.vue';
+import { createMoonArchiveRoutes, createMoonArchiveUserRoutes } from '@/pages/moon-archive/routes.js';
 
 export const page = (loader: AsyncComponentLoader) => defineAsyncComponent({
 	loader: loader,
@@ -31,22 +32,7 @@ export const ROUTE_DEF = [{
 }, {
 	path: '/@:username/pages/:pageName(*)',
 	component: page(() => import('@/pages/page.vue')),
-}, {
-	path: '/@:username/sessions',
-	component: page(() => import('@/pages/moon-archive/sessions.vue')),
-}, {
-	path: '/@:username/characters',
-	component: page(() => import('@/pages/moon-archive/characters.vue')),
-}, {
-	path: '/@:username/archive-tags',
-	component: page(() => import('@/pages/moon-archive/tag-hub.vue')),
-}, {
-	path: '/@:username/calendar',
-	component: page(() => import('@/pages/moon-archive/calendar.vue')),
-}, {
-	path: '/@:username/cushions',
-	component: page(() => import('@/pages/moon-archive/cushions.vue')),
-}, {
+}, ...createMoonArchiveUserRoutes(page), {
 	path: '/@:acct/following',
 	component: page(() => import('@/pages/user/following.vue')),
 }, {
@@ -375,35 +361,7 @@ export const ROUTE_DEF = [{
 }, {
 	path: '/custom-emojis-manager',
 	component: page(() => import('@/pages/custom-emojis-manager.vue')),
-}, {
-	path: '/moon/sessions/:sessionId',
-	component: page(() => import('@/pages/moon-archive/session-detail.vue')),
-}, {
-	path: '/moon/sessions',
-	component: page(() => import('@/pages/moon-archive/sessions.vue')),
-}, {
-	path: '/moon/characters/chart',
-	component: page(() => import('@/pages/moon-archive/character-chart.vue')),
-	loginRequired: true,
-}, {
-	path: '/moon/characters/:characterId',
-	component: page(() => import('@/pages/moon-archive/character-detail.vue')),
-}, {
-	path: '/moon/characters',
-	component: page(() => import('@/pages/moon-archive/characters.vue')),
-}, {
-	path: '/moon/tags',
-	component: page(() => import('@/pages/moon-archive/tag-hub.vue')),
-}, {
-	path: '/moon/calendar',
-	component: page(() => import('@/pages/moon-archive/calendar.vue')),
-}, {
-	path: '/moon/cushions/:cushionId',
-	component: page(() => import('@/pages/moon-archive/cushion-detail.vue')),
-}, {
-	path: '/moon/cushions',
-	component: page(() => import('@/pages/moon-archive/cushions.vue')),
-}, {
+}, ...createMoonArchiveRoutes(page), {
 	path: '/avatar-decorations',
 	name: 'avatarDecorations',
 	component: page(() => import('@/pages/avatar-decorations.vue')),

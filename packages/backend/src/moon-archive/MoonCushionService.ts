@@ -11,6 +11,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { DataSource, In, type Repository } from 'typeorm';
 import { DI } from '@/di-symbols.js';
 import { IdService } from '@/core/IdService.js';
+import { DriveFileEntityService } from '@/core/entities/DriveFileEntityService.js';
 import { ApiError } from '@/server/api/error.js';
 import { MiUser } from '@/models/User.js';
 import { MiUserProfile } from '@/models/UserProfile.js';
@@ -164,6 +165,7 @@ export class MoonCushionService {
 	constructor(
 		@Inject(DI.db) private db: DataSource,
 		private idService: IdService,
+		private driveFileEntityService: DriveFileEntityService,
 	) {
 		this.cushionRepo = this.db.getRepository(MoonCushion);
 		this.linkRepo = this.db.getRepository(MoonCushionLink);
@@ -184,8 +186,8 @@ export class MoonCushionService {
 	private packMediaFile(f: MiDriveFile): MoonPackedCoverFile {
 		return {
 			id: f.id,
-			url: f.url,
-			thumbnailUrl: f.thumbnailUrl ?? null,
+			url: this.driveFileEntityService.getPublicUrl(f),
+			thumbnailUrl: this.driveFileEntityService.getThumbnailUrl(f),
 			name: f.name,
 			type: f.type,
 			size: f.size,
@@ -297,7 +299,10 @@ export class MoonCushionService {
 			name: u.name,
 		}]));
 		const calMap = new Map(calendars.map(c => [c.id, c]));
-		const thumbMap = new Map(thumbFiles.map(f => [f.id, f.thumbnailUrl ?? f.url]));
+		const thumbMap = new Map(thumbFiles.map(f => [
+			f.id,
+			this.driveFileEntityService.getThumbnailUrl(f) ?? this.driveFileEntityService.getPublicUrl(f),
+		]));
 
 		const visibleSessionMap = new Map<string, MoonCushionLinkedSession>();
 		for (const s of sessions) {
@@ -413,7 +418,7 @@ export class MoonCushionService {
 			qb.andWhere('c."accessMode" = :am', { am: opts.accessMode });
 		}
 		if (opts.query?.trim()) {
-			const q = `%${opts.query.trim().toLowerCase()}%`;
+			const q = `%${opts.query.trim().toLowerCase().replace(/[\\%_]/g, '\\$&')}%`;
 			// Note: NEVER search inside bodyMarkdown for non-owners to prevent blind oracle leaks!
 			if (opts.viewer && opts.ownerId && opts.viewer.id === opts.ownerId) {
 				qb.andWhere('(LOWER(c.title) LIKE :q OR LOWER(COALESCE(c."cautionText", \'\')) LIKE :q OR LOWER(COALESCE(c."maskedPreview", \'\')) LIKE :q OR LOWER(c."bodyMarkdown") LIKE :q)', { q });
@@ -686,7 +691,7 @@ export class MoonCushionService {
 		let avatarUrl: string | null = null;
 		if (owner.avatarId) {
 			const av = await this.db.getRepository(MiDriveFile).findOneBy({ id: owner.avatarId });
-			avatarUrl = av?.thumbnailUrl ?? av?.url ?? null;
+			if (av) avatarUrl = this.driveFileEntityService.getPublicUrl(av, 'avatar');
 		}
 
 		return {

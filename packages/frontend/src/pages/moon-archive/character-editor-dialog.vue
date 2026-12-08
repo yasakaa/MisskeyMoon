@@ -875,7 +875,6 @@ async function save() {
 			avatarFileId: profileImages.value[0]?.id ?? null,
 			iconFileId: iconFile.value?.id ?? null,
 			profileFileIds: profileImages.value.slice(1, MOON_MAX_PROFILE_IMAGES).map(f => f.id),
-			backgroundFileId: null,
 			detailFileIds: detailFiles.value.map(f => f.id),
 			clipIds: selectedClipIds.value,
 			memo: memo.value.trim() || null,

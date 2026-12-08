@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { QueryFailedError } from 'typeorm';
 import { DI } from '@/di-symbols.js';
 import type { ClipsRepository, MiNote, MiClip, ClipNotesRepository, NotesRepository } from '@/models/_.js';
@@ -12,6 +12,7 @@ import { isDuplicateKeyValueError } from '@/misc/is-duplicate-key-value-error.js
 import { RoleService } from '@/core/RoleService.js';
 import { IdService } from '@/core/IdService.js';
 import { GlobalEventService } from '@/core/GlobalEventService.js';
+import { MoonArchiveCleanupService } from '@/moon-archive/MoonArchiveCleanupService.js';
 import type { MiLocalUser } from '@/models/User.js';
 
 @Injectable()
@@ -40,6 +41,8 @@ export class ClipService {
 		private roleService: RoleService,
 		private idService: IdService,
 		private globalEventService: GlobalEventService,
+		@Optional()
+		private moonArchiveCleanupService?: MoonArchiveCleanupService,
 	) {
 	}
 
@@ -129,6 +132,7 @@ export class ClipService {
 		this.globalEventService.publishClipStream(clip.id, 'deleted');
 
 		await this.clipsRepository.delete(clip.id);
+		await this.moonArchiveCleanupService?.onClipDeleted(clip.id, clip.userId);
 	}
 
 	@bindThis

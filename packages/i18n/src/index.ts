@@ -62,7 +62,12 @@ function build(): Record<Language, Locale> {
 	// https://github.com/misskey-dev/misskey/pull/14057#issuecomment-2192833785
 	const metaUrl = import.meta.url;
 	const locales = languages.reduce<Locales>((a, lang) => {
-		a[lang] = (loadYaml(clean(fs.readFileSync(new URL(`./locales/${lang}.yml`, metaUrl), 'utf-8'))) ?? {}) as ILocale;
+		const base = (loadYaml(clean(fs.readFileSync(new URL(`./locales/${lang}.yml`, metaUrl), 'utf-8'))) ?? {}) as ILocale;
+		const moonUrl = new URL(`./locales/moon/${lang}.yml`, metaUrl);
+		const moon = fs.existsSync(moonUrl)
+			? ((loadYaml(clean(fs.readFileSync(moonUrl, 'utf-8'))) ?? {}) as ILocale)
+			: undefined;
+		a[lang] = moon ? merge(base, moon) : base;
 		return a;
 	}, {} as Locales);
 

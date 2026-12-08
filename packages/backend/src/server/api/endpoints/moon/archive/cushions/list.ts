@@ -4,11 +4,11 @@
  */
 
 import { Inject, Injectable } from '@nestjs/common';
-import { IsNull } from 'typeorm';
 import { DI } from '@/di-symbols.js';
 import type { UsersRepository } from '@/models/_.js';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { MoonCushionService } from '@/moon-archive/MoonCushionService.js';
+import { resolveMoonArchiveOwnerId } from '@/moon-archive/resolve-owner.js';
 
 export const meta = {
 	tags: ['moon'],
@@ -52,17 +52,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				});
 			}
 
-			let ownerId = ps.userId ?? null;
-			if (!ownerId && ps.username) {
-				const user = await this.usersRepository.findOneBy({
-					usernameLower: ps.username.toLowerCase(),
-					host: IsNull(),
-				});
-				ownerId = user?.id ?? null;
-			}
-			if (!ownerId && !ps.username) {
-				ownerId = me?.id ?? null;
-			}
+			const ownerId = await resolveMoonArchiveOwnerId(this.usersRepository, ps, me);
 			if (!ownerId) return [];
 
 			return await this.moonCushionService.listCushions({

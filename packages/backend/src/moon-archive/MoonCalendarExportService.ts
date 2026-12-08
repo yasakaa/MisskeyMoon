@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import * as crypto from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import * as Redis from 'ioredis';
 import { DataSource, In } from 'typeorm';
@@ -11,14 +10,17 @@ import { DI } from '@/di-symbols.js';
 import type { Config } from '@/config.js';
 import Logger from '@/logger.js';
 import { NotificationService } from '@/core/NotificationService.js';
+import { DriveFileEntityService } from '@/core/entities/DriveFileEntityService.js';
 import { ApiError } from '@/server/api/error.js';
 import { MiDriveFile } from '@/models/DriveFile.js';
 import type { MiLocalUser, MiUser } from '@/models/User.js';
 import { MoonCalendar, type MoonArchiveVisibility } from '@/models/moon-archive/MoonCalendar.js';
 import { MoonCharacter } from '@/models/moon-archive/MoonCharacter.js';
+import { MoonCushion } from '@/models/moon-archive/MoonCushion.js';
+import { MoonCushionLink } from '@/models/moon-archive/MoonCushionLink.js';
 import { MoonSession, type MoonLinkedFediUser, type MoonSessionEntryType, type MoonSessionParticipant } from '@/models/moon-archive/MoonSession.js';
 import { MoonSessionSchedule } from '@/models/moon-archive/MoonSessionSchedule.js';
-import { MoonArchiveService, type MoonPackedCalendar } from './MoonArchiveService.js';
+import { MoonArchiveService } from './MoonArchiveService.js';
 import { canViewMoonArchiveVisibility, resolveEffectiveVisibility } from './moon-archive-formatter.js';
 import {
 	buildCharactersCsv,
@@ -27,6 +29,7 @@ import {
 	buildSessionsCsv,
 	expandCharacterBirthdaysInRange,
 	type MoonExpandedBirthday,
+	type MoonExportCushionItem,
 	type MoonIcsBirthdayItem,
 	type MoonIcsScheduleItem,
 } from './moon-calendar-export.js';
@@ -76,6 +79,7 @@ export class MoonCalendarExportService {
 		@Inject(DI.redis) private redisClient: Redis.Redis,
 		private moonArchiveService: MoonArchiveService,
 		private notificationService: NotificationService,
+		private driveFileEntityService: DriveFileEntityService,
 	) {
 		this.logger = new Logger('moon-calendar', 'magenta');
 	}
@@ -84,6 +88,8 @@ export class MoonCalendarExportService {
 	private get sessionRepo() { return this.db.getRepository(MoonSession); }
 	private get scheduleRepo() { return this.db.getRepository(MoonSessionSchedule); }
 	private get characterRepo() { return this.db.getRepository(MoonCharacter); }
+	private get cushionRepo() { return this.db.getRepository(MoonCushion); }
+	private get cushionLinkRepo() { return this.db.getRepository(MoonCushionLink); }
 	private get driveFileRepo() { return this.db.getRepository(MiDriveFile); }
 
 	public async getCalendarEvents(opts: {
@@ -234,7 +240,10 @@ export class MoonCalendarExportService {
 			const visibleChars = chars.filter(c => canViewMoonArchiveVisibility(c.visibility, c.userId, opts.viewer));
 			const avatarIds = [...new Set(visibleChars.map(c => c.iconFileId ?? c.avatarFileId).filter((x): x is string => x != null))];
 			const avatarFiles = avatarIds.length > 0 ? await this.driveFileRepo.findBy({ id: In(avatarIds) }) : [];
-			const avatarMap = new Map(avatarFiles.map(f => [f.id, f.thumbnailUrl ?? f.url]));
+			const avatarMap = new Map(avatarFiles.map(f => [
+				f.id,
+				this.driveFileEntityService.getThumbnailUrl(f) ?? this.driveFileEntityService.getPublicUrl(f),
+			]));
 
 			birthdays = expandCharacterBirthdaysInRange(
 				visibleChars.map(c => {
@@ -257,31 +266,6 @@ export class MoonCalendarExportService {
 		}
 
 		return { schedules: events, birthdays };
-	}
-
-	public async regenerateCalendarToken(me: MiLocalUser, calendarId: string): Promise<MoonPackedCalendar> {
-		const cal = await this.calendarRepo.findOneBy({ id: calendarId, userId: me.id });
-		if (!cal) {
-			throw new ApiError({
-				message: 'No such calendar.',
-				code: 'NO_SUCH_CALENDAR',
-				id: '9be5e5d8-4c49-41da-940e-c4dc39d24c21',
-			});
-		}
-		cal.icalToken = crypto.randomBytes(24).toString('hex');
-		cal.updatedAt = new Date();
-		await this.calendarRepo.save(cal);
-		return {
-			id: cal.id,
-			userId: cal.userId,
-			name: cal.name,
-			visibility: cal.visibility,
-			color: cal.color,
-			sortOrder: cal.sortOrder,
-			icalToken: cal.icalToken,
-			createdAt: cal.createdAt.toISOString(),
-			updatedAt: cal.updatedAt.toISOString(),
-		};
 	}
 
 	public async generateIcsByToken(token: string, includeBirthdays = false): Promise<{ filename: string; content: string } | null> {
@@ -354,11 +338,17 @@ export class MoonCalendarExportService {
 
 		const icsBirthdays: MoonIcsBirthdayItem[] = [];
 		if (includeBirthdays) {
+			const allowedCharVis: MoonArchiveVisibility[] = cal.visibility === 'private'
+				? ['public', 'local', 'private']
+				: cal.visibility === 'local'
+					? ['public', 'local']
+					: ['public'];
 			const chars = await this.characterRepo.createQueryBuilder('c')
 				.where('c."userId" = :userId', { userId: cal.userId })
 				.andWhere('c."showBirthdayOnCalendar" = TRUE')
 				.andWhere('c."birthdayMonth" IS NOT NULL')
 				.andWhere('c."birthdayDay" IS NOT NULL')
+				.andWhere('c.visibility IN (:...allowedCharVis)', { allowedCharVis })
 				.getMany();
 
 			for (const c of chars) {
@@ -422,12 +412,51 @@ export class MoonCalendarExportService {
 			return all;
 		};
 
-		const [sessions, characters, calendars, tags, templates] = await Promise.all([
+		const fetchAllCushions = async (): Promise<MoonExportCushionItem[]> => {
+			const rows = await this.cushionRepo.find({
+				where: { userId: me.id },
+				order: { createdAt: 'DESC' },
+			});
+			if (rows.length === 0) return [];
+			const links = await this.cushionLinkRepo.find({
+				where: { cushionId: In(rows.map(r => r.id)) },
+			});
+			const sessByCushion = new Map<string, string[]>();
+			const charByCushion = new Map<string, string[]>();
+			for (const l of links) {
+				if (l.targetType === 'session') {
+					const arr = sessByCushion.get(l.cushionId) ?? [];
+					arr.push(l.targetId);
+					sessByCushion.set(l.cushionId, arr);
+				} else if (l.targetType === 'character') {
+					const arr = charByCushion.get(l.cushionId) ?? [];
+					arr.push(l.targetId);
+					charByCushion.set(l.cushionId, arr);
+				}
+			}
+			return rows.map(c => ({
+				id: c.id,
+				accessMode: c.accessMode,
+				title: c.title,
+				cautionText: c.cautionText,
+				passwordHint: c.passwordHint,
+				maskedPreview: c.maskedPreview,
+				bodyMarkdown: c.bodyMarkdown,
+				mediaFileIds: c.mediaFileIds ?? [],
+				linkedSessionIds: sessByCushion.get(c.id) ?? [],
+				linkedCharacterIds: charByCushion.get(c.id) ?? [],
+				createdAt: c.createdAt.toISOString(),
+				updatedAt: c.updatedAt.toISOString(),
+			}));
+		};
+
+		const [sessions, characters, calendars, tags, templates, cushions] = await Promise.all([
 			fetchAllSessions(),
 			fetchAllCharacters(),
 			this.moonArchiveService.listCalendars(me.id, me),
 			this.moonArchiveService.listTags(me.id, me),
 			this.moonArchiveService.listTemplates(me),
+			fetchAllCushions(),
 		]);
 
 		const dateStamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
@@ -455,6 +484,7 @@ export class MoonCalendarExportService {
 						exportedAt: new Date(),
 						sessions,
 						characters,
+						cushions,
 					}),
 				};
 			case 'json_backup':
@@ -463,13 +493,14 @@ export class MoonCalendarExportService {
 					mimeType: 'application/json; charset=utf-8',
 					content: JSON.stringify({
 						exportedAt: new Date().toISOString(),
-						version: 1,
+						version: 2,
 						owner: { id: me.id, username: me.username, name: me.name },
 						calendars,
 						tags,
 						templates,
 						sessions,
 						characters,
+						cushions,
 					}, null, 2),
 				};
 		}
@@ -489,9 +520,9 @@ export class MoonCalendarExportService {
 		let scheduleSent = 0;
 		let birthdaySent = 0;
 
-		// 1. Session schedule reminders
+		// 1. Session schedule reminders (cover full 14-day max remindMinutesBefore)
 		const windowStart = new Date(now.getTime() - 10 * 60 * 1000);
-		const windowEnd = new Date(now.getTime() + 8 * 24 * 60 * 60 * 1000);
+		const windowEnd = new Date(now.getTime() + 15 * 24 * 60 * 60 * 1000);
 
 		const candidates = await this.scheduleRepo.createQueryBuilder('sc')
 			.where('sc."startAt" >= :windowStart', { windowStart })
@@ -517,7 +548,7 @@ export class MoonCalendarExportService {
 					const fireAt = sc.startAt.getTime() - mins * 60 * 1000;
 					const delayMs = now.getTime() - fireAt;
 					if (delayMs >= 0) {
-						if (delayMs > 20 * 60 * 1000) {
+						if (delayMs > 60 * 60 * 1000) {
 							staleOffsets.push(mins);
 						} else {
 							dueOffsets.push(mins);
@@ -527,28 +558,38 @@ export class MoonCalendarExportService {
 
 				if (dueOffsets.length === 0 && staleOffsets.length === 0) continue;
 
-				const nextReminded = [...new Set([...(sc.remindedOffsets ?? []), ...dueOffsets, ...staleOffsets])];
-				await this.scheduleRepo.update(sc.id, { remindedOffsets: nextReminded });
-				if (dueOffsets.length === 0) continue;
+				const sentOffsets: number[] = [];
+				if (dueOffsets.length > 0) {
+					const jst = new Date(sc.startAt.getTime() + 9 * 60 * 60 * 1000);
+					const timeStr = sc.allDay
+						? `${jst.getUTCMonth() + 1}/${jst.getUTCDate()} (終日)`
+						: `${jst.getUTCMonth() + 1}/${jst.getUTCDate()} ${String(jst.getUTCHours()).padStart(2, '0')}:${String(jst.getUTCMinutes()).padStart(2, '0')}`;
 
-				const jst = new Date(sc.startAt.getTime() + 9 * 60 * 60 * 1000);
-				const timeStr = sc.allDay
-					? `${jst.getUTCMonth() + 1}/${jst.getUTCDate()} (終日)`
-					: `${jst.getUTCMonth() + 1}/${jst.getUTCDate()} ${String(jst.getUTCHours()).padStart(2, '0')}:${String(jst.getUTCMinutes()).padStart(2, '0')}`;
+					for (const mins of dueOffsets) {
+						const prefix = session.system ? `[${session.system}] ` : '';
+						const labelPart = sc.label ? ` (${sc.label})` : '';
+						const locPart = session.location ? `\n場所/URL: ${session.location}` : '';
+						const body = `${prefix}${session.scenarioTitle}${labelPart}\n予定: ${timeStr}（${this.formatOffsetLabel(mins)}）${locPart}`;
 
-				for (const mins of dueOffsets) {
-					const prefix = session.system ? `[${session.system}] ` : '';
-					const labelPart = sc.label ? ` (${sc.label})` : '';
-					const locPart = session.location ? `\n場所/URL: ${session.location}` : '';
-					const body = `${prefix}${session.scenarioTitle}${labelPart}\n予定: ${timeStr}（${this.formatOffsetLabel(mins)}）${locPart}`;
+						try {
+							this.notificationService.createNotification(sc.userId, 'app', {
+								customHeader: session.entryType === 'trpg' ? '🎲 TRPG 予定リマインダー' : '📅 予定リマインダー',
+								customBody: body,
+								customIcon: null,
+								appAccessTokenId: null,
+							});
+							sentOffsets.push(mins);
+							scheduleSent++;
+						} catch (err) {
+							this.logger.warn(`Failed to send MoonArchive reminder schedule=${sc.id} offset=${mins}: ${err instanceof Error ? err.message : String(err)}`);
+						}
+					}
+				}
 
-					this.notificationService.createNotification(sc.userId, 'app', {
-						customHeader: session.entryType === 'trpg' ? '🎲 TRPG 予定リマインダー' : '📅 予定リマインダー',
-						customBody: body,
-						customIcon: null,
-						appAccessTokenId: null,
-					});
-					scheduleSent++;
+				const toMark = [...sentOffsets, ...staleOffsets];
+				if (toMark.length > 0) {
+					const nextReminded = [...new Set([...(sc.remindedOffsets ?? []), ...toMark])];
+					await this.scheduleRepo.update(sc.id, { remindedOffsets: nextReminded });
 				}
 			}
 		}

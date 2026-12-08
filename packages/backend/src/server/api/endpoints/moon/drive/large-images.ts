@@ -5,7 +5,7 @@
 
 import { Injectable } from '@nestjs/common';
 import { Endpoint } from '@/server/api/endpoint-base.js';
-import { MoonDriveCleanerService } from '@/moon-archive/MoonDriveCleanerService.js';
+import { MoonDriveCleanerService } from '@/moon-drive/MoonDriveCleanerService.js';
 
 export const meta = {
 	tags: ['moon', 'drive'],

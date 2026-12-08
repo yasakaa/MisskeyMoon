@@ -16,6 +16,7 @@ import {
 	sanitizeProfileFields,
 } from '@/moon-archive/moon-archive-formatter.js';
 import { MoonArchiveService } from '@/moon-archive/MoonArchiveService.js';
+import { resolveMoonArchiveOwnerId } from '@/moon-archive/resolve-owner.js';
 import { MoonCalendar } from '@/models/moon-archive/MoonCalendar.js';
 import { MoonSession } from '@/models/moon-archive/MoonSession.js';
 import { MoonSessionSchedule } from '@/models/moon-archive/MoonSessionSchedule.js';
@@ -49,17 +50,16 @@ describe('moon-archive-formatter', () => {
 		expect(text).toContain('KP：桜楼\nSKP：cornix');
 		expect(text).toContain('PC/PL：\nHO壱：三日夜 望貴/さんめえとる\nHO伍：天原晃/夜坂');
 		expect(text).toContain('8生還、4ロスト、4消息不明');
-		expect(text).toContain('**だから、今一度――僕に信じさせてくれ**');
 		expect(text).toContain('いやめっちゃ楽しかった～！');
 		expect(text).toContain('https://example.com/log');
 	});
 
-	test('does not double-wrap bold emphasis and collapses blank lines when optional fields are omitted', () => {
+	test('does not double-wrap bold emphasis in custom quoteBlock templates and collapses blank lines', () => {
 		const text = renderMoonSessionReportText({
 			system: 'エモクロア',
 			scenarioTitle: 'テスト',
 			quote: '**すでに強調済み**',
-		});
+		}, '{{system}}\n「{{scenarioTitle}}」\n\n{{quoteBlock}}');
 		expect(text).toBe('エモクロア\n「テスト」\n\n**すでに強調済み**');
 	});
 
@@ -117,9 +117,11 @@ describe('MoonArchiveService', () => {
 	function createService(overrides?: {
 		calendarCount?: number;
 		session?: MoonSession | null;
+		schedules?: MoonSessionSchedule[];
 		character?: MoonCharacter | null;
 		calendar?: MoonCalendar | null;
 		clipExists?: boolean;
+		clipAddError?: Error | null;
 		driveFile?: Partial<MiDriveFile> | null;
 		owner?: Partial<MiUser> | null;
 		profile?: Partial<MiUserProfile> | null;
@@ -135,7 +137,8 @@ describe('MoonArchiveService', () => {
 			save: vi.fn().mockImplementation(async (s: any) => s),
 		};
 		const scheduleRepo = {
-			find: vi.fn().mockResolvedValue([]),
+			find: vi.fn().mockResolvedValue(overrides?.schedules ?? []),
+			findBy: vi.fn().mockResolvedValue(overrides?.schedules ?? []),
 		};
 		const entityTagRepo = {
 			find: vi.fn().mockResolvedValue([]),
@@ -152,6 +155,7 @@ describe('MoonArchiveService', () => {
 		};
 		const clipRepo = {
 			existsBy: vi.fn().mockResolvedValue(overrides?.clipExists ?? true),
+			findBy: vi.fn().mockResolvedValue([]),
 		};
 		const driveFileRepo = {
 			findBy: vi.fn().mockResolvedValue(overrides?.driveFile ? [overrides.driveFile] : []),
@@ -164,7 +168,13 @@ describe('MoonArchiveService', () => {
 		const userProfileRepo = {
 			findOneBy: vi.fn().mockResolvedValue(overrides?.profile ?? { userId: 'owner', noCrawle: false, preventAiLearning: false }),
 		};
+		const txManager = {
+			save: vi.fn().mockImplementation(async (_entity: unknown, rows: any) => rows),
+			insert: vi.fn().mockResolvedValue(undefined),
+			delete: vi.fn().mockResolvedValue(undefined),
+		};
 		const db = {
+			transaction: vi.fn(async (cb: (mgr: typeof txManager) => Promise<void>) => cb(txManager)),
 			getRepository: vi.fn((entity: unknown) => {
 				if (entity === MoonCalendar) return calendarRepo;
 				if (entity === MoonSession) return sessionRepo;
@@ -184,21 +194,24 @@ describe('MoonArchiveService', () => {
 			fetchAndCreate: vi.fn().mockResolvedValue({ id: 'note-1' }),
 		};
 		const clipService = {
-			addNote: vi.fn().mockResolvedValue(undefined),
+			addNote: overrides?.clipAddError
+				? vi.fn().mockRejectedValue(overrides.clipAddError)
+				: vi.fn().mockResolvedValue(undefined),
 		};
 		const driveFileEntityService = {
 			getPublicUrl: vi.fn((f: any) => f.url),
 			getThumbnailUrl: vi.fn((f: any) => f.thumbnailUrl ?? f.url),
 		};
+		let idSeq = 0;
 		const service = new MoonArchiveService(
 			{ url: 'https://minazukey.uk' } as any,
 			db as any,
-			{ gen: () => 'gen-id-1' } as any,
+			{ gen: () => `gen-id-${++idSeq}` } as any,
 			noteCreateService as any,
 			clipService as any,
 			driveFileEntityService as any,
 		);
-		return { service, calendarRepo, sessionRepo, noteCreateService, clipService };
+		return { service, calendarRepo, sessionRepo, noteCreateService, clipService, txManager };
 	}
 
 	test('enforces max 2 calendars per user', async () => {
@@ -379,5 +392,141 @@ describe('MoonArchiveService', () => {
 			character: Object.assign(new MoonCharacter(), { ...baseChar, visibility: 'private' }),
 		});
 		expect(await privateSvc.service.getPublicCharacterOgpData('ch-1')).toBeNull();
+	});
+
+	test('resolveMoonArchiveOwnerId prioritizes userId > username > me and never falls back to me on unknown username', async () => {
+		const usersRepo = {
+			findOneBy: vi.fn(async (where: any) => (where.usernameLower === 'alice' ? { id: 'alice-id' } : null)),
+		} as any;
+		const me = { id: 'me-id' } as any;
+
+		expect(await resolveMoonArchiveOwnerId(usersRepo, { userId: 'explicit-id', username: 'alice' }, me)).toBe('explicit-id');
+		expect(await resolveMoonArchiveOwnerId(usersRepo, { username: 'Alice' }, me)).toBe('alice-id');
+		expect(await resolveMoonArchiveOwnerId(usersRepo, { username: 'nobody' }, me)).toBeNull();
+		expect(await resolveMoonArchiveOwnerId(usersRepo, {}, me)).toBe('me-id');
+		expect(await resolveMoonArchiveOwnerId(usersRepo, {}, null)).toBeNull();
+	});
+
+	test('updateSession preserves schedule IDs and remindedOffsets when timing is unchanged', async () => {
+		const now = new Date();
+		const futureStart = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
+		const futureEnd = new Date(futureStart.getTime() + 3 * 60 * 60 * 1000);
+		const existingSchedule = Object.assign(new MoonSessionSchedule(), {
+			id: 'sched-keep-1',
+			sessionId: 's-sched',
+			userId: 'owner',
+			label: 'Day 1',
+			startAt: futureStart,
+			endAt: futureEnd,
+			allDay: false,
+			remindMinutesBefore: [60, 1440],
+			remindedOffsets: [1440],
+		});
+		const removedSchedule = Object.assign(new MoonSessionSchedule(), {
+			id: 'sched-drop-2',
+			sessionId: 's-sched',
+			userId: 'owner',
+			label: 'Day 2',
+			startAt: new Date(futureStart.getTime() + 24 * 60 * 60 * 1000),
+			endAt: null,
+			allDay: false,
+			remindMinutesBefore: [60],
+			remindedOffsets: [],
+		});
+		const session = Object.assign(new MoonSession(), {
+			id: 's-sched',
+			userId: 'owner',
+			calendarId: null,
+			entryType: 'trpg',
+			visibility: 'public',
+			status: 'planned',
+			system: 'CoC6',
+			scenarioTitle: '日程テスト',
+			participants: [],
+			externalUrls: [],
+			createdAt: now,
+			updatedAt: now,
+		});
+
+		const { service, txManager } = createService({
+			session,
+			schedules: [existingSchedule, removedSchedule],
+		});
+
+		await service.updateSession({ id: 'owner' } as any, {
+			id: 's-sched',
+			schedules: [
+				{
+					id: 'sched-keep-1',
+					label: 'Day 1 (edited)',
+					startAt: futureStart.toISOString(),
+					endAt: futureEnd.toISOString(),
+					allDay: false,
+					remindMinutesBefore: [60, 1440],
+				},
+				{
+					label: 'Day 3 (new)',
+					startAt: new Date(futureStart.getTime() + 48 * 60 * 60 * 1000).toISOString(),
+					allDay: false,
+					remindMinutesBefore: [60],
+				},
+			],
+		});
+
+		// Deleted only the removed schedule ID
+		expect(txManager.delete).toHaveBeenCalledTimes(1);
+		// Saved existing schedule with preserved id and remindedOffsets
+		const savedSchedCall = txManager.save.mock.calls.find(c => c[0] === MoonSessionSchedule);
+		expect(savedSchedCall).toBeDefined();
+		expect(savedSchedCall![1][0].id).toBe('sched-keep-1');
+		expect(savedSchedCall![1][0].remindedOffsets).toContain(1440);
+		// Inserted newly added schedule with generated id
+		const insertedSchedCall = txManager.insert.mock.calls.find(c => c[0] === MoonSessionSchedule);
+		expect(insertedSchedCall).toBeDefined();
+		expect(insertedSchedCall![1][0].id).toBe('gen-id-1');
+	});
+
+	test('postSessionNote persists noteId even if clipService.addNote fails and blocks private sessions', async () => {
+		const now = new Date();
+		const session = Object.assign(new MoonSession(), {
+			id: 's-clip-fail',
+			userId: 'owner',
+			calendarId: null,
+			entryType: 'trpg',
+			visibility: 'public',
+			status: 'done',
+			system: 'CoC6',
+			scenarioTitle: 'クリップ失敗テスト',
+			participants: [],
+			externalUrls: [],
+			comment: '感想',
+			noteId: null,
+			clipId: null,
+			createdAt: now,
+			updatedAt: now,
+		});
+		const { service, sessionRepo } = createService({
+			session,
+			clipExists: true,
+			clipAddError: new Error('Clip is full'),
+		});
+
+		const res = await service.postSessionNote({ id: 'owner' } as any, {
+			sessionId: 's-clip-fail',
+			clipId: 'clip-1',
+		});
+		expect(res.noteId).toBe('note-1');
+		expect(res.clipWarning).toContain('Clip is full');
+		expect(session.noteId).toBe('note-1');
+		expect(sessionRepo.save).toHaveBeenCalled();
+
+		// Standalone private session must be blocked
+		const privSession = Object.assign(new MoonSession(), {
+			...session,
+			id: 's-priv',
+			visibility: 'private',
+		});
+		const privSvc = createService({ session: privSession });
+		await expect(privSvc.service.postSessionNote({ id: 'owner' } as any, { sessionId: 's-priv' })).rejects.toThrow();
 	});
 });
