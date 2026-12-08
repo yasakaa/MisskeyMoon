@@ -23,6 +23,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<button type="button" class="_button" :class="$style.btn" @click="emit('insert', '$[blur ぼかし]')">
 		<i class="ti ti-eye-off"></i> {{ i18n.ts._moonArchive.fmtBlur }}
 	</button>
+	<button v-if="props.showCushionTools" type="button" class="_button" :class="$style.btn" @click="emit('insert', '||ここにネタバレ||')">
+		<i class="ti ti-eye-closed"></i> {{ i18n.ts._moonArchive.fmtMaskSpoiler }}
+	</button>
+	<button v-if="props.showCushionTools" type="button" class="_button" :class="$style.btn" @click="insertVideoUrl">
+		<i class="ti ti-video-plus"></i> {{ i18n.ts._moonArchive.fmtVideoEmbed }}
+	</button>
 	<button type="button" class="_button" :class="$style.btn" @click="openEmojiPicker">
 		<i class="ti ti-mood-happy"></i> {{ i18n.ts._moonArchive.fmtEmoji }}
 	</button>
@@ -32,6 +38,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import * as os from '@/os.js';
 import { i18n } from '@/i18n.js';
+import { parseAllowedVideoEmbedUrl } from './types.js';
+
+const props = defineProps<{
+	showCushionTools?: boolean;
+}>();
 
 const emit = defineEmits<{
 	(ev: 'insert', snippet: string): void;
@@ -39,6 +50,19 @@ const emit = defineEmits<{
 
 function insertTable() {
 	emit('insert', '\n| 項目 | 内容 |\n| --- | --- |\n| 例1 | テキスト |\n| 例2 | テキスト |\n');
+}
+
+async function insertVideoUrl() {
+	const { canceled, result } = await os.inputText({
+		title: i18n.ts._moonArchive.fmtVideoEmbedTitle,
+		placeholder: 'https://www.youtube.com/watch?v=... / https://www.nicovideo.jp/watch/sm...',
+	});
+	if (canceled || !result?.trim()) return;
+	if (!parseAllowedVideoEmbedUrl(result.trim())) {
+		await os.alert({ type: 'error', text: i18n.ts._moonArchive.fmtVideoEmbedInvalid });
+		return;
+	}
+	emit('insert', `\n[video](${result.trim()})\n`);
 }
 
 async function openEmojiPicker(ev: MouseEvent) {

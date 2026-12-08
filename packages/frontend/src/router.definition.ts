@@ -44,6 +44,9 @@ export const ROUTE_DEF = [{
 	path: '/@:username/calendar',
 	component: page(() => import('@/pages/moon-archive/calendar.vue')),
 }, {
+	path: '/@:username/cushions',
+	component: page(() => import('@/pages/moon-archive/cushions.vue')),
+}, {
 	path: '/@:acct/following',
 	component: page(() => import('@/pages/user/following.vue')),
 }, {
@@ -394,6 +397,12 @@ export const ROUTE_DEF = [{
 }, {
 	path: '/moon/calendar',
 	component: page(() => import('@/pages/moon-archive/calendar.vue')),
+}, {
+	path: '/moon/cushions/:cushionId',
+	component: page(() => import('@/pages/moon-archive/cushion-detail.vue')),
+}, {
+	path: '/moon/cushions',
+	component: page(() => import('@/pages/moon-archive/cushions.vue')),
 }, {
 	path: '/avatar-decorations',
 	name: 'avatarDecorations',

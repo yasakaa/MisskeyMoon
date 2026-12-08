@@ -314,6 +314,24 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 			</MkFolder>
 
+			<!-- Related Misskey Clips (max 5) -->
+			<MkFolder v-if="availableClips.length > 0" :defaultOpen="selectedClipIds.length > 0">
+				<template #label>{{ i18n.ts._moonArchive.relatedClipsTitle }} ({{ selectedClipIds.length }} / 5)</template>
+				<div :class="$style.tagList">
+					<button
+						v-for="cl in availableClips"
+						:key="cl.id"
+						type="button"
+						class="_button"
+						:class="[$style.tagChip, selectedClipIds.includes(cl.id) ? $style.tagChipActive : null]"
+						@click="toggleClip(cl.id)"
+					>
+						<i class="ti" :class="cl.isPublic ? 'ti-paperclip' : 'ti-lock'"></i> {{ cl.name }}
+						<span v-if="!cl.isPublic" style="opacity: 0.72; font-size: 0.88em;">({{ i18n.ts._moonArchive.visibilityPrivate }})</span>
+					</button>
+				</div>
+			</MkFolder>
+
 			<!-- Private Memo (owner only) -->
 			<MkFolder>
 				<template #label>{{ i18n.ts._moonArchive.privateMemo }} ({{ memo.length }} / 20000)</template>
@@ -347,7 +365,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, ref, useTemplateRef } from 'vue';
+import { computed, onMounted, ref, useTemplateRef } from 'vue';
+import type * as Misskey from 'misskey-js';
 import MkWindow from '@/components/MkWindow.vue';
 import MkButton from '@/components/MkButton.vue';
 import MkInput from '@/components/MkInput.vue';
@@ -459,6 +478,24 @@ const spoilerBody = ref(props.character?.spoilerBody ?? '');
 const externalUrls = ref<MoonExternalUrl[]>((props.character?.externalUrls ?? []).map(u => ({ ...u })));
 const memo = ref(props.character?.memo ?? '');
 const selectedTagIds = ref<string[]>((props.character?.tags ?? []).map(t => t.id));
+const availableClips = ref<Misskey.entities.Clip[]>([]);
+const selectedClipIds = ref<string[]>([...(props.character?.clipIds ?? [])]);
+
+function toggleClip(id: string) {
+	if (selectedClipIds.value.includes(id)) {
+		selectedClipIds.value = selectedClipIds.value.filter(x => x !== id);
+	} else if (selectedClipIds.value.length < 5) {
+		selectedClipIds.value = [...selectedClipIds.value, id];
+	}
+}
+
+onMounted(async () => {
+	try {
+		availableClips.value = await misskeyApi('clips/list', {});
+	} catch {
+		// ignore clip list error
+	}
+});
 
 function appendBio(snippet: string) {
 	bioMarkdown.value = bioMarkdown.value ? `${bioMarkdown.value}${snippet}` : snippet.replace(/^\n/, '');
@@ -840,6 +877,7 @@ async function save() {
 			profileFileIds: profileImages.value.slice(1, MOON_MAX_PROFILE_IMAGES).map(f => f.id),
 			backgroundFileId: null,
 			detailFileIds: detailFiles.value.map(f => f.id),
+			clipIds: selectedClipIds.value,
 			memo: memo.value.trim() || null,
 			tagIds: selectedTagIds.value,
 		};

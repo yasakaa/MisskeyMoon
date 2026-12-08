@@ -226,6 +226,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<span v-for="t in session.tags" :key="t.id" :class="$style.tagChip">#{{ t.name }}</span>
 				</div>
 				<div :class="$style.footerLinks">
+					<MkA v-if="session.clip" :to="`/clips/${session.clip.id}`" class="_link">
+						<i class="ti ti-paperclip"></i> {{ session.clip.name }}
+						<span v-if="!session.clip.isPublic" style="opacity: 0.7;">({{ i18n.ts._moonArchive.visibilityPrivate }})</span>
+					</MkA>
 					<MkA v-if="session.noteId" :to="`/notes/${session.noteId}`" class="_link">
 						<i class="ti ti-note"></i> {{ i18n.ts._moonArchive.openLinkedNote }}
 					</MkA>
@@ -238,6 +242,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 			</div>
 		</article>
+
+		<div v-if="session" style="margin-top: 14px;">
+			<MoonLinkedCushionsBox targetType="session" :targetId="session.id" :isOwner="isOwner"/>
+		</div>
 	</div>
 	<MoonImageLightbox v-model:open="lightboxOpen" :images="lightboxImages" :initialIndex="lightboxIndex"/>
 </PageWithHeader>
@@ -255,6 +263,7 @@ import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
 import MoonRichText from './MoonRichText.vue';
 import MoonImageLightbox from './MoonImageLightbox.vue';
+import MoonLinkedCushionsBox from './MoonLinkedCushionsBox.vue';
 import { buildGoogleCalendarUrl, fediUserProfilePath, formatMoonScheduleRange, formatMoonSessionDateRange, isHttpUrl } from './types.js';
 import type {
 	MoonArchiveVisibility,

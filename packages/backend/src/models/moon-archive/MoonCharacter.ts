@@ -153,6 +153,9 @@ export class MoonCharacter {
 	@Column('jsonb', { default: [] })
 	public detailFileIds: string[];
 
+	@Column('jsonb', { default: [] })
+	public clipIds: string[];
+
 	@Column('text', { nullable: true })
 	public memo: string | null;
 

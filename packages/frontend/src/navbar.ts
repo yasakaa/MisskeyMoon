@@ -210,6 +210,12 @@ export const navbarItemDef = reactive<{
 		show: computed(() => $i != null),
 		to: '/moon/tags',
 	},
+	moonCushions: {
+		title: i18n.ts._moonArchive.cushionsTitle,
+		icon: 'ti ti-shield-lock',
+		show: computed(() => $i != null),
+		to: '/moon/cushions',
+	},
 	reload: {
 		title: i18n.ts.reload,
 		icon: 'ti ti-refresh',

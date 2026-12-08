@@ -82,6 +82,7 @@ export const paramDef = {
 		profileFileIds: { type: 'array', maxItems: 2, items: { type: 'string', format: 'misskey:id' } },
 		backgroundFileId: { type: 'string', format: 'misskey:id', nullable: true },
 		detailFileIds: { type: 'array', maxItems: 4, items: { type: 'string', format: 'misskey:id' } },
+		clipIds: { type: 'array', maxItems: 5, items: { type: 'string', format: 'misskey:id' } },
 		memo: { type: 'string', maxLength: 20000, nullable: true },
 		tagIds: { type: 'array', maxItems: 30, items: { type: 'string', format: 'misskey:id' } },
 	},

@@ -252,6 +252,8 @@ export type MoonPackedCharacter = {
 	backgroundFile: MoonPackedCoverFile | null;
 	detailFileIds: string[];
 	detailFiles: MoonPackedCoverFile[];
+	clipIds: string[];
+	clips: MoonPackedClipSummary[];
 	memo: string | null;
 	tags: MoonPackedTag[];
 	sessionCount: number;
@@ -359,7 +361,168 @@ export function buildGoogleCalendarUrl(opts: {
 
 export const MOON_MAX_DETAIL_IMAGES = 4;
 export const MOON_MAX_PROFILE_IMAGES = 3;
+export const MOON_MAX_CUSHION_MEDIA = 10;
+export const MOON_MAX_CUSHIONS_PER_TARGET = 20;
 export const MOON_ALLOWED_IMAGE_TYPES = ['image/webp', 'image/png', 'image/jpeg', 'image/avif'] as const;
+export const MOON_CUSHION_MEDIA_TYPES = [
+	'image/webp',
+	'image/png',
+	'image/jpeg',
+	'image/avif',
+	'image/gif',
+	'video/mp4',
+	'video/webm',
+	'video/quicktime',
+] as const;
+
+export type MoonPackedClipSummary = {
+	id: string;
+	name: string;
+	isPublic: boolean;
+	description: string | null;
+};
+
+export type MoonCushionAccessMode = 'public' | 'password' | 'private';
+
+export type MoonCushionLinkedSession = {
+	id: string;
+	scenarioTitle: string;
+	system: string;
+	entryType: MoonSessionEntryType;
+};
+
+export type MoonCushionLinkedCharacter = {
+	id: string;
+	name: string;
+	system: string;
+	themeColor: string | null;
+	avatarUrl: string | null;
+};
+
+export type MoonPackedCushionSummary = {
+	id: string;
+	userId: string;
+	owner: MoonPackedSessionOwner | null;
+	accessMode: MoonCushionAccessMode;
+	title: string;
+	cautionText: string | null;
+	passwordHint: string | null;
+	hasPassword: boolean;
+	maskedPreview: string | null;
+	mediaCount: number;
+	linkedSessions: MoonCushionLinkedSession[];
+	linkedCharacters: MoonCushionLinkedCharacter[];
+	createdAt: string;
+	updatedAt: string;
+};
+
+export type MoonPackedCushionDetail = MoonPackedCushionSummary & {
+	unlocked: boolean;
+	bodyMarkdown: string | null;
+	mediaFileIds: string[];
+	mediaFiles: MoonPackedCoverFile[];
+};
+
+export function isMediaInsertedInCushionBody(body: string, fileId: string): boolean {
+	if (!body || !fileId) return false;
+	const escaped = fileId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+	return new RegExp(`^\\s*\\[media:${escaped}\\]\\s*$`, 'm').test(body);
+}
+
+export function parseAllowedVideoEmbedUrl(rawUrl: string): { provider: 'youtube' | 'niconico'; embedUrl: string; sourceUrl: string } | null {
+	try {
+		const u = new URL(rawUrl.trim());
+		if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+		const host = u.hostname.toLowerCase().replace(/^www\./, '');
+
+		if (host === 'youtube.com' || host === 'm.youtube.com') {
+			let vid = u.searchParams.get('v');
+			if (!vid && u.pathname.startsWith('/shorts/')) {
+				vid = u.pathname.slice('/shorts/'.length).split('/')[0];
+			} else if (!vid && u.pathname.startsWith('/embed/')) {
+				vid = u.pathname.slice('/embed/'.length).split('/')[0];
+			} else if (!vid && u.pathname.startsWith('/live/')) {
+				vid = u.pathname.slice('/live/'.length).split('/')[0];
+			}
+			if (vid && /^[a-zA-Z0-9_-]{6,20}$/.test(vid)) {
+				return {
+					provider: 'youtube',
+					embedUrl: `https://www.youtube-nocookie.com/embed/${vid}`,
+					sourceUrl: u.toString(),
+				};
+			}
+		} else if (host === 'youtu.be') {
+			const vid = u.pathname.replace(/^\/+/, '').split('/')[0];
+			if (vid && /^[a-zA-Z0-9_-]{6,20}$/.test(vid)) {
+				return {
+					provider: 'youtube',
+					embedUrl: `https://www.youtube-nocookie.com/embed/${vid}`,
+					sourceUrl: u.toString(),
+				};
+			}
+		}
+
+		if (host === 'nicovideo.jp' || host === 'sp.nicovideo.jp' || host === 'nico.ms') {
+			const m = u.pathname.match(/\/(?:watch\/)?((?:sm|nm|so)\d+)/i);
+			if (m?.[1]) {
+				const vid = m[1].toLowerCase();
+				return {
+					provider: 'niconico',
+					embedUrl: `https://embed.nicovideo.jp/watch/${vid}`,
+					sourceUrl: u.toString(),
+				};
+			}
+		}
+	} catch {
+		return null;
+	}
+	return null;
+}
+
+export function buildCushionMaskedPreview(body: string): string {
+	if (!/\|\|[\s\S]+?\|\|/.test(body) && !/\$\[blur\s+[^\]]+\]/.test(body)) return '';
+	return body
+		.replace(/\[media:[a-zA-Z0-9_-]+\]/g, '')
+		.replace(/\[video\]\([^)]+\)/g, '')
+		.replace(/^\s*https?:\/\/(?:(?:www\.|m\.|sp\.)?(?:youtube\.com|youtu\.be|nicovideo\.jp|nico\.ms))\/\S*\s*$/gim, '')
+		.replace(/\|\|([\s\S]+?)\|\|/g, (_m, inner: string) => {
+			const cleanLen = Array.from(inner.trim()).length;
+			const count = Math.min(Math.max(cleanLen, 3), 24);
+			return '○'.repeat(count);
+		})
+		.replace(/\$\[blur\s+([^\]]+)\]/g, (_m, inner: string) => {
+			const cleanLen = Array.from(inner.trim()).length;
+			const count = Math.min(Math.max(cleanLen, 3), 24);
+			return '○'.repeat(count);
+		})
+		.replace(/\n{3,}/g, '\n\n')
+		.trim()
+		.slice(0, 1000);
+}
+
+export function buildCushionNoteShareText(
+	cushion: Pick<MoonPackedCushionSummary, 'id' | 'title' | 'cautionText' | 'maskedPreview' | 'accessMode' | 'passwordHint'>,
+	origin: string,
+	hintLabel = 'Hint',
+): string {
+	const url = `${origin}/moon/cushions/${cushion.id}`;
+	const lines: string[] = [];
+	const prefix = cushion.accessMode === 'password' ? '🔐 ' : '🛡️ ';
+	lines.push(`${prefix}${cushion.title}`);
+	if (cushion.cautionText?.trim()) {
+		lines.push(cushion.cautionText.trim());
+	}
+	if (cushion.maskedPreview?.trim()) {
+		lines.push('');
+		lines.push(cushion.maskedPreview.trim());
+	}
+	if (cushion.accessMode === 'password' && cushion.passwordHint?.trim()) {
+		lines.push(`${hintLabel}: ${cushion.passwordHint.trim()}`);
+	}
+	lines.push('');
+	lines.push(url);
+	return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
 
 export type MoonPackedCoverFile = {
 	id: string;
@@ -471,6 +634,7 @@ export type MoonPackedSession = {
 	detailFiles: MoonPackedCoverFile[];
 	noteId: string | null;
 	clipId: string | null;
+	clip: MoonPackedClipSummary | null;
 	tags: MoonPackedTag[];
 	schedules: MoonPackedSchedule[];
 	createdAt: string;

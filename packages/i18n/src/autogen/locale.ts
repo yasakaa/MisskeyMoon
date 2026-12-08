@@ -15720,5 +15720,281 @@ export interface Locale extends ILocale {
          * 一部のキャラクター画像（{names}）を読み込めなかったため、仮アイコンで書き出しました。
          */
         "chartExportPartialWarning": ParameterizedString<"names">;
+        /**
+         * 伏せ字 ||…||
+         */
+        "fmtMaskSpoiler": string;
+        /**
+         * 動画埋込
+         */
+        "fmtVideoEmbed": string;
+        /**
+         * 埋め込む動画URL（YouTube / ニコニコ動画）
+         */
+        "fmtVideoEmbedTitle": string;
+        /**
+         * 埋め込みに対応している動画URL（YouTube / ニコニコ動画）を入力してください。
+         */
+        "fmtVideoEmbedInvalid": string;
+        /**
+         * 動画を読み込んで再生
+         */
+        "embedLoadVideoBtn": string;
+        /**
+         * 関連クリップ
+         */
+        "relatedClipLabel": string;
+        /**
+         * 関連クリップ（任意・最大5件）
+         */
+        "relatedClipsTitle": string;
+        /**
+         * クッションメモ
+         */
+        "cushionsTitle": string;
+        /**
+         * 新規クッションメモ
+         */
+        "newCushion": string;
+        /**
+         * クッションメモを編集
+         */
+        "editCushion": string;
+        /**
+         * クッションメモはまだありません。
+         */
+        "noCushions": string;
+        /**
+         * クッションメモが見つからないか、閲覧権限がありません。
+         */
+        "cushionNotFound": string;
+        /**
+         * 公開一覧URLをコピー
+         */
+        "copyPublicCushionsUrl": string;
+        /**
+         * 閲覧制限
+         */
+        "cushionAccessMode": string;
+        /**
+         * だれでも（ワンクッション）
+         */
+        "cushionAccessPublic": string;
+        /**
+         * パスワード（合言葉）
+         */
+        "cushionAccessPassword": string;
+        /**
+         * 自分のみ
+         */
+        "cushionAccessPrivate": string;
+        /**
+         * URLを知っている人はワンクッション画面を経由して閲覧できます（他鯖・未ログインでも閲覧可）。
+         */
+        "cushionAccessPublicHint": string;
+        /**
+         * 合言葉を入力するまで本文・画像・動画はサーバーから一切送信されません（他鯖の通過済みPLにも安全に共有可能）。
+         */
+        "cushionAccessPasswordHint": string;
+        /**
+         * ログイン中の本人だけが閲覧できます。公開一覧にも表示されません。
+         */
+        "cushionAccessPrivateHint": string;
+        /**
+         * タイトル
+         */
+        "cushionTitle": string;
+        /**
+         * 例: 〇〇通過感想 / HO1秘匿語り
+         */
+        "cushionTitlePlaceholder": string;
+        /**
+         * タイトルを入力してください。
+         */
+        "cushionTitleRequired": string;
+        /**
+         * 合言葉（パスワード）
+         */
+        "cushionPasswordLabel": string;
+        /**
+         * 例: シナリオに出てきた喫茶店の名前
+         */
+        "cushionPasswordPlaceholder": string;
+        /**
+         * 空欄のまま保存すると現在の合言葉を維持します
+         */
+        "cushionPasswordKeepPlaceholder": string;
+        /**
+         * パスワード保護モードでは合言葉を入力してください。
+         */
+        "cushionPasswordRequired": string;
+        /**
+         * 合言葉ヒント（任意）
+         */
+        "cushionPasswordHintLabel": string;
+        /**
+         * 例: 作中の喫茶店の名前（ひらがな4文字）
+         */
+        "cushionPasswordHintPlaceholder": string;
+        /**
+         * ワンクッション注意書き（任意）
+         */
+        "cushionCautionLabel": string;
+        /**
+         * 例: 〇〇現行未通過× / 秘匿HO1のネタバレを含みます
+         */
+        "cushionCautionPlaceholder": string;
+        /**
+         * 本文（Markdown / MFM / 伏せ字 / 画像・動画対応）
+         */
+        "cushionBodyLabel": string;
+        /**
+         * 本文を入力してください。||伏せたい文字|| で囲むとノート共有用の伏せ字プレビューが自動生成されます。
+         */
+        "cushionBodyPlaceholder": string;
+        /**
+         * 「||...||」はノート共有時に自動で○○○へ伏せ字変換されます。添付した画像・動画は下の「本文に挿入」で好きな位置に差し込めます。
+         */
+        "cushionInlineHint": string;
+        /**
+         * 添付画像・動画（最大10件）
+         */
+        "cushionMediaSection": string;
+        /**
+         * 画像・動画（MP4/WebM等）を添付し、「本文に挿入」でカーソル位置へ埋め込めます。未挿入のファイルは末尾に表示されます。
+         */
+        "cushionMediaHint": string;
+        /**
+         * 画像・動画をアップロード
+         */
+        "cushionUploadMedia": string;
+        /**
+         * 対応していないファイル形式です（PNG / JPEG / WebP / AVIF / GIF / MP4 / WebM / MOV）。
+         */
+        "cushionUnsupportedMediaType": string;
+        /**
+         * 本文に挿入
+         */
+        "cushionInsertAtCursor": string;
+        /**
+         * 挿入済み
+         */
+        "cushionInsertedBadge": string;
+        /**
+         * ノート共有用の伏せ字プレビュー
+         */
+        "cushionMaskedPreviewSection": string;
+        /**
+         * 本文に ||...|| があると自動生成されます。全文を隠したい場合はカスタムをオンにして空欄にしてください。
+         */
+        "cushionMaskedPreviewHint": string;
+        /**
+         * 伏せ字プレビューを手動で編集する
+         */
+        "cushionUseCustomMask": string;
+        /**
+         * タイムラインに表示したいプレビュー文（空欄ならタイトルと注意書き＋URLのみ）
+         */
+        "cushionMaskedPreviewPlaceholder": string;
+        /**
+         * 本文に ||...|| が無いため、ノート共有時はタイトル・注意書き・URLのみ添付されます。
+         */
+        "cushionNoAutoMaskHint": string;
+        /**
+         * 紐づけ先（卓記録・キャラクター図鑑・任意）
+         */
+        "cushionLinksSection": string;
+        /**
+         * 紐づけると卓詳細・キャラ詳細ページに一覧表示されます（各最大20件）。
+         */
+        "cushionLinksHint": string;
+        /**
+         * 関連する卓記録・予定
+         */
+        "cushionLinkSessions": string;
+        /**
+         * 関連するキャラクター
+         */
+        "cushionLinkCharacters": string;
+        /**
+         * 保存してノートに添付
+         */
+        "cushionSaveAndShareNote": string;
+        /**
+         * 伏せ字プレビュー
+         */
+        "cushionMaskedPreviewLabel": string;
+        /**
+         * このクッションメモは合言葉で保護されています
+         */
+        "cushionPasswordGateTitle": string;
+        /**
+         * 合言葉を入力
+         */
+        "cushionPasswordInputPlaceholder": string;
+        /**
+         * 解錠して表示
+         */
+        "cushionUnlockBtn": string;
+        /**
+         * 合言葉が正しくありません。
+         */
+        "cushionWrongPassword": string;
+        /**
+         * ネタバレ・ワンクッションを含む内容です
+         */
+        "cushionOneCushionGateTitle": string;
+        /**
+         * 内容を表示する
+         */
+        "cushionRevealBtn": string;
+        /**
+         * 内容を表示中
+         */
+        "cushionRevealedBadge": string;
+        /**
+         * もう一度隠す
+         */
+        "cushionHideBtn": string;
+        /**
+         * 添付メディア
+         */
+        "cushionAttachedMedia": string;
+        /**
+         * ノートに共有
+         */
+        "cushionShareNoteBtn": string;
+        /**
+         * 関連する卓記録・キャラクター
+         */
+        "cushionLinkedTargets": string;
+        /**
+         * 開く
+         */
+        "cushionOpenBtn": string;
+        /**
+         * 関連クッションメモ
+         */
+        "linkedCushionsTitle": string;
+        /**
+         * クッションメモを書く
+         */
+        "addLinkedCushionBtn": string;
+        /**
+         * まだ関連クッションメモはありません。感想や秘匿語りを最大20件まで追加できます。
+         */
+        "noLinkedCushionsHint": string;
+        /**
+         * 非対応形式または上限（10件）超過のため、{count} 件のファイルをスキップしました。
+         */
+        "cushionFilesSkippedWarning": ParameterizedString<"count">;
+        /**
+         * 非公開・ローカル限定の卓記録またはキャラクターが紐づいています。非公開の対象は他者には表示されません。
+         */
+        "cushionPrivateTargetWarning": string;
+        /**
+         * 上限 (20/20)
+         */
+        "cushionLimitReachedBadge": string;
     };
 }

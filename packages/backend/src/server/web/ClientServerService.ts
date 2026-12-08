@@ -41,6 +41,7 @@ import { FlashEntityService } from '@/core/entities/FlashEntityService.js';
 import { ReversiGameEntityService } from '@/core/entities/ReversiGameEntityService.js';
 import { AnnouncementEntityService } from '@/core/entities/AnnouncementEntityService.js';
 import { MoonArchiveService } from '@/moon-archive/MoonArchiveService.js';
+import { MoonCushionService } from '@/moon-archive/MoonCushionService.js';
 import { MoonCalendarExportService } from '@/moon-archive/MoonCalendarExportService.js';
 import { FeedService } from './FeedService.js';
 import { UrlPreviewService } from './UrlPreviewService.js';
@@ -57,6 +58,7 @@ import { FlashPage } from './views/flash.js';
 import { GalleryPostPage } from './views/gallery-post.js';
 import { MoonSessionPage } from './views/moon-session.js';
 import { MoonCharacterPage } from './views/moon-character.js';
+import { MoonCushionPage } from './views/moon-cushion.js';
 import { ChannelPage } from './views/channel.js';
 import { ReversiGamePage } from './views/reversi-game.js';
 import { AnnouncementPage } from './views/announcement.js';
@@ -133,6 +135,8 @@ export class ClientServerService {
 		private clientLoggerService: ClientLoggerService,
 		@Optional()
 		private moonArchiveService?: MoonArchiveService,
+		@Optional()
+		private moonCushionService?: MoonCushionService,
 		@Optional()
 		private moonCalendarExportService?: MoonCalendarExportService,
 	) {
@@ -774,6 +778,26 @@ export class ClientServerService {
 				}
 				return await HtmlTemplateService.replyHtml(reply, MoonCharacterPage({
 					character,
+					...(await this.htmlTemplateService.getCommonData()),
+				}));
+			} else {
+				return await renderBase(reply);
+			}
+		});
+
+		// MoonArchive public/password cushion memo (OGP never leaks spoiler body or media!)
+		fastify.get<{ Params: { cushionId: string; } }>('/moon/cushions/:cushionId', async (request, reply) => {
+			const cushion = this.moonCushionService
+				? await this.moonCushionService.getPublicCushionOgpData(request.params.cushionId)
+				: null;
+
+			if (cushion) {
+				reply.header('Cache-Control', 'public, max-age=15');
+				if (cushion.profile?.preventAiLearning) {
+					reply.header('X-Robots-Tag', 'noimageai, noai');
+				}
+				return await HtmlTemplateService.replyHtml(reply, MoonCushionPage({
+					cushion,
 					...(await this.htmlTemplateService.getCommonData()),
 				}));
 			} else {

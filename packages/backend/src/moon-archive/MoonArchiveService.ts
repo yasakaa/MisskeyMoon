@@ -42,6 +42,7 @@ import {
 	type MoonCharacterStatus,
 } from '@/models/moon-archive/MoonCharacter.js';
 import { MoonSessionCharacter } from '@/models/moon-archive/MoonSessionCharacter.js';
+import { MoonCushionLink } from '@/models/moon-archive/MoonCushionLink.js';
 import {
 	canViewMoonArchiveVisibility,
 	DEFAULT_MOON_REPORT_TEMPLATE,
@@ -159,6 +160,13 @@ export type MoonCharacterSortOrder =
 	| 'birthday_asc'
 	| 'birthday_desc';
 
+export type MoonPackedClipSummary = {
+	id: string;
+	name: string;
+	isPublic: boolean;
+	description: string | null;
+};
+
 export type MoonPackedCharacter = {
 	id: string;
 	userId: string;
@@ -197,6 +205,8 @@ export type MoonPackedCharacter = {
 	backgroundFile: MoonPackedCoverFile | null;
 	detailFileIds: string[];
 	detailFiles: MoonPackedCoverFile[];
+	clipIds: string[];
+	clips: MoonPackedClipSummary[];
 	memo: string | null;
 	tags: MoonPackedTag[];
 	sessionCount: number;
@@ -261,6 +271,7 @@ export type MoonPackedSession = {
 	detailFiles: MoonPackedCoverFile[];
 	noteId: string | null;
 	clipId: string | null;
+	clip: MoonPackedClipSummary | null;
 	tags: MoonPackedTag[];
 	schedules: MoonPackedSchedule[];
 	createdAt: string;
@@ -348,6 +359,18 @@ export class MoonArchiveService {
 		const exists = await this.db.getRepository(MiClip).existsBy({ id: clipId, userId });
 		if (!exists) this.fail('NO_SUCH_CLIP', 'No such clip.', '6027b10d-57ef-4f08-9e3c-129f6197b801');
 		return clipId;
+	}
+
+	private async assertOwnedClipIds(userId: string, clipIds: string[] | undefined, maxCount = 5): Promise<string[]> {
+		if (!clipIds || clipIds.length === 0) return [];
+		const unique = [...new Set(clipIds.filter(Boolean))].slice(0, maxCount);
+		if (unique.length === 0) return [];
+		const found = await this.db.getRepository(MiClip).find({
+			where: { id: In(unique), userId },
+			select: { id: true },
+		});
+		const foundSet = new Set(found.map(c => c.id));
+		return unique.filter(id => foundSet.has(id));
 	}
 
 	private async assertOwnedDriveFile(userId: string, fileId: string | null | undefined): Promise<string | null> {
@@ -783,13 +806,21 @@ export class MoonArchiveService {
 
 		const allFileIds = [...sessionFileIds];
 		const tagIds = [...new Set(entityTags.map(et => et.tagId))];
-		const [driveFiles, tags] = await Promise.all([
+		const sessionClipIds = [...new Set(sessions.map(s => s.clipId).filter((x): x is string => x != null))];
+		const [driveFiles, tags, sessionClips] = await Promise.all([
 			allFileIds.length > 0 ? this.db.getRepository(MiDriveFile).findBy({ id: In(allFileIds) }) : Promise.resolve([]),
 			tagIds.length > 0 ? this.tagRepo.findBy({ id: In(tagIds) }) : Promise.resolve([]),
+			sessionClipIds.length > 0 ? this.db.getRepository(MiClip).findBy({ id: In(sessionClipIds) }) : Promise.resolve([]),
 		]);
 
 		const calendarMap = new Map(calendars.map(c => [c.id, c]));
 		const fileMap = new Map(driveFiles.map(f => [f.id, this.packCoverFile(f)]));
+		const clipMap = new Map<string, MoonPackedClipSummary>(sessionClips.map(cl => [cl.id, {
+			id: cl.id,
+			name: cl.name,
+			isPublic: cl.isPublic,
+			description: cl.description,
+		}]));
 		const charMap = new Map(linkedChars.map(c => [c.id, c]));
 		const ownerMap = new Map<string, MoonPackedSessionOwner>(owners.map(u => [u.id, {
 			id: u.id,
@@ -884,6 +915,11 @@ export class MoonArchiveService {
 				detailFiles,
 				noteId: s.noteId,
 				clipId: isOwner ? s.clipId : null,
+				clip: (() => {
+					const cl = s.clipId ? clipMap.get(s.clipId) : null;
+					if (!cl) return null;
+					return (isOwner || cl.isPublic) ? cl : null;
+				})(),
 				tags: tagsBySession.get(s.id) ?? [],
 				schedules: schedulesBySession.get(s.id) ?? [],
 				createdAt: s.createdAt.toISOString(),
@@ -1281,6 +1317,7 @@ export class MoonArchiveService {
 		if (!session) this.fail('NO_SUCH_SESSION', 'No such session.', '1cf4589d-b472-46c1-80f5-830dc2094d16');
 		await this.db.transaction(async manager => {
 			await manager.delete(MoonEntityTag, { entityType: 'session', entityId: sessionId });
+			await manager.delete(MoonCushionLink, { targetType: 'session', targetId: sessionId });
 			await manager.delete(MoonSession, { id: sessionId, userId: me.id });
 		});
 	}
@@ -1402,6 +1439,7 @@ export class MoonArchiveService {
 		const charIds = visibleChars.map(c => c.id);
 		const ownerIds = [...new Set(visibleChars.map(c => c.userId))];
 		const fileIdSet = new Set<string>();
+		const charClipIdSet = new Set<string>();
 		for (const c of visibleChars) {
 			if (c.avatarFileId) fileIdSet.add(c.avatarFileId);
 			if (c.iconFileId) fileIdSet.add(c.iconFileId);
@@ -1412,9 +1450,12 @@ export class MoonArchiveService {
 			for (const fid of c.detailFileIds ?? []) {
 				if (fid) fileIdSet.add(fid);
 			}
+			for (const clid of c.clipIds ?? []) {
+				if (clid) charClipIdSet.add(clid);
+			}
 		}
 
-		const [entityTags, sessionLinks, driveFiles, owners] = await Promise.all([
+		const [entityTags, sessionLinks, driveFiles, owners, charClips] = await Promise.all([
 			this.entityTagRepo.find({ where: { entityType: 'character', entityId: In(charIds) } }),
 			this.sessionCharacterRepo.find({ where: { characterId: In(charIds) } }),
 			fileIdSet.size > 0 ? this.db.getRepository(MiDriveFile).findBy({ id: In([...fileIdSet]) }) : Promise.resolve([]),
@@ -1422,7 +1463,14 @@ export class MoonArchiveService {
 				where: { id: In(ownerIds) },
 				select: { id: true, username: true, name: true },
 			}) : Promise.resolve([]),
+			charClipIdSet.size > 0 ? this.db.getRepository(MiClip).findBy({ id: In([...charClipIdSet]) }) : Promise.resolve([]),
 		]);
+		const charClipMap = new Map<string, MoonPackedClipSummary>(charClips.map(cl => [cl.id, {
+			id: cl.id,
+			name: cl.name,
+			isPublic: cl.isPublic,
+			description: cl.description,
+		}]));
 
 		const tagIds = [...new Set(entityTags.map(et => et.tagId))];
 		const linkedSessionIds = [...new Set(sessionLinks.map(sl => sl.sessionId))];
@@ -1514,6 +1562,10 @@ export class MoonArchiveService {
 				backgroundFile: c.backgroundFileId ? (fileMap.get(c.backgroundFileId) ?? null) : null,
 				detailFileIds: detailFiles.map(f => f.id),
 				detailFiles,
+				clipIds: isOwner ? (c.clipIds ?? []) : [],
+				clips: (c.clipIds ?? [])
+					.map(cid => charClipMap.get(cid))
+					.filter((cl): cl is MoonPackedClipSummary => cl != null && (isOwner || cl.isPublic)),
 				memo: isOwner ? c.memo : null,
 				tags: tagsByChar.get(c.id) ?? [],
 				sessionCount: sessionCountByChar.get(c.id) ?? 0,
@@ -1708,6 +1760,7 @@ export class MoonArchiveService {
 		profileFileIds?: string[];
 		backgroundFileId?: string | null;
 		detailFileIds?: string[];
+		clipIds?: string[];
 		memo?: string | null;
 		tagIds?: string[];
 	}): Promise<MoonPackedCharacter> {
@@ -1719,12 +1772,13 @@ export class MoonArchiveService {
 			this.fail('CHARACTER_LIMIT_EXCEEDED', 'Character limit exceeded.', '4e20581d-92be-4136-b6de-56fc04d03b02');
 		}
 
-		const [avatarFileId, iconFileId, profileFileIds, backgroundFileId, detailFileIds, tagIds] = await Promise.all([
+		const [avatarFileId, iconFileId, profileFileIds, backgroundFileId, detailFileIds, clipIds, tagIds] = await Promise.all([
 			this.assertOwnedDriveFile(me.id, input.avatarFileId),
 			this.assertOwnedDriveFile(me.id, input.iconFileId),
 			this.assertOwnedDriveFileIds(me.id, input.profileFileIds, MOON_ARCHIVE_LIMITS.maxExtraProfileImagesPerCharacter),
 			this.assertOwnedDriveFile(me.id, input.backgroundFileId),
 			this.assertOwnedDriveFileIds(me.id, input.detailFileIds, MOON_ARCHIVE_LIMITS.maxDetailImagesPerCharacter),
+			this.assertOwnedClipIds(me.id, input.clipIds, 5),
 			this.assertOwnedTagIds(me.id, input.tagIds),
 		]);
 
@@ -1764,6 +1818,7 @@ export class MoonArchiveService {
 			profileFileIds,
 			backgroundFileId,
 			detailFileIds,
+			clipIds,
 			memo: input.memo?.trim().slice(0, 20000) || null,
 			createdAt: now,
 			updatedAt: now,
@@ -1814,6 +1869,7 @@ export class MoonArchiveService {
 		profileFileIds?: string[];
 		backgroundFileId?: string | null;
 		detailFileIds?: string[];
+		clipIds?: string[];
 		memo?: string | null;
 		tagIds?: string[];
 	}): Promise<MoonPackedCharacter> {
@@ -1872,6 +1928,9 @@ export class MoonArchiveService {
 		if (input.detailFileIds !== undefined) {
 			ch.detailFileIds = await this.assertOwnedDriveFileIds(me.id, input.detailFileIds, MOON_ARCHIVE_LIMITS.maxDetailImagesPerCharacter);
 		}
+		if (input.clipIds !== undefined) {
+			ch.clipIds = await this.assertOwnedClipIds(me.id, input.clipIds, 5);
+		}
 		if (input.memo !== undefined) ch.memo = input.memo?.trim().slice(0, 20000) || null;
 
 		const tagIds = input.tagIds !== undefined ? await this.assertOwnedTagIds(me.id, input.tagIds) : undefined;
@@ -1899,6 +1958,7 @@ export class MoonArchiveService {
 		if (!ch) this.fail('NO_SUCH_CHARACTER', 'No such character.', '65d2f1dc-b07d-4e92-8872-0c54d4029a31');
 		await this.db.transaction(async manager => {
 			await manager.delete(MoonEntityTag, { entityType: 'character', entityId: characterId });
+			await manager.delete(MoonCushionLink, { targetType: 'character', targetId: characterId });
 			await manager.delete(MoonCharacter, { id: characterId, userId: me.id });
 		});
 	}

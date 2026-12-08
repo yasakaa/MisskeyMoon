@@ -62,6 +62,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<MkA :to="props.username ? `/@${props.username}/archive-tags` : '/moon/tags'" class="_link" :class="$style.navChip">
 						<i class="ti ti-hash"></i> {{ i18n.ts._moonArchive.openTagHub }}
 					</MkA>
+					<MkA :to="props.username ? `/@${props.username}/cushions` : '/moon/cushions'" class="_link" :class="$style.navChip">
+						<i class="ti ti-shield-lock"></i> {{ i18n.ts._moonArchive.cushionsTitle }}
+					</MkA>
 					<MkButton v-if="isOwnArchive && $i" inline @click="copyPublicCharactersUrl">
 						<i class="ti ti-link"></i> {{ i18n.ts._moonArchive.copyPublicCharactersUrl }}
 					</MkButton>

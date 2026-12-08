@@ -40,6 +40,8 @@ import { MoonTag } from '@/models/moon-archive/MoonTag.js';
 import { MoonEntityTag } from '@/models/moon-archive/MoonEntityTag.js';
 import { MoonCharacter } from '@/models/moon-archive/MoonCharacter.js';
 import { MoonSessionCharacter } from '@/models/moon-archive/MoonSessionCharacter.js';
+import { MoonCushion } from '@/models/moon-archive/MoonCushion.js';
+import { MoonCushionLink } from '@/models/moon-archive/MoonCushionLink.js';
 import { MiFollowing } from '@/models/Following.js';
 import { MiFollowRequest } from '@/models/FollowRequest.js';
 import { MiGalleryLike } from '@/models/GalleryLike.js';
@@ -233,6 +235,8 @@ export const entities = [
 	MoonEntityTag,
 	MoonCharacter,
 	MoonSessionCharacter,
+	MoonCushion,
+	MoonCushionLink,
 	MiHashtag,
 	MiSwSubscription,
 	MiSystemAccount,

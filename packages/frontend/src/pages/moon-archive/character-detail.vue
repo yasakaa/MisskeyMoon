@@ -201,6 +201,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<p :class="$style.memoText">{{ character.memo }}</p>
 				</MkFolder>
 
+				<div v-if="character.clips && character.clips.length > 0" :class="$style.section">
+					<div :class="$style.sectionTitle">{{ i18n.ts._moonArchive.relatedClipLabel }}</div>
+					<div :class="$style.links">
+						<MkA v-for="cl in character.clips" :key="cl.id" :to="`/clips/${cl.id}`" class="_link">
+							<i class="ti ti-paperclip"></i> {{ cl.name }}
+							<span v-if="!cl.isPublic" style="opacity: 0.7;">({{ i18n.ts._moonArchive.visibilityPrivate }})</span>
+						</MkA>
+					</div>
+				</div>
+
 				<div v-if="character.externalUrls.length > 0" :class="$style.links">
 					<a v-for="(u, i) in character.externalUrls" :key="i" :href="u.url" target="_blank" rel="noopener noreferrer" class="_link">
 						<i class="ti ti-external-link"></i> {{ u.label || u.url }}
@@ -262,6 +272,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</table>
 				</div>
 			</section>
+
+			<!-- Linked Cushion Memos (max 20) -->
+			<MoonLinkedCushionsBox targetType="character" :targetId="character.id" :isOwner="isOwner"/>
 		</div>
 	</div>
 	<MoonImageLightbox v-model:open="lightboxOpen" :images="lightboxImages" :initialIndex="lightboxIndex"/>
@@ -280,6 +293,7 @@ import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
 import MoonRichText from './MoonRichText.vue';
 import MoonImageLightbox from './MoonImageLightbox.vue';
+import MoonLinkedCushionsBox from './MoonLinkedCushionsBox.vue';
 import { formatMoonArcanaLabel, formatMoonBirthday, formatMoonSessionDateRange, getWesternZodiac } from './types.js';
 import type {
 	MoonArchiveVisibility,
