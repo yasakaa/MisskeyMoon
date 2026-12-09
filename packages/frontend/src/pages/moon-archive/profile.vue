@@ -16,6 +16,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</MkButton>
 			</template>
 		</MoonArchiveNav>
+		<MoonGuideBanner v-if="isOwner" page="profile"/>
 
 		<div v-if="loading" class="_panel" :class="$style.empty">{{ i18n.ts.loading }}</div>
 		<div v-else-if="!profile" class="_panel" :class="$style.empty">
@@ -382,6 +383,7 @@ import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
 import MoonArchiveNav from './MoonArchiveNav.vue';
+import MoonGuideBanner from './MoonGuideBanner.vue';
 import MoonRichText from './MoonRichText.vue';
 import { formatMoonSessionDateRange, getCharacterIconUrl } from './types.js';
 import type {

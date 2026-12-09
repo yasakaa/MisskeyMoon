@@ -13,6 +13,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</MkButton>
 			</template>
 		</MoonArchiveNav>
+		<MoonGuideBanner v-if="isOwnArchive" page="sessions"/>
 		<div v-if="tab === 'sessions'" class="_gaps">
 			<div :class="$style.viewBar">
 				<div :class="$style.viewSwitch">
@@ -544,6 +545,7 @@ import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
 import { useMkSelect } from '@/composables/use-mkselect.js';
 import MoonArchiveNav from './MoonArchiveNav.vue';
+import MoonGuideBanner from './MoonGuideBanner.vue';
 import MoonRichText from './MoonRichText.vue';
 import {
 	DEFAULT_MOON_REPORT_TEMPLATE,

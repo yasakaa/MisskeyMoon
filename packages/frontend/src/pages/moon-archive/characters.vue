@@ -17,6 +17,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</MkButton>
 				</template>
 			</MoonArchiveNav>
+			<MoonGuideBanner v-if="isOwnArchive" page="characters"/>
 			<div :class="$style.viewBar">
 				<div :class="$style.viewSwitch">
 					<button
@@ -296,6 +297,7 @@ import { definePage } from '@/page.js';
 import { useMkSelect } from '@/composables/use-mkselect.js';
 import CharacterBoardView from './CharacterBoardView.vue';
 import MoonArchiveNav from './MoonArchiveNav.vue';
+import MoonGuideBanner from './MoonGuideBanner.vue';
 import {
 	formatMoonArcanaLabel,
 	formatMoonBirthday,

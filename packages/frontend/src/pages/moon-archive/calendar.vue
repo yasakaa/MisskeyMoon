@@ -14,6 +14,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</MkButton>
 			</template>
 		</MoonArchiveNav>
+		<MoonGuideBanner v-if="isOwnArchive" page="calendar"/>
 
 		<!-- Calendar visibility toggle checkboxes (shared by Month & Upcoming) -->
 		<div v-if="(tab === 'month' || tab === 'upcoming') && calendars.length > 0" class="_panel" :class="$style.calToggleBar">
@@ -406,6 +407,7 @@ import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
 import { useMkSelect } from '@/composables/use-mkselect.js';
 import MoonArchiveNav from './MoonArchiveNav.vue';
+import MoonGuideBanner from './MoonGuideBanner.vue';
 import { buildGoogleCalendarSubscribeUrl, buildGoogleCalendarUrl, fediUserProfilePath, formatMoonScheduleRange, isHttpUrl } from './types.js';
 import type {
 	MoonArchiveVisibility,

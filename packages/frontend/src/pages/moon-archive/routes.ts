@@ -63,5 +63,8 @@ export function createMoonArchiveRoutes(page: PageLoader) {
 	}, {
 		path: '/moon/cushions',
 		component: page(() => import('@/pages/moon-archive/cushions.vue')),
+	}, {
+		path: '/moon/guide',
+		component: page(() => import('@/pages/moon-archive/guide.vue')),
 	}] as const satisfies RouteDef[];
 }

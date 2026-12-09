@@ -8,6 +8,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<div class="_spacer" style="--MI_SPACER-w: 1120px;">
 		<div class="_gaps_m">
 			<MoonArchiveNav active="tags" :username="props.username"/>
+			<MoonGuideBanner v-if="!props.username" page="tags"/>
 			<div :class="$style.hint">{{ i18n.ts._moonArchive.tagHubHint }}</div>
 
 			<div v-if="tags.length === 0" class="_panel" :class="$style.empty">
@@ -102,6 +103,7 @@ import { misskeyApi } from '@/utility/misskey-api.js';
 import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
 import MoonArchiveNav from './MoonArchiveNav.vue';
+import MoonGuideBanner from './MoonGuideBanner.vue';
 import { formatMoonSessionDateRange, getCharacterIconUrl } from './types.js';
 import type { MoonPackedTag, MoonTagHubResult } from './types.js';
 

@@ -28,7 +28,7 @@ import { computed } from 'vue';
 import { i18n } from '@/i18n.js';
 
 const props = defineProps<{
-	active: 'profile' | 'calendar' | 'sessions' | 'characters' | 'cushions' | 'tags' | 'chart';
+	active: 'profile' | 'calendar' | 'sessions' | 'characters' | 'cushions' | 'tags' | 'chart' | 'guide';
 	username?: string;
 }>();
 
@@ -70,6 +70,12 @@ const navItems = computed(() => {
 			to: props.username ? `/@${props.username}/archive-tags` : '/moon/tags',
 			icon: 'ti ti-hash',
 			label: i18n.ts._moonArchive.openTagHub,
+		},
+		{
+			key: 'guide' as const,
+			to: '/moon/guide',
+			icon: 'ti ti-help-circle',
+			label: i18n.ts._moonArchive.guideNavLabel,
 		},
 	];
 });

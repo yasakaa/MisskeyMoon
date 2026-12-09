@@ -13,6 +13,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</MkButton>
 			</template>
 		</MoonArchiveNav>
+		<MoonGuideBanner v-if="isOwnArchive" page="cushions"/>
 
 		<div :class="$style.filters">
 			<MkInput v-model="searchQuery" type="search" :debounce="true" style="flex: 1; min-width: 200px;">
@@ -120,6 +121,7 @@ import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
 import { useMkSelect } from '@/composables/use-mkselect.js';
 import MoonArchiveNav from './MoonArchiveNav.vue';
+import MoonGuideBanner from './MoonGuideBanner.vue';
 import { buildCushionNoteShareText } from './types.js';
 import type {
 	MoonCushionAccessMode,

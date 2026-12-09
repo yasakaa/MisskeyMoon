@@ -16173,5 +16173,128 @@ export interface Locale extends ILocale {
          * 卓アーカイブ
          */
         "profileSnsWidgetLinks": string;
+        /**
+         * 使い方ガイド
+         */
+        "guideTitle": string;
+        /**
+         * 使い方
+         */
+        "guideNavLabel": string;
+        /**
+         * このページの使い方を見る
+         */
+        "guidePageToggle": string;
+        /**
+         * 詳しいガイドへ
+         */
+        "guideOpenFullLink": string;
+        /**
+         * 卓アーカイブ・カレンダーでできること
+         */
+        "guideIntroTitle": string;
+        /**
+         * TRPGの予定管理・通過記録・PC図鑑・ネタバレ保護メモ・卓用プロフィールをまとめて管理できる機能です。各データは「全体公開 / ローカル限定 / 非公開」を個別に選べ、参加者にFediverseアカウントを紐づけても通知やメンションは一切飛びません。
+         */
+        "guideIntroBody": string;
+        /**
+         * ・自分の卓用ホームページを作成できます（/@ユーザー名/profile で外部共有可能）。
+         * ・編集画面の「TRPG標準テンプレートを追加」を使うと、定番の折りたたみセクションをすぐ作れます。
+         * ・公開カレンダー・PC一覧・通過済みシナリオ・クッションメモと自動連動し、SNSプロフィール側の予定ウィジェット表示もON/OFFできます。
+         */
+        "guideQuickProfile": string;
+        /**
+         * ・TRPG卓の複数日程だけでなく、日常の一般予定・繰り返し予定もまとめて管理できます。
+         * ・カレンダーごとに「全体公開 / ローカル限定 / 非公開」を分けられます（最大2件）。
+         * ・「設定・連携」タブから iCalendar（.ics）URLを取得すると、GoogleカレンダーやAppleカレンダーに購読表示できます。
+         */
+        "guideQuickCalendar": string;
+        /**
+         * ・通過済み・進行中・予定中のシナリオを記録し、日程・参加者・使用PC・部屋スクショ・関連クッションメモをまとめられます。
+         * ・定型文テンプレートを使うと、通過報告ノートをワンクリックで作成してクリップへ自動追加できます。
+         * ・参加者にFediverseアカウントを紐づけても通知・メンションは飛びません。
+         */
+        "guideQuickSessions": string;
+        /**
+         * ・立ち絵・複数プロフィール画像・丸トリミングアイコン・アライメント＆タロット・誕生日・関連クリップを登録できます。
+         * ・右上の「配置チャート」から、PCをアライメント図や相関図テンプレートに並べて画像として書き出せます。
+         * ・誕生日を登録したPCはカレンダー上にも自動で表示されます。
+         */
+        "guideQuickCharacters": string;
+        /**
+         * ・ネタバレ感想や秘匿語りを「だれでも（ワンクッション）」「パスワード（合言葉）」「自分のみ」で保護して投稿できます。
+         * ・本文は「内容を表示する」または合言葉で解錠するまで外からは1文字も見えません（画像・動画も未解錠時はサーバーから送信されません）。
+         * ・ワンクッション注意書き内で ||伏せたい文字|| を使うと、開くまで ○○○ に伏せられます。添付した画像・動画は本文の好きな位置に差し込めます。
+         */
+        "guideQuickCushions": string;
+        /**
+         * ・卓記録とキャラクター図鑑に付けた共通タグから、関連するシナリオやPCを横断検索できます。
+         * ・公開一覧では閲覧者がアクセスできる公開範囲の項目だけが表示されます。
+         */
+        "guideQuickTags": string;
+        /**
+         * 公開範囲とプライバシー早見表
+         */
+        "guidePrivacyTitle": string;
+        /**
+         * 公開範囲 / モード
+         */
+        "guidePrivacyColLevel": string;
+        /**
+         * 未ログイン・他鯖
+         */
+        "guidePrivacyColGuest": string;
+        /**
+         * 同サーバーの他者
+         */
+        "guidePrivacyColLocal": string;
+        /**
+         * 作成者本人
+         */
+        "guidePrivacyColOwner": string;
+        /**
+         * 全体公開（URL共有可）
+         */
+        "guidePrivacyPublic": string;
+        /**
+         * ローカルログイン限定
+         */
+        "guidePrivacyLocal": string;
+        /**
+         * 非公開（自分のみ）
+         */
+        "guidePrivacyPrivate": string;
+        /**
+         * クッション：だれでも
+         */
+        "guidePrivacyCushionPublic": string;
+        /**
+         * クッション：合言葉
+         */
+        "guidePrivacyCushionPassword": string;
+        /**
+         * 閲覧可
+         */
+        "guidePrivacyAllow": string;
+        /**
+         * 非表示
+         */
+        "guidePrivacyDeny": string;
+        /**
+         * 開封後に閲覧可
+         */
+        "guidePrivacyOneCushion": string;
+        /**
+         * 合言葉一致で閲覧可
+         */
+        "guidePrivacyPasswordOnly": string;
+        /**
+         * ※カレンダー内の予定は「予定の公開範囲」と「所属カレンダーの公開範囲」のうち、より厳しい方が適用されます。非公開カレンダーに入れた予定は他者には一切表示されません。
+         */
+        "guidePrivacyNote": string;
+        /**
+         * このページを開く
+         */
+        "guideOpenPageBtn": string;
     };
 }
