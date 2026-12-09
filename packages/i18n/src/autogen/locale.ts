@@ -15952,5 +15952,218 @@ export interface Locale extends ILocale {
          * 上限 (20/20)
          */
         "cushionLimitReachedBadge": string;
+        /**
+         * 卓プロフィール
+         */
+        "profileTitle": string;
+        /**
+         * 卓プロフィールを編集
+         */
+        "profileEditTitle": string;
+        /**
+         * 卓プロフィールが見つからないか、閲覧権限がありません。
+         */
+        "profileNotFound": string;
+        /**
+         * まだ卓プロフィールが設定されていません
+         */
+        "profileSetupEmptyTitle": string;
+        /**
+         * 自己紹介・プレイスタイル・所持ルルブなどを自由に書いて、公開カレンダーやPC一覧・通過済みシナリオとまとめたホームページを作成できます。
+         */
+        "profileSetupEmptyHint": string;
+        /**
+         * 卓プロフィールを作成する
+         */
+        "profileSetupBtn": string;
+        /**
+         * プロフィールURLをコピー
+         */
+        "profileCopyUrl": string;
+        /**
+         * SNSプロフィール
+         */
+        "profileGoToSns": string;
+        /**
+         * 基本情報・デザイン
+         */
+        "profileBasicSection": string;
+        /**
+         * ページタイトル（任意）
+         */
+        "profileDisplayTitleLabel": string;
+        /**
+         * 例: 夜坂 - 卓用Profile
+         */
+        "profileDisplayTitlePlaceholder": string;
+        /**
+         * ひとこと・主なシステム（任意）
+         */
+        "profileSubtitleLabel": string;
+        /**
+         * 例: CoC6 / エモクロア / シノビガミ（20↑）
+         */
+        "profileSubtitlePlaceholder": string;
+        /**
+         * アクセントカラー（任意）
+         */
+        "profileAccentColorLabel": string;
+        /**
+         * ヘッダー背景画像（任意）
+         */
+        "profileBannerLabel": string;
+        /**
+         * 未設定の場合はSNSプロフィールのバナー画像がそのまま使われます。
+         */
+        "profileBannerHint": string;
+        /**
+         * 画像をアップロード
+         */
+        "profileBannerUpload": string;
+        /**
+         * ドライブから選択
+         */
+        "profileBannerFromDrive": string;
+        /**
+         * SNSバナーに戻す
+         */
+        "profileBannerClear": string;
+        /**
+         * お知らせ・固定メモ（任意 / Markdown・MFM対応）
+         */
+        "profileNoticeLabel": string;
+        /**
+         * 例: ・当面の日程は下部のカレンダーで公開しています
+         * ・卓休止予定のお知らせなど
+         */
+        "profileNoticePlaceholder": string;
+        /**
+         * 自由セクション（折りたたみ対応・最大20件）
+         */
+        "profileSectionsTitle": string;
+        /**
+         * Notionのトグルのように、見出しごとに開閉できる自由記入欄を作れます。「半幅（2列）」を選ぶとPC画面で2つ横に並びます。
+         */
+        "profileSectionsHint": string;
+        /**
+         * セクションを追加
+         */
+        "profileAddSectionBtn": string;
+        /**
+         * TRPG標準テンプレートを追加
+         */
+        "profileApplyTemplateBtn": string;
+        /**
+         * 定番の卓プロフィールセクション（About / プレイスタイル / 好きなもの・地雷 / GM・KPスタンス / 所持ルルブ）を追加しますか？
+         */
+        "profileApplyTemplateConfirm": string;
+        /**
+         * セクション見出し（例: About / PlayStyle / 好きなもの）
+         */
+        "profileSectionTitlePlaceholder": string;
+        /**
+         * 本文を入力（Markdown / 箇条書き / リンク / MFM対応）
+         */
+        "profileSectionBodyPlaceholder": string;
+        /**
+         * 全幅
+         */
+        "profileSectionLayoutFull": string;
+        /**
+         * 半幅（2列）
+         */
+        "profileSectionLayoutHalf": string;
+        /**
+         * 最初から開く
+         */
+        "profileSectionDefaultOpen": string;
+        /**
+         * 外部リンク（任意・最大12件）
+         */
+        "profileLinksSection": string;
+        /**
+         * X(Twitter)・Booth・Notion・外部キャラクターシート置き場などを追加できます。
+         */
+        "profileLinksHint": string;
+        /**
+         * 表示するウィジェット・連携設定
+         */
+        "profileModulesSection": string;
+        /**
+         * SNSプロフィールへのリンクを表示する
+         */
+        "profileShowSnsLink": string;
+        /**
+         * 公開カレンダーを表示する
+         */
+        "profileShowCalendar": string;
+        /**
+         * PC・キャラクター一覧を表示する
+         */
+        "profileShowCharacters": string;
+        /**
+         * 通過済みシナリオ一覧を表示する
+         */
+        "profileShowSessions": string;
+        /**
+         * 予定・進行中シナリオ一覧を表示する
+         */
+        "profileShowPlannedSessions": string;
+        /**
+         * クッションメモ一覧を表示する
+         */
+        "profileShowCushions": string;
+        /**
+         * SNSプロフィール側に予定＆卓アーカイブウィジェットを表示する
+         */
+        "profileShowSnsWidget": string;
+        /**
+         * PC・キャラクター一覧
+         */
+        "profileSectionCharacters": string;
+        /**
+         * 公開スケジュール
+         */
+        "profileSectionSchedule": string;
+        /**
+         * 通過済みシナリオ
+         */
+        "profileSectionDoneScenarios": string;
+        /**
+         * 予定・進行中シナリオ
+         */
+        "profileSectionPlannedScenarios": string;
+        /**
+         * クッションメモ
+         */
+        "profileSectionCushions": string;
+        /**
+         * すべて見る
+         */
+        "profileViewAllBtn": string;
+        /**
+         * フルカレンダーを開く
+         */
+        "profileOpenFullCalendarBtn": string;
+        /**
+         * この月の公開予定はありません。
+         */
+        "profileNoEventsThisMonth": string;
+        /**
+         * 直近の公開予定はありません。
+         */
+        "profileNoUpcomingSchedules": string;
+        /**
+         * 卓プロフィール・予定
+         */
+        "profileSnsWidgetTitle": string;
+        /**
+         * 直近の予定
+         */
+        "profileSnsWidgetUpcoming": string;
+        /**
+         * 卓アーカイブ
+         */
+        "profileSnsWidgetLinks": string;
     };
 }

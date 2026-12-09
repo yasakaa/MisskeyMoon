@@ -8,9 +8,11 @@ import { HtmlTemplateService } from '@/server/web/HtmlTemplateService.js';
 import { MoonSessionPage } from '@/server/web/views/moon-session.js';
 import { MoonCharacterPage } from '@/server/web/views/moon-character.js';
 import { MoonCushionPage } from '@/server/web/views/moon-cushion.js';
+import { MoonProfilePage } from '@/server/web/views/moon-profile.js';
 import type { MoonArchiveService } from './MoonArchiveService.js';
 import type { MoonCushionService } from './MoonCushionService.js';
 import type { MoonCalendarExportService } from './MoonCalendarExportService.js';
+import type { MoonProfileService } from './MoonProfileService.js';
 
 export function registerMoonArchiveWebRoutes(
 	fastify: FastifyInstance,
@@ -20,6 +22,7 @@ export function registerMoonArchiveWebRoutes(
 		moonArchiveService?: MoonArchiveService;
 		moonCushionService?: MoonCushionService;
 		moonCalendarExportService?: MoonCalendarExportService;
+		moonProfileService?: MoonProfileService;
 	},
 ): void {
 	const {
@@ -28,6 +31,7 @@ export function registerMoonArchiveWebRoutes(
 		moonArchiveService,
 		moonCushionService,
 		moonCalendarExportService,
+		moonProfileService,
 	} = deps;
 
 	// MoonArchive public session detail (OGP only for public visibility)
@@ -83,6 +87,26 @@ export function registerMoonArchiveWebRoutes(
 			}
 			return await HtmlTemplateService.replyHtml(reply, MoonCushionPage({
 				cushion,
+				...(await htmlTemplateService.getCommonData()),
+			}));
+		} else {
+			return await renderBase(reply);
+		}
+	});
+
+	// MoonArchive public TRPG Profile OGP (param name `:user` matches ClientServerService `/@:user/:sub?`)
+	fastify.get<{ Params: { user: string; } }>('/@:user/profile', async (request, reply) => {
+		const moonProfile = moonProfileService
+			? await moonProfileService.getPublicProfileOgpData(request.params.user)
+			: null;
+
+		if (moonProfile) {
+			reply.header('Cache-Control', 'public, max-age=15');
+			if (moonProfile.profile?.preventAiLearning) {
+				reply.header('X-Robots-Tag', 'noimageai, noai');
+			}
+			return await HtmlTemplateService.replyHtml(reply, MoonProfilePage({
+				moonProfile,
 				...(await htmlTemplateService.getCommonData()),
 			}));
 		} else {

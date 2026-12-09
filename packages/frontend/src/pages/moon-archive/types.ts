@@ -1007,3 +1007,65 @@ export function saveProfileFieldKeys(keys: string[]): void {
 	}
 }
 
+export type MoonProfileSectionLayout = 'full' | 'half';
+
+export type MoonProfileSection = {
+	id: string;
+	title: string;
+	body: string;
+	defaultOpen: boolean;
+	layout: MoonProfileSectionLayout;
+};
+
+export type MoonProfileUpcomingItem = {
+	scheduleId: string;
+	sessionId: string;
+	scenarioTitle: string;
+	system: string;
+	entryType: 'memo' | 'trpg';
+	label: string | null;
+	startAt: string;
+	endAt: string | null;
+	allDay: boolean;
+	calendarColor: string | null;
+};
+
+export type MoonProfileCounts = {
+	doneSessions: number;
+	plannedSessions: number;
+	characters: number;
+	cushions: number;
+};
+
+export type MoonPackedProfile = {
+	userId: string;
+	exists: boolean;
+	profileAccessible: boolean;
+	owner: {
+		id: string;
+		username: string;
+		name: string | null;
+		avatarUrl: string | null;
+		bannerUrl: string | null;
+	};
+	visibility: MoonArchiveVisibility;
+	displayTitle: string | null;
+	subtitle: string | null;
+	noticeText: string | null;
+	bannerFileId: string | null;
+	bannerUrl: string | null;
+	accentColor: string | null;
+	externalLinks: MoonExternalUrl[];
+	sections: MoonProfileSection[];
+	showSnsLink: boolean;
+	showCalendar: boolean;
+	showCharacters: boolean;
+	showSessions: boolean;
+	showPlannedSessions: boolean;
+	showCushions: boolean;
+	showSnsProfileWidget: boolean;
+	updatedAt: string | null;
+	upcomingSchedules?: MoonProfileUpcomingItem[];
+	counts?: MoonProfileCounts;
+};
+

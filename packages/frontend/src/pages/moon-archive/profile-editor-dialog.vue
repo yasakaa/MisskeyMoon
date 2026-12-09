@@ -1,0 +1,634 @@
+<!--
+SPDX-FileCopyrightText: MisskeyMoon contributors
+SPDX-License-Identifier: AGPL-3.0-only
+-->
+
+<template>
+<MkWindow
+	ref="windowEl"
+	:initialWidth="820"
+	:initialHeight="840"
+	:canResize="true"
+	@close="windowEl?.close()"
+	@closed="emit('closed')"
+>
+	<template #header>{{ i18n.ts._moonArchive.profileEditTitle }}</template>
+
+	<div :class="$style.root">
+		<div :class="$style.body" class="_gaps_m">
+			<!-- Basic Info & Theme -->
+			<div class="_panel" :class="$style.box">
+				<div :class="$style.boxTitle">{{ i18n.ts._moonArchive.profileBasicSection }}</div>
+				<div :class="$style.grid2">
+					<MkSelect v-model="visibility" :items="visibilityDef">
+						<template #label>{{ i18n.ts._moonArchive.visibility }}</template>
+					</MkSelect>
+					<MkInput v-model="displayTitle" :maxlength="128" :placeholder="i18n.ts._moonArchive.profileDisplayTitlePlaceholder">
+						<template #label>{{ i18n.ts._moonArchive.profileDisplayTitleLabel }}</template>
+					</MkInput>
+				</div>
+				<div :class="$style.grid2">
+					<MkInput v-model="subtitle" :maxlength="256" :placeholder="i18n.ts._moonArchive.profileSubtitlePlaceholder">
+						<template #label>{{ i18n.ts._moonArchive.profileSubtitleLabel }}</template>
+					</MkInput>
+					<div :class="$style.colorField">
+						<span :class="$style.fieldLabel">{{ i18n.ts._moonArchive.profileAccentColorLabel }}</span>
+						<div :class="$style.colorRow">
+							<input v-model="colorPickerVal" type="color" :class="$style.colorInput" @input="accentColor = colorPickerVal"/>
+							<MkInput v-model="accentColor" placeholder="#8b5cf6" style="flex: 1;"/>
+							<MkButton v-if="accentColor" inline @click="accentColor = ''">
+								<i class="ti ti-x"></i>
+							</MkButton>
+						</div>
+					</div>
+				</div>
+
+				<!-- Custom Banner -->
+				<div class="_gaps_s">
+					<span :class="$style.fieldLabel">{{ i18n.ts._moonArchive.profileBannerLabel }}</span>
+					<div v-if="bannerPreviewUrl" :class="$style.bannerPreviewWrap">
+						<img :src="bannerPreviewUrl" alt="" :class="$style.bannerPreview"/>
+					</div>
+					<div class="_buttons">
+						<MkButton inline :disabled="uploadingBanner" @click="bannerInputEl?.click()">
+							<i class="ti ti-upload"></i> {{ uploadingBanner ? i18n.ts.loading : i18n.ts._moonArchive.profileBannerUpload }}
+						</MkButton>
+						<MkButton inline @click="pickBannerFromDrive">
+							<i class="ti ti-cloud"></i> {{ i18n.ts._moonArchive.profileBannerFromDrive }}
+						</MkButton>
+						<MkButton v-if="bannerFileId" inline @click="clearBanner">
+							<i class="ti ti-refresh"></i> {{ i18n.ts._moonArchive.profileBannerClear }}
+						</MkButton>
+					</div>
+					<input
+						ref="bannerInputEl"
+						type="file"
+						accept="image/png,image/jpeg,image/webp,image/avif,image/gif"
+						style="display: none;"
+						@change="onBannerFileInput"
+					/>
+					<div :class="$style.hint">{{ i18n.ts._moonArchive.profileBannerHint }}</div>
+				</div>
+
+				<!-- Pinned Notice -->
+				<div class="_gaps_s">
+					<div :class="$style.fieldHeaderRow">
+						<span :class="$style.fieldLabel">{{ i18n.ts._moonArchive.profileNoticeLabel }}</span>
+						<span :class="$style.charCount">{{ noticeText.length }} / 4000</span>
+					</div>
+					<MoonFormatToolbar @insert="snippet => insertNoticeSnippet(snippet)"/>
+					<textarea
+						ref="noticeTextareaEl"
+						v-model="noticeText"
+						maxlength="4000"
+						rows="3"
+						:placeholder="i18n.ts._moonArchive.profileNoticePlaceholder"
+						:class="$style.textarea"
+					></textarea>
+				</div>
+			</div>
+
+			<!-- Collapsible Free Sections -->
+			<div class="_panel" :class="$style.box">
+				<div :class="$style.fieldHeaderRow">
+					<span :class="$style.boxTitle">{{ i18n.ts._moonArchive.profileSectionsTitle }} ({{ sections.length }} / 20)</span>
+					<div class="_buttons">
+						<MkButton inline @click="applyTrpgTemplate">
+							<i class="ti ti-sparkles"></i> {{ i18n.ts._moonArchive.profileApplyTemplateBtn }}
+						</MkButton>
+						<MkButton inline primary :disabled="sections.length >= 20" @click="addSection">
+							<i class="ti ti-plus"></i> {{ i18n.ts._moonArchive.profileAddSectionBtn }}
+						</MkButton>
+					</div>
+				</div>
+				<div :class="$style.hint">{{ i18n.ts._moonArchive.profileSectionsHint }}</div>
+
+				<div v-if="sections.length > 0" class="_gaps_s">
+					<div v-for="(sec, idx) in sections" :key="sec.id" :class="$style.sectionCard">
+						<div :class="$style.sectionCardHead">
+							<MkInput
+								v-model="sec.title"
+								:maxlength="100"
+								:placeholder="i18n.ts._moonArchive.profileSectionTitlePlaceholder"
+								style="flex: 1; min-width: 180px;"
+							/>
+							<div :class="$style.sectionControls">
+								<button
+									type="button"
+									class="_button"
+									:class="[$style.miniToggle, sec.layout === 'half' ? $style.miniToggleActive : null]"
+									@click="sec.layout = sec.layout === 'half' ? 'full' : 'half'"
+								>
+									<i class="ti" :class="sec.layout === 'half' ? 'ti-columns-2' : 'ti-rectangle'"></i>
+									{{ sec.layout === 'half' ? i18n.ts._moonArchive.profileSectionLayoutHalf : i18n.ts._moonArchive.profileSectionLayoutFull }}
+								</button>
+								<button
+									type="button"
+									class="_button"
+									:class="[$style.miniToggle, sec.defaultOpen ? $style.miniToggleActive : null]"
+									@click="sec.defaultOpen = !sec.defaultOpen"
+								>
+									<i class="ti" :class="sec.defaultOpen ? 'ti-chevron-down' : 'ti-chevron-right'"></i>
+									{{ i18n.ts._moonArchive.profileSectionDefaultOpen }}
+								</button>
+								<MkButton inline :disabled="idx === 0" @click="moveSection(idx, -1)"><i class="ti ti-arrow-up"></i></MkButton>
+								<MkButton inline :disabled="idx === sections.length - 1" @click="moveSection(idx, 1)"><i class="ti ti-arrow-down"></i></MkButton>
+								<MkButton inline danger @click="removeSection(idx)"><i class="ti ti-trash"></i></MkButton>
+							</div>
+						</div>
+						<textarea
+							v-model="sec.body"
+							maxlength="10000"
+							rows="4"
+							:placeholder="i18n.ts._moonArchive.profileSectionBodyPlaceholder"
+							:class="$style.textarea"
+						></textarea>
+					</div>
+				</div>
+			</div>
+
+			<!-- External Links -->
+			<MkFolder :defaultOpen="externalLinks.length > 0">
+				<template #label><i class="ti ti-link"></i> {{ i18n.ts._moonArchive.profileLinksSection }} ({{ externalLinks.length }} / 12)</template>
+				<div class="_gaps_s">
+					<div :class="$style.hint">{{ i18n.ts._moonArchive.profileLinksHint }}</div>
+					<div v-for="(lnk, idx) in externalLinks" :key="idx" :class="$style.linkRow">
+						<MkInput v-model="lnk.label" :maxlength="64" placeholder="X / Notion / Booth" style="flex: 0.8; min-width: 120px;"/>
+						<MkInput v-model="lnk.url" :maxlength="512" placeholder="https://..." style="flex: 1.5; min-width: 180px;"/>
+						<MkButton inline danger @click="externalLinks.splice(idx, 1)"><i class="ti ti-trash"></i></MkButton>
+					</div>
+					<div>
+						<MkButton inline :disabled="externalLinks.length >= 12" @click="externalLinks.push({ label: '', url: '' })">
+							<i class="ti ti-plus"></i> {{ i18n.ts.add }}
+						</MkButton>
+					</div>
+				</div>
+			</MkFolder>
+
+			<!-- Display Modules & SNS Integration -->
+			<div class="_panel" :class="$style.box">
+				<div :class="$style.boxTitle">{{ i18n.ts._moonArchive.profileModulesSection }}</div>
+				<div :class="$style.switchGrid">
+					<MkSwitch v-model="showSnsLink">{{ i18n.ts._moonArchive.profileShowSnsLink }}</MkSwitch>
+					<MkSwitch v-model="showCalendar">{{ i18n.ts._moonArchive.profileShowCalendar }}</MkSwitch>
+					<MkSwitch v-model="showCharacters">{{ i18n.ts._moonArchive.profileShowCharacters }}</MkSwitch>
+					<MkSwitch v-model="showSessions">{{ i18n.ts._moonArchive.profileShowSessions }}</MkSwitch>
+					<MkSwitch v-model="showPlannedSessions">{{ i18n.ts._moonArchive.profileShowPlannedSessions }}</MkSwitch>
+					<MkSwitch v-model="showCushions">{{ i18n.ts._moonArchive.profileShowCushions }}</MkSwitch>
+					<MkSwitch v-model="showSnsProfileWidget">{{ i18n.ts._moonArchive.profileShowSnsWidget }}</MkSwitch>
+				</div>
+			</div>
+		</div>
+
+		<div :class="$style.footer">
+			<MkButton inline @click="windowEl?.close()">{{ i18n.ts.cancel }}</MkButton>
+			<MkButton primary rounded :disabled="saving" @click="save">
+				<i class="ti ti-check"></i> {{ saving ? i18n.ts.saving : i18n.ts.save }}
+			</MkButton>
+		</div>
+	</div>
+</MkWindow>
+</template>
+
+<script lang="ts" setup>
+// NOTE: Do NOT call `useCssModule()` in Misskey SFCs — `rollup-plugin-unwind-css-module-class-name`
+// strips `__cssModules` when `$style` is shadowed in `<script setup>`.
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
+import MkWindow from '@/components/MkWindow.vue';
+import MkButton from '@/components/MkButton.vue';
+import MkInput from '@/components/MkInput.vue';
+import MkSelect from '@/components/MkSelect.vue';
+import MkSwitch from '@/components/MkSwitch.vue';
+import MkFolder from '@/components/MkFolder.vue';
+import * as os from '@/os.js';
+import { misskeyApi } from '@/utility/misskey-api.js';
+import { chooseDriveFile } from '@/utility/drive.js';
+import { i18n } from '@/i18n.js';
+import { useMkSelect } from '@/composables/use-mkselect.js';
+import MoonFormatToolbar from './MoonFormatToolbar.vue';
+import { launchUploaderSafe } from './icon-cropper.js';
+import type {
+	MoonArchiveVisibility,
+	MoonExternalUrl,
+	MoonPackedProfile,
+	MoonProfileSection,
+} from './types.js';
+
+const props = defineProps<{
+	profile: MoonPackedProfile;
+}>();
+
+const emit = defineEmits<{
+	(ev: 'saved', profile: MoonPackedProfile): void;
+	(ev: 'closed'): void;
+}>();
+
+const windowEl = useTemplateRef('windowEl');
+const bannerInputEl = useTemplateRef('bannerInputEl');
+const noticeTextareaEl = useTemplateRef('noticeTextareaEl');
+
+const saving = ref(false);
+const uploadingBanner = ref(false);
+
+const { model: visibility, def: visibilityDef } = useMkSelect({
+	items: [
+		{ label: i18n.ts._moonArchive.visibilityPublic, value: 'public' as MoonArchiveVisibility },
+		{ label: i18n.ts._moonArchive.visibilityLocal, value: 'local' as MoonArchiveVisibility },
+		{ label: i18n.ts._moonArchive.visibilityPrivate, value: 'private' as MoonArchiveVisibility },
+	],
+	initialValue: props.profile.visibility,
+});
+
+const displayTitle = ref(props.profile.displayTitle ?? '');
+const subtitle = ref(props.profile.subtitle ?? '');
+const accentColor = ref(props.profile.accentColor ?? '');
+const colorPickerVal = ref(/^#[0-9a-fA-F]{6}$/.test(props.profile.accentColor ?? '') ? (props.profile.accentColor ?? '#8b5cf6') : '#8b5cf6');
+const noticeText = ref(props.profile.noticeText ?? '');
+const bannerFileId = ref<string | null>(props.profile.bannerFileId);
+const customBannerUrl = ref<string | null>(props.profile.bannerFileId ? props.profile.bannerUrl : null);
+
+const bannerPreviewUrl = computed(() => customBannerUrl.value ?? props.profile.owner.bannerUrl);
+
+watch(accentColor, val => {
+	if (/^#[0-9a-fA-F]{6}$/.test(val.trim())) {
+		colorPickerVal.value = val.trim();
+	}
+});
+
+let secCounter = props.profile.sections.length + 1;
+const sections = ref<MoonProfileSection[]>(
+	props.profile.sections.map(s => ({ ...s })),
+);
+const externalLinks = ref<MoonExternalUrl[]>(
+	props.profile.externalLinks.map(u => ({ ...u })),
+);
+
+const showSnsLink = ref(props.profile.showSnsLink);
+const showCalendar = ref(props.profile.showCalendar);
+const showCharacters = ref(props.profile.showCharacters);
+const showSessions = ref(props.profile.showSessions);
+const showPlannedSessions = ref(props.profile.showPlannedSessions);
+const showCushions = ref(props.profile.showCushions);
+const showSnsProfileWidget = ref(props.profile.showSnsProfileWidget);
+
+function insertNoticeSnippet(snippet: string) {
+	const el = noticeTextareaEl.value;
+	const start = el?.selectionStart ?? noticeText.value.length;
+	const end = el?.selectionEnd ?? start;
+	noticeText.value = `${noticeText.value.slice(0, start)}${snippet}${noticeText.value.slice(end)}`.slice(0, 4000);
+	const pos = Math.min(start + snippet.length, noticeText.value.length);
+	if (el) {
+		nextTick(() => {
+			el.focus();
+			el.setSelectionRange(pos, pos);
+		});
+	}
+}
+
+function addSection() {
+	if (sections.value.length >= 20) return;
+	sections.value.push({
+		id: `sec-${Date.now().toString(36)}-${secCounter++}`,
+		title: '',
+		body: '',
+		defaultOpen: true,
+		layout: 'full',
+	});
+}
+
+function removeSection(idx: number) {
+	sections.value.splice(idx, 1);
+}
+
+function moveSection(idx: number, delta: number) {
+	const target = idx + delta;
+	if (target < 0 || target >= sections.value.length) return;
+	const copy = [...sections.value];
+	const [item] = copy.splice(idx, 1);
+	copy.splice(target, 0, item);
+	sections.value = copy;
+}
+
+async function applyTrpgTemplate() {
+	if (sections.value.length > 0) {
+		const { canceled } = await os.confirm({
+			type: 'question',
+			text: i18n.ts._moonArchive.profileApplyTemplateConfirm,
+		});
+		if (canceled) return;
+	}
+	const templates: Omit<MoonProfileSection, 'id'>[] = [
+		{
+			title: 'About',
+			body: '- 名前：\n- 傾向・ひとこと：',
+			defaultOpen: true,
+			layout: 'full',
+		},
+		{
+			title: '時間帯・ツール',
+			body: '- 活動時間帯：平日夜 21:00〜24:00 / 土日祝 応相談\n- ツール：ココフォリア / Discord',
+			defaultOpen: true,
+			layout: 'half',
+		},
+		{
+			title: 'セッション形式',
+			body: '- ボイセ：○ / 半テキ：○ / 完テキ：△ / 置き卓：○\n- PL・GM比率：',
+			defaultOpen: true,
+			layout: 'half',
+		},
+		{
+			title: 'GM / KPをする場合（ハウスルール含）',
+			body: '- 採用ルール：\n- 補正・成長など：',
+			defaultOpen: false,
+			layout: 'full',
+		},
+		{
+			title: '好きなもの・傾向',
+			body: '- 好きな展開：\n- 好きなPC傾向：',
+			defaultOpen: true,
+			layout: 'half',
+		},
+		{
+			title: '気にするかもしれないこと・地雷',
+			body: '- 事前に教えてほしい要素：',
+			defaultOpen: false,
+			layout: 'half',
+		},
+		{
+			title: '所持ルルブ・サプリ',
+			body: '- CoC6版 / 7版 / 2010 / 2015\n- その他：',
+			defaultOpen: false,
+			layout: 'full',
+		},
+	];
+	for (const tpl of templates) {
+		if (sections.value.length >= 20) break;
+		sections.value.push({
+			id: `tpl-${Date.now().toString(36)}-${secCounter++}`,
+			...tpl,
+		});
+	}
+}
+
+async function onBannerFileInput(ev: Event) {
+	const input = ev.target as HTMLInputElement;
+	const file = input.files?.[0];
+	input.value = '';
+	if (!file) return;
+	uploadingBanner.value = true;
+	try {
+		const uploaded = await launchUploaderSafe([file], { multiple: false });
+		if (uploaded[0]) {
+			bannerFileId.value = uploaded[0].id;
+			customBannerUrl.value = uploaded[0].url;
+		}
+	} catch (err: any) {
+		if (err != null) {
+			await os.alert({ type: 'error', text: err?.message ?? String(err) });
+		}
+	} finally {
+		uploadingBanner.value = false;
+	}
+}
+
+async function pickBannerFromDrive() {
+	const files = await chooseDriveFile({ multiple: false });
+	const selected = files[0];
+	if (selected && selected.type.startsWith('image/')) {
+		bannerFileId.value = selected.id;
+		customBannerUrl.value = selected.url;
+	}
+}
+
+function clearBanner() {
+	bannerFileId.value = null;
+	customBannerUrl.value = null;
+}
+
+async function save() {
+	saving.value = true;
+	try {
+		const cleanedLinks = externalLinks.value
+			.map(l => ({ label: l.label.trim(), url: l.url.trim() }))
+			.filter(l => l.url.length > 0);
+		const cleanedSections = sections.value
+			.map(s => ({
+				id: s.id,
+				title: s.title.trim(),
+				body: s.body,
+				defaultOpen: s.defaultOpen,
+				layout: s.layout,
+			}))
+			.filter(s => s.title.length > 0 || s.body.trim().length > 0);
+
+		const saved = await (misskeyApi as any)('moon/archive/profile/update', {
+			visibility: visibility.value,
+			displayTitle: displayTitle.value.trim() || null,
+			subtitle: subtitle.value.trim() || null,
+			noticeText: noticeText.value.trim() || null,
+			bannerFileId: bannerFileId.value,
+			accentColor: accentColor.value.trim() || null,
+			externalLinks: cleanedLinks,
+			sections: cleanedSections,
+			showSnsLink: showSnsLink.value,
+			showCalendar: showCalendar.value,
+			showCharacters: showCharacters.value,
+			showSessions: showSessions.value,
+			showPlannedSessions: showPlannedSessions.value,
+			showCushions: showCushions.value,
+			showSnsProfileWidget: showSnsProfileWidget.value,
+		}) as MoonPackedProfile;
+
+		emit('saved', saved);
+		windowEl.value?.close();
+		os.success();
+	} catch (err: any) {
+		await os.alert({ type: 'error', text: err?.message ?? String(err) });
+	} finally {
+		saving.value = false;
+	}
+}
+</script>
+
+<style lang="scss" module>
+.root {
+	display: flex;
+	flex-direction: column;
+	min-height: 100%;
+}
+
+.body {
+	flex: 1;
+	padding: var(--MI-margin);
+}
+
+.box {
+	padding: var(--MI-margin);
+	border-radius: var(--MI-radius);
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+.boxTitle {
+	font-size: 0.94em;
+	font-weight: 700;
+}
+
+.grid2 {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+	gap: 10px;
+}
+
+.fieldHeaderRow {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.fieldLabel {
+	font-size: 0.85em;
+	font-weight: 700;
+	opacity: 0.85;
+}
+
+.charCount {
+	font-size: 0.78em;
+	opacity: 0.68;
+	font-variant-numeric: tabular-nums;
+}
+
+.hint {
+	font-size: 0.8em;
+	opacity: 0.72;
+	line-height: 1.45;
+}
+
+.colorField {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.colorRow {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.colorInput {
+	width: 38px;
+	height: 36px;
+	border: 1px solid var(--MI_THEME-divider);
+	border-radius: calc(var(--MI-radius) / 2);
+	background: transparent;
+	padding: 2px;
+	cursor: pointer;
+	flex-shrink: 0;
+}
+
+.bannerPreviewWrap {
+	border-radius: calc(var(--MI-radius) / 1.5);
+	overflow: hidden;
+	border: 1px solid var(--MI_THEME-divider);
+	max-height: 150px;
+	background: var(--MI_THEME-bg);
+}
+
+.bannerPreview {
+	width: 100%;
+	height: 150px;
+	object-fit: cover;
+	display: block;
+}
+
+.textarea {
+	width: 100%;
+	padding: 8px 12px;
+	border-radius: calc(var(--MI-radius) / 1.5);
+	border: 1px solid var(--MI_THEME-divider);
+	background: var(--MI_THEME-bg);
+	color: var(--MI_THEME-fg);
+	font: inherit;
+	font-size: 0.92em;
+	line-height: 1.6;
+	resize: vertical;
+	box-sizing: border-box;
+
+	&:focus {
+		outline: 2px solid var(--MI_THEME-accent);
+		outline-offset: -1px;
+	}
+}
+
+.sectionCard {
+	padding: 12px;
+	border-radius: calc(var(--MI-radius) / 1.5);
+	background: var(--MI_THEME-bg);
+	border: 1px solid var(--MI_THEME-divider);
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.sectionCardHead {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.sectionControls {
+	display: inline-flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+
+.miniToggle {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 4px 9px;
+	border-radius: 999px;
+	border: 1px solid var(--MI_THEME-divider);
+	background: var(--MI_THEME-panel);
+	color: var(--MI_THEME-fg);
+	font-size: 0.78em;
+	font-weight: 600;
+}
+
+.miniToggleActive {
+	background: var(--MI_THEME-accentedBg);
+	border-color: var(--MI_THEME-accent);
+	color: var(--MI_THEME-accent);
+}
+
+.linkRow {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.switchGrid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+	gap: 10px 16px;
+}
+
+.footer {
+	position: sticky;
+	bottom: 0;
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 10px;
+	padding: 12px var(--MI-margin);
+	background: var(--MI_THEME-panel);
+	border-top: 1px solid var(--MI_THEME-divider);
+}
+</style>

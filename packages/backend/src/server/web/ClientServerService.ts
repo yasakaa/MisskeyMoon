@@ -43,6 +43,7 @@ import { AnnouncementEntityService } from '@/core/entities/AnnouncementEntitySer
 import { MoonArchiveService } from '@/moon-archive/MoonArchiveService.js';
 import { MoonCushionService } from '@/moon-archive/MoonCushionService.js';
 import { MoonCalendarExportService } from '@/moon-archive/MoonCalendarExportService.js';
+import { MoonProfileService } from '@/moon-archive/MoonProfileService.js';
 import { registerMoonArchiveWebRoutes } from '@/moon-archive/register-moon-web-routes.js';
 import { FeedService } from './FeedService.js';
 import { UrlPreviewService } from './UrlPreviewService.js';
@@ -137,6 +138,8 @@ export class ClientServerService {
 		private moonCushionService?: MoonCushionService,
 		@Optional()
 		private moonCalendarExportService?: MoonCalendarExportService,
+		@Optional()
+		private moonProfileService?: MoonProfileService,
 	) {
 		//this.createServer = this.createServer.bind(this);
 		const backendRootdir = resolve(this.config.rootDir, 'packages/backend');
@@ -748,6 +751,7 @@ export class ClientServerService {
 			moonArchiveService: this.moonArchiveService,
 			moonCushionService: this.moonCushionService,
 			moonCalendarExportService: this.moonCalendarExportService,
+			moonProfileService: this.moonProfileService,
 		});
 
 		// Channel

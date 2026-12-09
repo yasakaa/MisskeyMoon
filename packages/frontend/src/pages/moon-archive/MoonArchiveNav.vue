@@ -28,13 +28,19 @@ import { computed } from 'vue';
 import { i18n } from '@/i18n.js';
 
 const props = defineProps<{
-	active: 'calendar' | 'sessions' | 'characters' | 'cushions' | 'tags' | 'chart';
+	active: 'profile' | 'calendar' | 'sessions' | 'characters' | 'cushions' | 'tags' | 'chart';
 	username?: string;
 }>();
 
 const navItems = computed(() => {
 	const prefix = props.username ? `/@${props.username}` : '/moon';
 	return [
+		{
+			key: 'profile' as const,
+			to: `${prefix}/profile`,
+			icon: 'ti ti-id-badge-2',
+			label: i18n.ts._moonArchive.profileTitle,
+		},
 		{
 			key: 'calendar' as const,
 			to: `${prefix}/calendar`,

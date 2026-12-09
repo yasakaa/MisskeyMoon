@@ -10,6 +10,9 @@ type PageLoader = (loader: AsyncComponentLoader) => ReturnType<typeof import('vu
 
 export function createMoonArchiveUserRoutes(page: PageLoader) {
 	return [{
+		path: '/@:username/profile',
+		component: page(() => import('@/pages/moon-archive/profile.vue')),
+	}, {
 		path: '/@:username/sessions',
 		component: page(() => import('@/pages/moon-archive/sessions.vue')),
 	}, {
@@ -29,6 +32,10 @@ export function createMoonArchiveUserRoutes(page: PageLoader) {
 
 export function createMoonArchiveRoutes(page: PageLoader) {
 	return [{
+		path: '/moon/profile',
+		component: page(() => import('@/pages/moon-archive/profile.vue')),
+		loginRequired: true,
+	}, {
 		path: '/moon/sessions/:sessionId',
 		component: page(() => import('@/pages/moon-archive/session-detail.vue')),
 	}, {

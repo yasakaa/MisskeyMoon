@@ -13,6 +13,7 @@ import { MoonCharacter } from './MoonCharacter.js';
 import { MoonSessionCharacter } from './MoonSessionCharacter.js';
 import { MoonCushion } from './MoonCushion.js';
 import { MoonCushionLink } from './MoonCushionLink.js';
+import { MoonProfile } from './MoonProfile.js';
 
 export const MOON_ARCHIVE_ENTITIES = [
 	MoonCalendar,
@@ -25,4 +26,5 @@ export const MOON_ARCHIVE_ENTITIES = [
 	MoonSessionCharacter,
 	MoonCushion,
 	MoonCushionLink,
+	MoonProfile,
 ] as const;

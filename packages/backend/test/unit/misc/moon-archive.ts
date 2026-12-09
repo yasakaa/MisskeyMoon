@@ -22,10 +22,15 @@ import {
 	MoonCushionService,
 	unwrapInlineSpoilers,
 } from '@/moon-archive/MoonCushionService.js';
+import {
+	MoonProfileService,
+	sanitizeProfileSections,
+} from '@/moon-archive/MoonProfileService.js';
 import { resolveMoonArchiveOwnerId } from '@/moon-archive/resolve-owner.js';
 import { MoonCalendar } from '@/models/moon-archive/MoonCalendar.js';
 import { MoonCushion } from '@/models/moon-archive/MoonCushion.js';
 import { MoonCushionLink } from '@/models/moon-archive/MoonCushionLink.js';
+import { MoonProfile } from '@/models/moon-archive/MoonProfile.js';
 import { MoonSession } from '@/models/moon-archive/MoonSession.js';
 import { MoonSessionSchedule } from '@/models/moon-archive/MoonSessionSchedule.js';
 import { MoonEntityTag } from '@/models/moon-archive/MoonEntityTag.js';
@@ -659,5 +664,203 @@ describe('MoonCushionService spoiler masking', () => {
 		expect(ogp?.cautionText).toBe('現行未通過× / ○○○○○と○○○○について');
 		expect(ogp?.cautionText).not.toContain('犯人の正体');
 		expect(ogp?.maskedPreview).toBeNull();
+	});
+});
+
+describe('MoonProfileService', () => {
+	function createProfileService(opts?: {
+		profile?: MoonProfile | null;
+		calendars?: MoonCalendar[];
+		sessions?: MoonSession[];
+		schedules?: MoonSessionSchedule[];
+		characters?: MoonCharacter[];
+		cushions?: MoonCushion[];
+	}) {
+		const profileRepo = {
+			findOneBy: vi.fn().mockResolvedValue(opts?.profile ?? null),
+			save: vi.fn().mockImplementation(async (p: any) => p),
+		};
+		const calendarRepo = {
+			findBy: vi.fn().mockResolvedValue(opts?.calendars ?? []),
+		};
+		const sessionRepo = {
+			find: vi.fn().mockResolvedValue(opts?.sessions ?? []),
+		};
+		const scheduleRepo = {
+			find: vi.fn().mockResolvedValue(opts?.schedules ?? []),
+		};
+		const characterRepo = {
+			find: vi.fn().mockResolvedValue(opts?.characters ?? []),
+		};
+		const cushionRepo = {
+			find: vi.fn().mockResolvedValue(opts?.cushions ?? []),
+		};
+		const driveFileRepo = {
+			findBy: vi.fn().mockResolvedValue([]),
+			findOneBy: vi.fn().mockResolvedValue(null),
+		};
+		const userRepo = {
+			findOne: vi.fn().mockResolvedValue({
+				id: 'owner',
+				username: 'alice',
+				name: 'Alice',
+				host: null,
+				avatarId: null,
+				bannerId: null,
+			}),
+		};
+		const userProfileRepo = {
+			findOneBy: vi.fn().mockResolvedValue({ userId: 'owner', noCrawle: false, preventAiLearning: false }),
+		};
+		const db = {
+			getRepository: vi.fn((entity: unknown) => {
+				if (entity === MoonProfile) return profileRepo;
+				if (entity === MoonCalendar) return calendarRepo;
+				if (entity === MoonSession) return sessionRepo;
+				if (entity === MoonSessionSchedule) return scheduleRepo;
+				if (entity === MoonCharacter) return characterRepo;
+				if (entity === MoonCushion) return cushionRepo;
+				if (entity === MiDriveFile) return driveFileRepo;
+				if (entity === MiUser) return userRepo;
+				if (entity === MiUserProfile) return userProfileRepo;
+				throw new Error('Unexpected repo');
+			}),
+		};
+		const driveFileEntityService = {
+			getPublicUrl: vi.fn((f: any) => f.url),
+			getThumbnailUrl: vi.fn((f: any) => f.thumbnailUrl ?? f.url),
+		};
+		return new MoonProfileService(db as any, driveFileEntityService as any);
+	}
+
+	test('sanitizeProfileSections filters empties, enforces layout, and deduplicates IDs', () => {
+		const res = sanitizeProfileSections([
+			{ id: 'about', title: ' About ', body: 'Hello', defaultOpen: true, layout: 'half' },
+			{ id: 'about', title: 'Dup ID', body: 'World', defaultOpen: false, layout: 'invalid' },
+			{ id: 'empty', title: '  ', body: '  ' },
+		]);
+		expect(res).toHaveLength(2);
+		expect(res[0]).toEqual({ id: 'about', title: 'About', body: 'Hello', defaultOpen: true, layout: 'half' });
+		expect(res[1].id).not.toBe('about');
+		expect(res[1].layout).toBe('full');
+		expect(res[1].defaultOpen).toBe(false);
+	});
+
+	test('enforces profile visibility and hides private schedules/counts from non-owners in SNS widget', async () => {
+		const now = new Date();
+		const future = new Date(Date.now() + 24 * 60 * 60 * 1000);
+		const privateProfile = Object.assign(new MoonProfile(), {
+			userId: 'owner',
+			visibility: 'private' as const,
+			displayTitle: '非公開卓プロフ',
+			subtitle: '秘密',
+			noticeText: '非公開お知らせ',
+			bannerFileId: null,
+			accentColor: '#8b5cf6',
+			externalLinks: [],
+			sections: [{ id: 's1', title: 'Secret', body: 'Body', defaultOpen: true, layout: 'full' as const }],
+			showSnsLink: true,
+			showCalendar: true,
+			showCharacters: true,
+			showSessions: true,
+			showPlannedSessions: true,
+			showCushions: true,
+			showSnsProfileWidget: true,
+			createdAt: now,
+			updatedAt: now,
+		});
+		const privateCal = Object.assign(new MoonCalendar(), {
+			id: 'cal-priv',
+			userId: 'owner',
+			visibility: 'private' as const,
+			color: '#ff0000',
+		});
+		const sessions = [
+			Object.assign(new MoonSession(), {
+				id: 's-pub',
+				userId: 'owner',
+				calendarId: null,
+				visibility: 'public' as const,
+				status: 'planned' as const,
+				entryType: 'trpg' as const,
+				scenarioTitle: '公開予定卓',
+				system: 'CoC6',
+			}),
+			Object.assign(new MoonSession(), {
+				id: 's-priv-cal',
+				userId: 'owner',
+				calendarId: 'cal-priv',
+				visibility: 'public' as const,
+				status: 'planned' as const,
+				entryType: 'trpg' as const,
+				scenarioTitle: '非公開カレンダー卓',
+				system: 'CoC6',
+			}),
+		];
+		const schedules = [
+			Object.assign(new MoonSessionSchedule(), {
+				id: 'sc-pub',
+				sessionId: 's-pub',
+				userId: 'owner',
+				label: 'Day 1',
+				startAt: future,
+				endAt: null,
+				allDay: false,
+			}),
+			Object.assign(new MoonSessionSchedule(), {
+				id: 'sc-priv',
+				sessionId: 's-priv-cal',
+				userId: 'owner',
+				label: 'Secret Day',
+				startAt: future,
+				endAt: null,
+				allDay: false,
+			}),
+		];
+		const characters = [
+			Object.assign(new MoonCharacter(), { id: 'ch-pub', visibility: 'public' as const }),
+			Object.assign(new MoonCharacter(), { id: 'ch-priv', visibility: 'private' as const }),
+		];
+		const cushions = [
+			Object.assign(new MoonCushion(), { id: 'cu-pub', accessMode: 'public' as const }),
+			Object.assign(new MoonCushion(), { id: 'cu-priv', accessMode: 'private' as const }),
+		];
+
+		const service = createProfileService({
+			profile: privateProfile,
+			calendars: [privateCal],
+			sessions,
+			schedules,
+			characters,
+			cushions,
+		});
+
+		// Direct profile page view by guest -> 404
+		await expect(service.showProfile({ ownerId: 'owner', viewer: null })).rejects.toThrow();
+
+		// SNS widget view by guest -> does not leak private profile content OR private schedules/items
+		const guestWidget = await service.showProfile({ ownerId: 'owner', viewer: null, includeWidgetData: true });
+		expect(guestWidget.profileAccessible).toBe(false);
+		expect(guestWidget.displayTitle).toBeNull();
+		expect(guestWidget.sections).toEqual([]);
+		expect(guestWidget.upcomingSchedules?.map(s => s.sessionId)).toEqual(['s-pub']);
+		expect(guestWidget.counts).toEqual({ doneSessions: 0, plannedSessions: 1, characters: 1, cushions: 1 });
+
+		// Owner sees everything
+		const ownerWidget = await service.showProfile({ ownerId: 'owner', viewer: { id: 'owner', host: null } as any, includeWidgetData: true });
+		expect(ownerWidget.profileAccessible).toBe(true);
+		expect(ownerWidget.displayTitle).toBe('非公開卓プロフ');
+		expect(ownerWidget.upcomingSchedules?.map(s => s.sessionId)).toEqual(['s-pub', 's-priv-cal']);
+		expect(ownerWidget.counts).toEqual({ doneSessions: 0, plannedSessions: 2, characters: 2, cushions: 2 });
+
+		// Private profile OGP -> null
+		expect(await service.getPublicProfileOgpData('alice')).toBeNull();
+
+		// Public profile OGP -> returns metadata
+		const pubProfile = Object.assign(new MoonProfile(), { ...privateProfile, visibility: 'public' as const, displayTitle: '公開卓プロフ' });
+		const pubService = createProfileService({ profile: pubProfile });
+		const ogp = await pubService.getPublicProfileOgpData('alice');
+		expect(ogp).not.toBeNull();
+		expect(ogp?.displayTitle).toBe('公開卓プロフ');
 	});
 });

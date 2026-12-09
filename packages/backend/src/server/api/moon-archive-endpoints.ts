@@ -34,3 +34,5 @@ export * as 'moon/archive/cushions/show' from './endpoints/moon/archive/cushions
 export * as 'moon/archive/cushions/create' from './endpoints/moon/archive/cushions/create.js';
 export * as 'moon/archive/cushions/update' from './endpoints/moon/archive/cushions/update.js';
 export * as 'moon/archive/cushions/delete' from './endpoints/moon/archive/cushions/delete.js';
+export * as 'moon/archive/profile/show' from './endpoints/moon/archive/profile/show.js';
+export * as 'moon/archive/profile/update' from './endpoints/moon/archive/profile/update.js';
