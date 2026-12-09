@@ -15981,9 +15981,9 @@ export interface Locale extends ILocale {
          */
         "profileCopyUrl": string;
         /**
-         * SNSプロフィール
+         * Misskey（{server}）
          */
-        "profileGoToSns": string;
+        "profileGoToSns": ParameterizedString<"server">;
         /**
          * 基本情報・デザイン
          */
@@ -16078,21 +16078,29 @@ export interface Locale extends ILocale {
          */
         "profileSectionDefaultOpen": string;
         /**
-         * 外部リンク（任意・最大12件）
+         * SNS・外部リンク（最大12件）
          */
         "profileLinksSection": string;
         /**
-         * X(Twitter)・Booth・Notion・外部キャラクターシート置き場などを追加できます。
+         * 他のFediverseサーバー・X・Bluesky・Pixiv・BOOTH・個人ホームページなど、自由にラベルとURLを追加して並び替えできます。
          */
         "profileLinksHint": string;
+        /**
+         * ラベル（例: X / Bluesky / Pixiv / BOOTH / HP）
+         */
+        "profileLinkLabelPlaceholder": string;
+        /**
+         * URL（例: https://...）
+         */
+        "profileLinkUrlPlaceholder": string;
         /**
          * 表示するウィジェット・連携設定
          */
         "profileModulesSection": string;
         /**
-         * SNSプロフィールへのリンクを表示する
+         * Misskey（{server}）へのリンクを表示する
          */
-        "profileShowSnsLink": string;
+        "profileShowSnsLink": ParameterizedString<"server">;
         /**
          * 公開カレンダーを表示する
          */

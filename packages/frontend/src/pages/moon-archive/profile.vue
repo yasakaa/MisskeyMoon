@@ -67,7 +67,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</div>
 					</div>
 
-					<!-- Links Row (SNS Profile + External Links) -->
+					<!-- Links Row (Misskey Server + SNS / External Links) -->
 					<div v-if="profile.showSnsLink || profile.externalLinks.length > 0" :class="$style.linksRow">
 						<MkA
 							v-if="profile.showSnsLink"
@@ -75,7 +75,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							class="_link"
 							:class="[$style.linkPill, $style.linkPillSns]"
 						>
-							<i class="ti ti-user-circle"></i> {{ i18n.ts._moonArchive.profileGoToSns }}
+							<i class="ti ti-user-circle"></i> {{ i18n.tsx._moonArchive.profileGoToSns({ server: serverName }) }}
 						</MkA>
 						<a
 							v-for="(lnk, idx) in profile.externalLinks"
@@ -86,7 +86,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							class="_link"
 							:class="$style.linkPill"
 						>
-							<i class="ti ti-external-link"></i> {{ lnk.label || lnk.url }}
+							<i class="ti" :class="getExternalLinkIcon(lnk)"></i> {{ formatExternalLinkLabel(lnk) }}
 						</a>
 					</div>
 
@@ -375,6 +375,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { computed, onMounted, ref, watch } from 'vue';
 import MkButton from '@/components/MkButton.vue';
 import * as os from '@/os.js';
+import { instance } from '@/instance.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
 import { i18n } from '@/i18n.js';
@@ -387,6 +388,7 @@ import type {
 	MoonCalendarBirthdayEvent,
 	MoonCalendarEventsResult,
 	MoonCalendarScheduleEvent,
+	MoonExternalUrl,
 	MoonPackedCharacter,
 	MoonPackedCushionSummary,
 	MoonPackedProfile,
@@ -425,6 +427,30 @@ const isOwner = computed(() => {
 const rootCssVars = computed(() => ({
 	'--moon-profile-accent': profile.value?.accentColor || 'var(--MI_THEME-accent)',
 }));
+
+const serverName = computed(() => instance.name || window.location.hostname);
+
+function getExternalLinkIcon(lnk: MoonExternalUrl): string {
+	const raw = `${lnk.label} ${lnk.url}`.toLowerCase();
+	if (raw.includes('x.com') || raw.includes('twitter.com') || lnk.label.trim().toLowerCase() === 'x') return 'ti-brand-x';
+	if (raw.includes('bsky.app') || raw.includes('bluesky')) return 'ti-cloud';
+	if (raw.includes('pixiv.net') || raw.includes('pixiv')) return 'ti-palette';
+	if (raw.includes('booth.pm') || raw.includes('booth')) return 'ti-shopping-bag';
+	if (raw.includes('youtube.com') || raw.includes('youtu.be')) return 'ti-brand-youtube';
+	if (raw.includes('discord.gg') || raw.includes('discord.com')) return 'ti-brand-discord';
+	if (raw.includes('mastodon') || raw.includes('misskey') || raw.includes('fediverse') || raw.includes('/@')) return 'ti-world';
+	if (lnk.label.trim().toLowerCase() === 'hp' || raw.includes('ホームページ') || raw.includes('website')) return 'ti-home';
+	return 'ti-external-link';
+}
+
+function formatExternalLinkLabel(lnk: MoonExternalUrl): string {
+	if (lnk.label.trim()) return lnk.label.trim();
+	try {
+		return new URL(lnk.url).hostname.replace(/^www\./, '');
+	} catch {
+		return lnk.url;
+	}
+}
 
 const doneSessions = computed(() => sessions.value.filter(s => s.status === 'done'));
 const plannedSessions = computed(() => sessions.value.filter(s => s.status === 'planned' || s.status === 'ongoing'));

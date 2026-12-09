@@ -147,20 +147,74 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 			</div>
 
-			<!-- External Links -->
-			<MkFolder :defaultOpen="externalLinks.length > 0">
-				<template #label><i class="ti ti-link"></i> {{ i18n.ts._moonArchive.profileLinksSection }} ({{ externalLinks.length }} / 12)</template>
+			<!-- SNS & External Links (Misskey profile metadata style) -->
+			<MkFolder :defaultOpen="true">
+				<template #icon><i class="ti ti-link"></i></template>
+				<template #label>{{ i18n.ts._moonArchive.profileLinksSection }} ({{ externalLinks.length }} / 12)</template>
 				<div class="_gaps_s">
 					<div :class="$style.hint">{{ i18n.ts._moonArchive.profileLinksHint }}</div>
-					<div v-for="(lnk, idx) in externalLinks" :key="idx" :class="$style.linkRow">
-						<MkInput v-model="lnk.label" :maxlength="64" placeholder="X / Notion / Booth" style="flex: 0.8; min-width: 120px;"/>
-						<MkInput v-model="lnk.url" :maxlength="512" placeholder="https://..." style="flex: 1.5; min-width: 180px;"/>
-						<MkButton inline danger @click="externalLinks.splice(idx, 1)"><i class="ti ti-trash"></i></MkButton>
-					</div>
-					<div>
-						<MkButton inline :disabled="externalLinks.length >= 12" @click="externalLinks.push({ label: '', url: '' })">
+
+					<MkDraggable
+						v-if="externalLinks.length > 0"
+						v-model="externalLinks"
+						direction="vertical"
+						withGaps
+						manualDragStart
+					>
+						<template #default="{ item, dragStart }">
+							<div :class="$style.linkDragItem">
+								<button
+									type="button"
+									class="_button"
+									:class="$style.dragHandle"
+									tabindex="-1"
+									:draggable="true"
+									@dragstart.stop="dragStart"
+								>
+									<i class="ti ti-menu"></i>
+								</button>
+								<div :class="$style.linkDragForm">
+									<FormSplit :minWidth="180">
+										<MkInput
+											v-model="item.label"
+											small
+											:placeholder="i18n.ts._moonArchive.profileLinkLabelPlaceholder"
+										/>
+										<MkInput
+											v-model="item.url"
+											small
+											:placeholder="i18n.ts._moonArchive.profileLinkUrlPlaceholder"
+										/>
+									</FormSplit>
+								</div>
+								<button
+									type="button"
+									class="_button"
+									:class="$style.linkRemoveBtn"
+									:aria-label="i18n.ts.delete"
+									@click="removeExternalLink(item.id)"
+								>
+									<i class="ti ti-x"></i>
+								</button>
+							</div>
+						</template>
+					</MkDraggable>
+
+					<div :class="$style.linkPresetRow">
+						<MkButton inline primary :disabled="externalLinks.length >= 12" @click="addExternalLink()">
 							<i class="ti ti-plus"></i> {{ i18n.ts.add }}
 						</MkButton>
+						<button
+							v-for="preset in LINK_PRESETS"
+							:key="preset.label"
+							type="button"
+							class="_button"
+							:class="$style.presetChip"
+							:disabled="externalLinks.length >= 12"
+							@click="addExternalLink(preset.label, preset.urlPrefix)"
+						>
+							+ {{ preset.label }}
+						</button>
 					</div>
 				</div>
 			</MkFolder>
@@ -169,7 +223,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div class="_panel" :class="$style.box">
 				<div :class="$style.boxTitle">{{ i18n.ts._moonArchive.profileModulesSection }}</div>
 				<div :class="$style.switchGrid">
-					<MkSwitch v-model="showSnsLink">{{ i18n.ts._moonArchive.profileShowSnsLink }}</MkSwitch>
+					<MkSwitch v-model="showSnsLink">{{ i18n.tsx._moonArchive.profileShowSnsLink({ server: serverName }) }}</MkSwitch>
 					<MkSwitch v-model="showCalendar">{{ i18n.ts._moonArchive.profileShowCalendar }}</MkSwitch>
 					<MkSwitch v-model="showCharacters">{{ i18n.ts._moonArchive.profileShowCharacters }}</MkSwitch>
 					<MkSwitch v-model="showSessions">{{ i18n.ts._moonArchive.profileShowSessions }}</MkSwitch>
@@ -200,7 +254,11 @@ import MkInput from '@/components/MkInput.vue';
 import MkSelect from '@/components/MkSelect.vue';
 import MkSwitch from '@/components/MkSwitch.vue';
 import MkFolder from '@/components/MkFolder.vue';
+import MkDraggable from '@/components/MkDraggable.vue';
+import FormSplit from '@/components/form/split.vue';
 import * as os from '@/os.js';
+import { instance } from '@/instance.js';
+import { genId } from '@/utility/id.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { chooseDriveFile } from '@/utility/drive.js';
 import { i18n } from '@/i18n.js';
@@ -209,7 +267,6 @@ import MoonFormatToolbar from './MoonFormatToolbar.vue';
 import { launchUploaderSafe } from './icon-cropper.js';
 import type {
 	MoonArchiveVisibility,
-	MoonExternalUrl,
 	MoonPackedProfile,
 	MoonProfileSection,
 } from './types.js';
@@ -259,9 +316,36 @@ let secCounter = props.profile.sections.length + 1;
 const sections = ref<MoonProfileSection[]>(
 	props.profile.sections.map(s => ({ ...s })),
 );
-const externalLinks = ref<MoonExternalUrl[]>(
-	props.profile.externalLinks.map(u => ({ ...u })),
+
+type EditableExternalLink = {
+	id: string;
+	label: string;
+	url: string;
+};
+
+const LINK_PRESETS = [
+	{ label: 'X', urlPrefix: 'https://x.com/' },
+	{ label: 'Bluesky', urlPrefix: 'https://bsky.app/profile/' },
+	{ label: 'Fediverse', urlPrefix: 'https://' },
+	{ label: 'Pixiv', urlPrefix: 'https://www.pixiv.net/users/' },
+	{ label: 'BOOTH', urlPrefix: 'https://' },
+	{ label: 'HP', urlPrefix: 'https://' },
+] as const;
+
+const serverName = computed(() => instance.name || window.location.hostname);
+
+const externalLinks = ref<EditableExternalLink[]>(
+	props.profile.externalLinks.map(u => ({ id: genId(), label: u.label, url: u.url })),
 );
+
+function addExternalLink(label = '', url = '') {
+	if (externalLinks.value.length >= 12) return;
+	externalLinks.value.push({ id: genId(), label, url });
+}
+
+function removeExternalLink(itemId: string) {
+	externalLinks.value = externalLinks.value.filter(l => l.id !== itemId);
+}
 
 const showSnsLink = ref(props.profile.showSnsLink);
 const showCalendar = ref(props.profile.showCalendar);
@@ -607,11 +691,69 @@ async function save() {
 	color: var(--MI_THEME-accent);
 }
 
-.linkRow {
+.linkDragItem {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 10px;
+	border-radius: calc(var(--MI-radius) / 1.5);
+	background: var(--MI_THEME-bg);
+	border: 1px solid var(--MI_THEME-divider);
+}
+
+.dragHandle {
+	cursor: grab;
+	opacity: 0.6;
+	padding: 4px;
+	flex-shrink: 0;
+
+	&:hover {
+		opacity: 1;
+	}
+}
+
+.linkDragForm {
+	flex: 1;
+	min-width: 0;
+}
+
+.linkRemoveBtn {
+	padding: 4px 6px;
+	opacity: 0.65;
+	color: var(--MI_THEME-error);
+	flex-shrink: 0;
+
+	&:hover {
+		opacity: 1;
+	}
+}
+
+.linkPresetRow {
 	display: flex;
 	align-items: center;
 	flex-wrap: wrap;
-	gap: 8px;
+	gap: 6px;
+}
+
+.presetChip {
+	display: inline-flex;
+	align-items: center;
+	padding: 4px 10px;
+	border-radius: 999px;
+	border: 1px solid var(--MI_THEME-divider);
+	background: var(--MI_THEME-bg);
+	color: var(--MI_THEME-fg);
+	font-size: 0.8em;
+	font-weight: 600;
+
+	&:hover:not(:disabled) {
+		border-color: var(--MI_THEME-accent);
+		color: var(--MI_THEME-accent);
+	}
+
+	&:disabled {
+		opacity: 0.45;
+	}
 }
 
 .switchGrid {
