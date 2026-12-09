@@ -183,7 +183,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div :class="$style.footer">
 			<MkButton inline @click="windowEl?.close()">{{ i18n.ts.cancel }}</MkButton>
 			<MkButton primary rounded :disabled="saving" @click="save">
-				<i class="ti ti-check"></i> {{ saving ? i18n.ts.saving : i18n.ts.save }}
+				<i class="ti ti-check"></i> {{ saving ? i18n.ts.loading : i18n.ts.save }}
 			</MkButton>
 		</div>
 	</div>
