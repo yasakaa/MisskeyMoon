@@ -53,10 +53,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 					{{ displayedCautionText }}
 				</MkInfo>
 
-				<!-- Password Gate (non-owner locked) -->
-				<div v-if="cushion.accessMode === 'password' && !cushion.unlocked" :class="$style.gateBox">
+				<!-- Password Gate (non-owner locked OR owner testing password prompt) -->
+				<div v-if="cushion.accessMode === 'password' && (!cushion.unlocked || previewAsGuest)" :class="$style.gateBox">
 					<div :class="$style.gateTitle">
 						<i class="ti ti-lock"></i> {{ i18n.ts._moonArchive.cushionPasswordGateTitle }}
+					</div>
+					<div v-if="isOwner && previewAsGuest" :class="$style.gateSubNote">
+						{{ i18n.ts._moonArchive.cushionTestingAsGuestNote }}
 					</div>
 					<div v-if="cushion.passwordHint" :class="$style.hintLine" class="_selectable">
 						<strong>{{ i18n.ts._moonArchive.cushionPasswordHintLabel }}:</strong> {{ cushion.passwordHint }}
@@ -70,19 +73,31 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<div v-if="passwordError" :class="$style.errorMsg">
 						<i class="ti ti-alert-circle"></i> {{ passwordError }}
 					</div>
+					<MkButton v-if="isOwner && previewAsGuest" inline @click="exitGuestPreview">
+						{{ i18n.ts._moonArchive.cushionExitGuestPreviewBtn }}
+					</MkButton>
 				</div>
 
 				<!-- One-Cushion Confirmation Gate (public or unlocked owner) -->
 				<div v-else-if="!revealed" :class="$style.gateBox">
 					<div :class="$style.gateTitle">
-						<i class="ti ti-shield-check"></i> {{ i18n.ts._moonArchive.cushionOneCushionGateTitle }}
+						<i class="ti" :class="cushion.accessMode === 'password' ? 'ti-lock' : 'ti-shield-check'"></i>
+						{{ cushion.accessMode === 'password' ? i18n.ts._moonArchive.cushionPasswordGateTitle : i18n.ts._moonArchive.cushionOneCushionGateTitle }}
+					</div>
+					<div v-if="isOwner && cushion.accessMode === 'password'" :class="$style.gateSubNote">
+						{{ i18n.ts._moonArchive.cushionOwnerBypassNote }}
 					</div>
 					<div v-if="isOwner && cushion.accessMode === 'password' && cushion.passwordHint" :class="$style.hintLine" class="_selectable">
 						<strong>{{ i18n.ts._moonArchive.cushionPasswordHintLabel }}:</strong> {{ cushion.passwordHint }}
 					</div>
-					<MkButton primary rounded @click="revealed = true">
-						<i class="ti ti-eye"></i> {{ i18n.ts._moonArchive.cushionRevealBtn }}
-					</MkButton>
+					<div class="_buttons" :class="$style.gateActions">
+						<MkButton primary rounded @click="revealed = true">
+							<i class="ti ti-eye"></i> {{ i18n.ts._moonArchive.cushionRevealBtn }}
+						</MkButton>
+						<MkButton v-if="isOwner && cushion.accessMode === 'password'" rounded @click="startGuestPreview">
+							<i class="ti ti-key"></i> {{ i18n.ts._moonArchive.cushionTestPasswordBtn }}
+						</MkButton>
+					</div>
 				</div>
 
 				<!-- Revealed Body + Inline Media & Video -->
@@ -231,6 +246,7 @@ const props = defineProps<{
 const loading = ref(false);
 const cushion = ref<MoonPackedCushionDetail | null>(null);
 const revealed = ref(false);
+const previewAsGuest = ref(false);
 const passwordInput = ref('');
 const unlocking = ref(false);
 const passwordError = ref('');
@@ -241,7 +257,7 @@ const lightboxImages = ref<MoonPackedCoverFile[]>([]);
 const lightboxIndex = ref(0);
 
 const isOwner = computed(() => $i != null && cushion.value != null && cushion.value.userId === $i.id);
-const isBodyVisible = computed(() => Boolean(cushion.value?.unlocked && revealed.value));
+const isBodyVisible = computed(() => Boolean(cushion.value?.unlocked && revealed.value && !previewAsGuest.value));
 const displayedCautionText = computed(() => {
 	if (!cushion.value) return '';
 	if (isBodyVisible.value) {
@@ -291,9 +307,23 @@ function openLightboxForFile(file: MoonPackedCoverFile) {
 	lightboxOpen.value = true;
 }
 
+function startGuestPreview() {
+	previewAsGuest.value = true;
+	revealed.value = false;
+	passwordInput.value = '';
+	passwordError.value = '';
+}
+
+function exitGuestPreview() {
+	previewAsGuest.value = false;
+	passwordInput.value = '';
+	passwordError.value = '';
+}
+
 async function fetchCushion() {
 	loading.value = true;
 	revealed.value = false;
+	previewAsGuest.value = false;
 	passwordInput.value = '';
 	passwordError.value = '';
 	try {
@@ -322,6 +352,7 @@ async function unlockWithPassword() {
 			password: passwordInput.value.trim(),
 		}) as MoonPackedCushionDetail;
 		cushion.value = res;
+		previewAsGuest.value = false;
 		revealed.value = true;
 	} catch (err: any) {
 		if (err?.code === 'WRONG_CUSHION_PASSWORD') {
@@ -355,6 +386,7 @@ async function openEdit() {
 	}, {
 		saved: (updated: MoonPackedCushionDetail) => {
 			cushion.value = updated;
+			previewAsGuest.value = false;
 			if (updated.accessMode === 'private') {
 				revealed.value = true;
 			} else if (prevMode === 'private') {
@@ -492,6 +524,16 @@ definePage(() => ({
 .gateTitle {
 	font-weight: 700;
 	font-size: 0.96em;
+}
+
+.gateSubNote {
+	font-size: 0.84em;
+	opacity: 0.78;
+	line-height: 1.5;
+}
+
+.gateActions {
+	justify-content: center;
 }
 
 .hintLine {

@@ -35,7 +35,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 						:maxlength="128"
 						:placeholder="props.cushion?.hasPassword ? i18n.ts._moonArchive.cushionPasswordKeepPlaceholder : i18n.ts._moonArchive.cushionPasswordPlaceholder"
 					>
-						<template #label>{{ i18n.ts._moonArchive.cushionPasswordLabel }}</template>
+						<template #label>
+							<span :class="$style.pwLabelRow">
+								<span>{{ i18n.ts._moonArchive.cushionPasswordLabel }}</span>
+								<span v-if="props.cushion?.hasPassword" :class="$style.pwSavedBadge">
+									<i class="ti ti-check"></i> {{ i18n.ts._moonArchive.cushionPasswordSavedBadge }}
+								</span>
+							</span>
+						</template>
+						<template v-if="props.cushion?.hasPassword" #caption>
+							{{ i18n.ts._moonArchive.cushionPasswordSavedCaption }}
+						</template>
 					</MkInput>
 					<MkInput v-model="passwordHint" :maxlength="256" :placeholder="i18n.ts._moonArchive.cushionPasswordHintPlaceholder">
 						<template #label>{{ i18n.ts._moonArchive.cushionPasswordHintLabel }}</template>
@@ -670,6 +680,25 @@ onMounted(async () => {
 	font-size: 0.8em;
 	opacity: 0.72;
 	line-height: 1.45;
+}
+
+.pwLabelRow {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	flex-wrap: wrap;
+}
+
+.pwSavedBadge {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	padding: 1px 7px;
+	border-radius: 999px;
+	font-size: 0.85em;
+	font-weight: 700;
+	background: var(--MI_THEME-accentedBg);
+	color: var(--MI_THEME-accent);
 }
 
 .inlineToolBtn {

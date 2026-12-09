@@ -638,6 +638,21 @@ describe('MoonCushionService spoiler masking', () => {
 		expect(ownerView.cautionRawText).toBe('現行未通過× / ||犯人の正体||と||真エンド||について');
 		expect(ownerView.bodyMarkdown).toBe('絶対に外に出てはいけない本文のネタバレ');
 
+		// Owner testing with wrong password -> strictly rejected so author can verify password gate
+		await expect(service.showCushion({
+			id: 'cush-1',
+			viewer: { id: 'owner', host: null } as any,
+			password: '間違った合言葉',
+		})).rejects.toThrow();
+
+		// Owner testing with right password -> succeeds
+		const ownerTested = await service.showCushion({
+			id: 'cush-1',
+			viewer: { id: 'owner', host: null } as any,
+			password: '秘密の合言葉',
+		});
+		expect(ownerTested.unlocked).toBe(true);
+
 		// Public OGP -> masked cautionText only, never raw or body
 		const ogp = await service.getPublicCushionOgpData('cush-1');
 		expect(ogp).not.toBeNull();

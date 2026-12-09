@@ -15769,9 +15769,17 @@ export interface Locale extends ILocale {
          */
         "cushionPasswordPlaceholder": string;
         /**
-         * 空欄のまま保存すると現在の合言葉を維持します
+         * 変更する場合のみ新しい合言葉を入力
          */
         "cushionPasswordKeepPlaceholder": string;
+        /**
+         * 設定済み
+         */
+        "cushionPasswordSavedBadge": string;
+        /**
+         * 現在の合言葉は暗号化して保存済みです。空欄のまま保存すると今の合言葉が維持されます。
+         */
+        "cushionPasswordSavedCaption": string;
         /**
          * パスワード保護モードでは合言葉を入力してください。
          */
@@ -15784,6 +15792,22 @@ export interface Locale extends ILocale {
          * 例: 作中の喫茶店の名前（ひらがな4文字）
          */
         "cushionPasswordHintPlaceholder": string;
+        /**
+         * 作成者本人のため合言葉なしで開けます（他の閲覧者には合言葉の入力画面が表示されます）
+         */
+        "cushionOwnerBypassNote": string;
+        /**
+         * 合言葉入力をテスト
+         */
+        "cushionTestPasswordBtn": string;
+        /**
+         * 他の閲覧者からの見え方を確認中（入力した合言葉をサーバーで照合します）
+         */
+        "cushionTestingAsGuestNote": string;
+        /**
+         * 作成者表示に戻る
+         */
+        "cushionExitGuestPreviewBtn": string;
         /**
          * ワンクッション注意書き（任意）
          */

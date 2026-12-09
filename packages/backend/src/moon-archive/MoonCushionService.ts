@@ -436,13 +436,13 @@ export class MoonCushionService {
 		}
 
 		let unlocked = true;
-		if (c.accessMode === 'password' && !isOwner) {
+		if (c.accessMode === 'password') {
 			if (opts.password !== undefined && opts.password.length > 0) {
 				if (!(await verifyCushionPassword(opts.password, c.passwordHash))) {
 					this.fail('WRONG_CUSHION_PASSWORD', 'Incorrect password.', '2a494390-70a9-45ad-9e24-2d8a6423a711', 403);
 				}
 				unlocked = true;
-			} else {
+			} else if (!isOwner) {
 				unlocked = false;
 			}
 		}
