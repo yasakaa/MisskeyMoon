@@ -95,6 +95,7 @@ export const paramDef = {
 			},
 		},
 		coverFileId: { type: 'string', format: 'misskey:id', nullable: true },
+		accentColor: { type: 'string', maxLength: 16, nullable: true },
 		detailFileIds: { type: 'array', maxItems: 4, items: { type: 'string', format: 'misskey:id' } },
 		characterLinks: {
 			type: 'array',

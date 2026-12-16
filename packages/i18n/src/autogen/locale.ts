@@ -16296,5 +16296,101 @@ export interface Locale extends ILocale {
          * このページを開く
          */
         "guideOpenPageBtn": string;
+        /**
+         * テーマ配色・レイアウト
+         */
+        "themeSectionTitle": string;
+        /**
+         * 自分のMisskeyテーマ配色やレイアウトの型を、卓プロフィール・卓記録・キャラ図鑑・カレンダー・クッションメモに反映できます。他の人に見せる範囲も選べます。
+         */
+        "themeSectionHint": string;
+        /**
+         * 他者への配色共有モード
+         */
+        "themeColorModeLabel": string;
+        /**
+         * サイトテーマに合わせる（標準）
+         */
+        "themeColorModeSite": string;
+        /**
+         * アクセント色のみ共有（背景・文字は閲覧者側を使用）
+         */
+        "themeColorModeAccent": string;
+        /**
+         * テーマ配色を丸ごと共有（背景・パネル・文字・アクセントすべて）
+         */
+        "themeColorModeFull": string;
+        /**
+         * レイアウトの型（プリセット）
+         */
+        "themeLayoutPresetLabel": string;
+        /**
+         * スタンダード（Misskey標準）
+         */
+        "themeLayoutStandard": string;
+        /**
+         * エディトリアル（雑誌・ショーケース風）
+         */
+        "themeLayoutEditorial": string;
+        /**
+         * ミニマル（フラット・余白重視）
+         */
+        "themeLayoutMinimal": string;
+        /**
+         * 今のMisskeyテーマから配色を取り込む
+         */
+        "themeSyncFromMisskeyBtn": string;
+        /**
+         * 取り込み済みテーマ: {name}
+         */
+        "themeSyncedLabel": ParameterizedString<"name">;
+        /**
+         * 背景・パネル・文字・アクセントすべてを外部閲覧者にも反映します。アクセント色だけ微調整することもできます。
+         */
+        "themeSyncedPaletteHint": string;
+        /**
+         * ※現在「アクセント色のみ共有」のため、背景・パネル・文字色は反映されません。丸ごと反映するには上の配色共有モードを「テーマ配色を丸ごと共有」に変更してください。
+         */
+        "themeSyncedAccentOnlyNotice": string;
+        /**
+         * カスタム配色
+         */
+        "themeCustomLabel": string;
+        /**
+         * {name} を適用中
+         */
+        "themeViewerApplied": ParameterizedString<"name">;
+        /**
+         * 標準テーマで表示中
+         */
+        "themeViewerUsingOwn": string;
+        /**
+         * 標準テーマで見る
+         */
+        "themeViewerUseOwnBtn": string;
+        /**
+         * 自分のテーマで見る
+         */
+        "themeViewerUseMyThemeBtn": string;
+        /**
+         * 作成者の配色に戻す
+         */
+        "themeViewerRestoreBtn": string;
+        /**
+         * サーバーメニュー
+         */
+        "guestServerMenuOpen": string;
+        /**
+         * 閉じる
+         */
+        "guestServerMenuClose": string;
+        /**
+         * この卓のイメージカラー（任意）
+         */
+        "sessionAccentColorLabel": string;
+        /**
+         * 設定すると、この卓記録の詳細ページやカードのアクセント色を上書きできます（空欄ならプロフィールの配色を使用）。
+         */
+        "sessionAccentColorHint": string;
     };
 }

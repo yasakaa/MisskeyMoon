@@ -145,6 +145,7 @@ describe('moon-calendar-export utilities', () => {
 				spoilerComment: null,
 				memo: null,
 				externalUrls: [],
+				accentColor: null,
 				coverFileId: null,
 				coverFile: null,
 				detailFileIds: [],

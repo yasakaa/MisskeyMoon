@@ -16,7 +16,13 @@ import { MoonSession, type MoonExternalUrl } from '@/models/moon-archive/MoonSes
 import { MoonSessionSchedule } from '@/models/moon-archive/MoonSessionSchedule.js';
 import { MoonCharacter } from '@/models/moon-archive/MoonCharacter.js';
 import { MoonCushion } from '@/models/moon-archive/MoonCushion.js';
-import { MoonProfile, type MoonProfileSection } from '@/models/moon-archive/MoonProfile.js';
+import {
+	MoonProfile,
+	type MoonArchiveColorMode,
+	type MoonArchiveLayoutPreset,
+	type MoonArchiveThemeConfig,
+	type MoonProfileSection,
+} from '@/models/moon-archive/MoonProfile.js';
 import type { MiLocalUser } from '@/models/User.js';
 import {
 	canViewMoonArchiveVisibility,
@@ -73,6 +79,7 @@ export type MoonPackedProfile = {
 	bannerFileId: string | null;
 	bannerUrl: string | null;
 	accentColor: string | null;
+	themeConfig: MoonArchiveThemeConfig;
 	externalLinks: MoonExternalUrl[];
 	sections: MoonProfileSection[];
 	showSnsLink: boolean;
@@ -100,6 +107,37 @@ export type MoonPublicProfileOgpData = {
 	};
 	profile: MiUserProfile | null;
 };
+
+export function sanitizeThemeConfig(raw: unknown, fallbackAccent?: string | null): MoonArchiveThemeConfig {
+	const rec = (raw && typeof raw === 'object') ? (raw as Record<string, unknown>) : {};
+	const accent = sanitizeHexColor(typeof rec.accent === 'string' ? rec.accent : fallbackAccent ?? null);
+	const bg = sanitizeHexColor(typeof rec.bg === 'string' ? rec.bg : null);
+	const panel = sanitizeHexColor(typeof rec.panel === 'string' ? rec.panel : null);
+	const fg = sanitizeHexColor(typeof rec.fg === 'string' ? rec.fg : null);
+	const divider = sanitizeHexColor(typeof rec.divider === 'string' ? rec.divider : null);
+	const colorMode: MoonArchiveColorMode =
+		rec.colorMode === 'full' ? 'full'
+		: rec.colorMode === 'accent' ? 'accent'
+		: rec.colorMode === 'site' ? 'site'
+		: (accent ? 'accent' : 'site');
+	const layoutPreset: MoonArchiveLayoutPreset =
+		rec.layoutPreset === 'editorial' ? 'editorial'
+		: rec.layoutPreset === 'minimal' ? 'minimal'
+		: 'standard';
+	const themeName = typeof rec.themeName === 'string' ? rec.themeName.trim().slice(0, 64) || null : null;
+	const base = rec.base === 'light' || rec.base === 'dark' ? rec.base : null;
+	return {
+		colorMode,
+		layoutPreset,
+		themeName,
+		base,
+		accent,
+		bg,
+		panel,
+		fg,
+		divider,
+	};
+}
 
 export function sanitizeProfileSections(raw: unknown): MoonProfileSection[] {
 	if (!Array.isArray(raw)) return [];
@@ -304,6 +342,8 @@ export class MoonProfileService {
 			? await this.loadWidgetSummary(owner.id, opts.viewer)
 			: null;
 
+		const normalizedTheme = sanitizeThemeConfig(row?.themeConfig, row?.accentColor ?? null);
+
 		if (!profileAccessible) {
 			return {
 				userId: owner.id,
@@ -316,7 +356,8 @@ export class MoonProfileService {
 				noticeText: null,
 				bannerFileId: null,
 				bannerUrl: null,
-				accentColor: null,
+				accentColor: normalizedTheme.accent,
+				themeConfig: normalizedTheme,
 				externalLinks: [],
 				sections: [],
 				showSnsLink: true,
@@ -344,7 +385,8 @@ export class MoonProfileService {
 			noticeText: row?.noticeText ?? null,
 			bannerFileId: row?.bannerFileId ?? null,
 			bannerUrl: customBannerUrl ?? ownerPacked.bannerUrl,
-			accentColor: row?.accentColor ?? null,
+			accentColor: normalizedTheme.accent,
+			themeConfig: normalizedTheme,
 			externalLinks: row?.externalLinks ?? [],
 			sections: row?.sections ?? [],
 			showSnsLink: row?.showSnsLink ?? true,
@@ -366,6 +408,7 @@ export class MoonProfileService {
 		noticeText?: string | null;
 		bannerFileId?: string | null;
 		accentColor?: string | null;
+		themeConfig?: Partial<MoonArchiveThemeConfig> | null;
 		externalLinks?: MoonExternalUrl[];
 		sections?: MoonProfileSection[];
 		showSnsLink?: boolean;
@@ -396,6 +439,7 @@ export class MoonProfileService {
 			noticeText: null,
 			bannerFileId: null,
 			accentColor: null,
+			themeConfig: {},
 			externalLinks: [],
 			sections: [],
 			showSnsLink: true,
@@ -424,6 +468,14 @@ export class MoonProfileService {
 		}
 		if (input.accentColor !== undefined) {
 			entity.accentColor = input.accentColor ? sanitizeHexColor(input.accentColor) : null;
+		}
+		if (input.themeConfig !== undefined) {
+			const sanitized = sanitizeThemeConfig(input.themeConfig, entity.accentColor);
+			entity.themeConfig = sanitized;
+			entity.accentColor = sanitized.accent;
+		} else if (input.accentColor !== undefined) {
+			const sanitized = sanitizeThemeConfig({ ...(entity.themeConfig ?? {}), accent: entity.accentColor }, entity.accentColor);
+			entity.themeConfig = sanitized;
 		}
 		if (input.externalLinks !== undefined) {
 			entity.externalLinks = sanitizeExternalUrls(input.externalLinks).slice(0, MOON_PROFILE_LIMITS.maxExternalLinks);

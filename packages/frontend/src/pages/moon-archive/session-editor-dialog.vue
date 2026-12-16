@@ -616,6 +616,21 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</MkButton>
 					</div>
 
+					<!-- Per-Session Accent Color Override -->
+					<div :class="$style.dividerSubBlock">
+						<div :class="$style.sectionHeading">
+							<i class="ti ti-palette"></i> {{ i18n.ts._moonArchive.sessionAccentColorLabel }}
+						</div>
+						<div :class="$style.accentColorRow">
+							<input v-model="sessionColorPicker" type="color" :class="$style.accentColorPicker" @input="sessionAccentColor = sessionColorPicker"/>
+							<MkInput v-model="sessionAccentColor" placeholder="#e03131" style="flex: 1;"/>
+							<MkButton v-if="sessionAccentColor" inline @click="sessionAccentColor = ''">
+								<i class="ti ti-x"></i>
+							</MkButton>
+						</div>
+						<div :class="$style.coverHint">{{ i18n.ts._moonArchive.sessionAccentColorHint }}</div>
+					</div>
+
 					<div :class="$style.dividerSubBlock">
 						<div :class="$style.coverHeader">
 							<span :class="$style.fieldLabel" style="margin-bottom: 0; font-weight: 700;">
@@ -958,6 +973,13 @@ const location = ref(props.session?.location ?? '');
 const playedAtLocal = ref(toLocalInput(props.session?.playedAt ?? null, false));
 const playedEndAtLocal = ref(toLocalInput(props.session?.playedEndAt ?? null, false));
 const coverFileId = ref<string | null>(props.session?.coverFileId ?? null);
+const sessionAccentColor = ref(props.session?.accentColor ?? '');
+const sessionColorPicker = ref(/^#[0-9a-fA-F]{6}$/.test(props.session?.accentColor ?? '') ? (props.session?.accentColor ?? '#8b5cf6') : '#8b5cf6');
+watch(sessionAccentColor, val => {
+	if (/^#[0-9a-fA-F]{6}$/.test(val.trim())) {
+		sessionColorPicker.value = val.trim();
+	}
+});
 const coverFile = ref<MoonPackedCoverFile | null>(props.session?.coverFile ?? null);
 const detailFiles = ref<MoonPackedCoverFile[]>((props.session?.detailFiles ?? []).map(f => ({ ...f })));
 const localCharacters = ref<MoonPackedCharacter[]>([...(props.characters ?? [])]);
@@ -1796,6 +1818,7 @@ function buildPayload() {
 		spoilerComment: isTrpgMode.value ? (spoilerComment.value.trim() || null) : null,
 		memo: memo.value.trim() || null,
 		externalUrls: externalUrls.value.filter(u => u.url.trim().length > 0),
+		accentColor: sessionAccentColor.value.trim() || null,
 		coverFileId: coverFileId.value,
 		detailFileIds: detailFiles.value.map(f => f.id),
 		characterLinks: isTrpgMode.value
@@ -2368,5 +2391,22 @@ async function saveAndPost() {
 	padding: 12px 20px;
 	background: var(--MI_THEME-panel);
 	border-top: 1px solid var(--MI_THEME-divider);
+}
+
+.accentColorRow {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.accentColorPicker {
+	width: 38px;
+	height: 36px;
+	border: 1px solid var(--MI_THEME-divider);
+	border-radius: calc(var(--MI-radius) / 2);
+	background: transparent;
+	padding: 2px;
+	cursor: pointer;
+	flex-shrink: 0;
 }
 </style>

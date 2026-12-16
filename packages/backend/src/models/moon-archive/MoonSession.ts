@@ -127,6 +127,9 @@ export class MoonSession {
 	@Column('jsonb', { default: [] })
 	public externalUrls: MoonExternalUrl[];
 
+	@Column('varchar', { length: 16, nullable: true })
+	public accentColor: string | null;
+
 	@Column({ ...id(), nullable: true })
 	public coverFileId: MiDriveFile['id'] | null;
 

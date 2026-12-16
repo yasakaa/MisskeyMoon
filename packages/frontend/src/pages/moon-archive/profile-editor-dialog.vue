@@ -27,21 +27,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<template #label>{{ i18n.ts._moonArchive.profileDisplayTitleLabel }}</template>
 					</MkInput>
 				</div>
-				<div :class="$style.grid2">
-					<MkInput v-model="subtitle" :maxlength="256" :placeholder="i18n.ts._moonArchive.profileSubtitlePlaceholder">
-						<template #label>{{ i18n.ts._moonArchive.profileSubtitleLabel }}</template>
-					</MkInput>
-					<div :class="$style.colorField">
-						<span :class="$style.fieldLabel">{{ i18n.ts._moonArchive.profileAccentColorLabel }}</span>
-						<div :class="$style.colorRow">
-							<input v-model="colorPickerVal" type="color" :class="$style.colorInput" @input="accentColor = colorPickerVal"/>
-							<MkInput v-model="accentColor" placeholder="#8b5cf6" style="flex: 1;"/>
-							<MkButton v-if="accentColor" inline @click="accentColor = ''">
-								<i class="ti ti-x"></i>
-							</MkButton>
-						</div>
-					</div>
-				</div>
+				<MkInput v-model="subtitle" :maxlength="256" :placeholder="i18n.ts._moonArchive.profileSubtitlePlaceholder">
+					<template #label>{{ i18n.ts._moonArchive.profileSubtitleLabel }}</template>
+				</MkInput>
 
 				<!-- Custom Banner -->
 				<div class="_gaps_s">
@@ -85,6 +73,54 @@ SPDX-License-Identifier: AGPL-3.0-only
 						:placeholder="i18n.ts._moonArchive.profileNoticePlaceholder"
 						:class="$style.textarea"
 					></textarea>
+				</div>
+			</div>
+
+			<!-- Theme Colors & Layout Preset -->
+			<div class="_panel" :class="$style.box">
+				<div :class="$style.fieldHeaderRow">
+					<span :class="$style.boxTitle"><i class="ti ti-palette"></i> {{ i18n.ts._moonArchive.themeSectionTitle }}</span>
+					<MkButton inline primary @click="syncFromMisskeyTheme">
+						<i class="ti ti-color-picker"></i> {{ i18n.ts._moonArchive.themeSyncFromMisskeyBtn }}
+					</MkButton>
+				</div>
+				<div :class="$style.hint">{{ i18n.ts._moonArchive.themeSectionHint }}</div>
+
+				<div :class="$style.grid2">
+					<MkSelect v-model="themeColorMode" :items="colorModeDef">
+						<template #label>{{ i18n.ts._moonArchive.themeColorModeLabel }}</template>
+					</MkSelect>
+					<MkSelect v-model="themeLayoutPreset" :items="layoutPresetDef">
+						<template #label>{{ i18n.ts._moonArchive.themeLayoutPresetLabel }}</template>
+					</MkSelect>
+				</div>
+
+				<div :class="$style.colorField">
+					<span :class="$style.fieldLabel">{{ i18n.ts._moonArchive.profileAccentColorLabel }}</span>
+					<div :class="$style.colorRow">
+						<input v-model="colorPickerVal" type="color" :class="$style.colorInput" @input="onPickAccentColor(colorPickerVal)"/>
+						<MkInput v-model="accentColor" placeholder="#8b5cf6" style="flex: 1;"/>
+						<MkButton v-if="accentColor" inline @click="accentColor = ''">
+							<i class="ti ti-x"></i>
+						</MkButton>
+					</div>
+				</div>
+
+				<div v-if="themeBg && themePanel && themeFg" :class="$style.palettePreview">
+					<div :class="$style.palettePreviewHead">
+						<span v-if="themeName">{{ i18n.tsx._moonArchive.themeSyncedLabel({ name: themeName }) }}</span>
+						<span v-else>{{ i18n.ts._moonArchive.themeCustomLabel }}</span>
+					</div>
+					<div :class="$style.swatchRow">
+						<span :class="$style.swatchChip" :style="{ background: themeBg, color: themeFg }">BG {{ themeBg }}</span>
+						<span :class="$style.swatchChip" :style="{ background: themePanel, color: themeFg }">Panel {{ themePanel }}</span>
+						<span :class="$style.swatchChip" :style="{ background: accentColor || '#8b5cf6', color: '#ffffff' }">Accent {{ accentColor || '-' }}</span>
+					</div>
+					<div :class="$style.hint">
+						{{ themeColorMode === 'full'
+							? i18n.ts._moonArchive.themeSyncedPaletteHint
+							: i18n.ts._moonArchive.themeSyncedAccentOnlyNotice }}
+					</div>
 				</div>
 			</div>
 
@@ -265,7 +301,10 @@ import { i18n } from '@/i18n.js';
 import { useMkSelect } from '@/composables/use-mkselect.js';
 import MoonFormatToolbar from './MoonFormatToolbar.vue';
 import { launchUploaderSafe } from './icon-cropper.js';
+import { cacheMoonOwnerTheme, captureCurrentMisskeyTheme } from './moon-theme.js';
 import type {
+	MoonArchiveColorMode,
+	MoonArchiveLayoutPreset,
 	MoonArchiveVisibility,
 	MoonPackedProfile,
 	MoonProfileSection,
@@ -298,8 +337,45 @@ const { model: visibility, def: visibilityDef } = useMkSelect({
 
 const displayTitle = ref(props.profile.displayTitle ?? '');
 const subtitle = ref(props.profile.subtitle ?? '');
-const accentColor = ref(props.profile.accentColor ?? '');
-const colorPickerVal = ref(/^#[0-9a-fA-F]{6}$/.test(props.profile.accentColor ?? '') ? (props.profile.accentColor ?? '#8b5cf6') : '#8b5cf6');
+const initialTheme = props.profile.themeConfig ?? {
+	colorMode: props.profile.accentColor ? 'accent' : 'site',
+	layoutPreset: 'standard',
+	themeName: null,
+	base: null,
+	accent: props.profile.accentColor ?? null,
+	bg: null,
+	panel: null,
+	fg: null,
+	divider: null,
+};
+
+const { model: themeColorMode, def: colorModeDef } = useMkSelect({
+	items: [
+		{ label: i18n.ts._moonArchive.themeColorModeSite, value: 'site' as MoonArchiveColorMode },
+		{ label: i18n.ts._moonArchive.themeColorModeAccent, value: 'accent' as MoonArchiveColorMode },
+		{ label: i18n.ts._moonArchive.themeColorModeFull, value: 'full' as MoonArchiveColorMode },
+	],
+	initialValue: initialTheme.colorMode as MoonArchiveColorMode,
+});
+
+const { model: themeLayoutPreset, def: layoutPresetDef } = useMkSelect({
+	items: [
+		{ label: i18n.ts._moonArchive.themeLayoutStandard, value: 'standard' as MoonArchiveLayoutPreset },
+		{ label: i18n.ts._moonArchive.themeLayoutEditorial, value: 'editorial' as MoonArchiveLayoutPreset },
+		{ label: i18n.ts._moonArchive.themeLayoutMinimal, value: 'minimal' as MoonArchiveLayoutPreset },
+	],
+	initialValue: initialTheme.layoutPreset as MoonArchiveLayoutPreset,
+});
+
+const themeName = ref<string | null>(initialTheme.themeName ?? null);
+const themeBase = ref<'light' | 'dark' | null>(initialTheme.base ?? null);
+const themeBg = ref<string | null>(initialTheme.bg ?? null);
+const themePanel = ref<string | null>(initialTheme.panel ?? null);
+const themeFg = ref<string | null>(initialTheme.fg ?? null);
+const themeDivider = ref<string | null>(initialTheme.divider ?? null);
+
+const accentColor = ref(initialTheme.accent ?? props.profile.accentColor ?? '');
+const colorPickerVal = ref(/^#[0-9a-fA-F]{6}$/.test(accentColor.value) ? accentColor.value : '#8b5cf6');
 const noticeText = ref(props.profile.noticeText ?? '');
 const bannerFileId = ref<string | null>(props.profile.bannerFileId);
 const customBannerUrl = ref<string | null>(props.profile.bannerFileId ? props.profile.bannerUrl : null);
@@ -311,6 +387,33 @@ watch(accentColor, val => {
 		colorPickerVal.value = val.trim();
 	}
 });
+
+function onPickAccentColor(hex: string) {
+	accentColor.value = hex;
+	if (themeColorMode.value === 'site') {
+		themeColorMode.value = 'accent';
+	}
+}
+
+function syncFromMisskeyTheme() {
+	const captured = captureCurrentMisskeyTheme();
+	themeName.value = captured.themeName;
+	themeBase.value = captured.base;
+	themeBg.value = captured.bg;
+	themePanel.value = captured.panel;
+	themeFg.value = captured.fg;
+	themeDivider.value = captured.divider;
+	if (captured.accent) {
+		accentColor.value = captured.accent;
+		colorPickerVal.value = captured.accent;
+	}
+	if (captured.bg && captured.panel && captured.fg) {
+		themeColorMode.value = 'full';
+	} else if (themeColorMode.value === 'site') {
+		themeColorMode.value = 'accent';
+	}
+	os.success();
+}
 
 let secCounter = props.profile.sections.length + 1;
 const sections = ref<MoonProfileSection[]>(
@@ -512,6 +615,17 @@ async function save() {
 			noticeText: noticeText.value.trim() || null,
 			bannerFileId: bannerFileId.value,
 			accentColor: accentColor.value.trim() || null,
+			themeConfig: {
+				colorMode: themeColorMode.value,
+				layoutPreset: themeLayoutPreset.value,
+				themeName: themeName.value?.trim().slice(0, 64) || null,
+				base: themeBase.value,
+				accent: accentColor.value.trim().slice(0, 16) || null,
+				bg: themeBg.value,
+				panel: themePanel.value,
+				fg: themeFg.value,
+				divider: themeDivider.value,
+			},
 			externalLinks: cleanedLinks,
 			sections: cleanedSections,
 			showSnsLink: showSnsLink.value,
@@ -523,6 +637,7 @@ async function save() {
 			showSnsProfileWidget: showSnsProfileWidget.value,
 		}) as MoonPackedProfile;
 
+		cacheMoonOwnerTheme(saved.userId, saved.owner.username, saved.themeConfig);
 		emit('saved', saved);
 		windowEl.value?.close();
 		os.success();
@@ -612,6 +727,38 @@ async function save() {
 	padding: 2px;
 	cursor: pointer;
 	flex-shrink: 0;
+}
+
+.palettePreview {
+	padding: 10px 12px;
+	border-radius: calc(var(--MI-radius) / 1.5);
+	background: var(--MI_THEME-bg);
+	border: 1px solid var(--MI_THEME-divider);
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.palettePreviewHead {
+	font-size: 0.82em;
+	font-weight: 700;
+}
+
+.swatchRow {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.swatchChip {
+	display: inline-flex;
+	align-items: center;
+	padding: 3px 9px;
+	border-radius: 999px;
+	border: 1px solid var(--MI_THEME-divider);
+	font-size: 0.76em;
+	font-weight: 700;
+	font-family: monospace;
 }
 
 .bannerPreviewWrap {

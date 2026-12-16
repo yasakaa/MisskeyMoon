@@ -266,6 +266,7 @@ export type MoonPackedSession = {
 	spoilerComment: string | null;
 	memo: string | null;
 	externalUrls: MoonExternalUrl[];
+	accentColor: string | null;
 	coverFileId: string | null;
 	coverFile: MoonPackedCoverFile | null;
 	detailFileIds: string[];
@@ -936,6 +937,7 @@ export class MoonArchiveService {
 				spoilerComment: s.spoilerComment,
 				memo: isOwner ? s.memo : null,
 				externalUrls: s.externalUrls ?? [],
+				accentColor: s.accentColor ?? null,
 				coverFileId: s.coverFileId,
 				coverFile: s.coverFileId ? (fileMap.get(s.coverFileId) ?? null) : null,
 				detailFileIds: detailFiles.map(f => f.id),
@@ -1131,6 +1133,7 @@ export class MoonArchiveService {
 		spoilerComment?: string | null;
 		memo?: string | null;
 		externalUrls?: MoonExternalUrl[];
+		accentColor?: string | null;
 		coverFileId?: string | null;
 		detailFileIds?: string[];
 		characterLinks?: MoonSessionCharacterInput[];
@@ -1193,6 +1196,7 @@ export class MoonArchiveService {
 			spoilerComment: input.spoilerComment?.trim().slice(0, 20000) || null,
 			memo: input.memo?.trim().slice(0, 20000) || null,
 			externalUrls: sanitizeExternalUrls(input.externalUrls),
+			accentColor: sanitizeHexColor(input.accentColor),
 			coverFileId,
 			detailFileIds,
 			noteId,
@@ -1248,6 +1252,7 @@ export class MoonArchiveService {
 		spoilerComment?: string | null;
 		memo?: string | null;
 		externalUrls?: MoonExternalUrl[];
+		accentColor?: string | null;
 		coverFileId?: string | null;
 		detailFileIds?: string[];
 		characterLinks?: MoonSessionCharacterInput[];
@@ -1296,6 +1301,7 @@ export class MoonArchiveService {
 		if (input.spoilerComment !== undefined) session.spoilerComment = input.spoilerComment?.trim().slice(0, 20000) || null;
 		if (input.memo !== undefined) session.memo = input.memo?.trim().slice(0, 20000) || null;
 		if (input.externalUrls !== undefined) session.externalUrls = sanitizeExternalUrls(input.externalUrls);
+		if (input.accentColor !== undefined) session.accentColor = sanitizeHexColor(input.accentColor);
 		if (input.coverFileId !== undefined) session.coverFileId = await this.assertOwnedDriveFile(me.id, input.coverFileId);
 		if (input.detailFileIds !== undefined) {
 			session.detailFileIds = await this.assertOwnedDriveFileIds(me.id, input.detailFileIds, MOON_ARCHIVE_LIMITS.maxDetailImagesPerSession);

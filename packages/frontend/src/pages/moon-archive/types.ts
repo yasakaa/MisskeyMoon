@@ -616,6 +616,7 @@ export type MoonPackedSession = {
 	spoilerComment: string | null;
 	memo: string | null;
 	externalUrls: MoonExternalUrl[];
+	accentColor: string | null;
 	coverFileId: string | null;
 	coverFile: MoonPackedCoverFile | null;
 	detailFileIds: string[];
@@ -1008,6 +1009,20 @@ export function saveProfileFieldKeys(keys: string[]): void {
 }
 
 export type MoonProfileSectionLayout = 'full' | 'half';
+export type MoonArchiveColorMode = 'site' | 'accent' | 'full';
+export type MoonArchiveLayoutPreset = 'standard' | 'editorial' | 'minimal';
+
+export type MoonArchiveThemeConfig = {
+	colorMode: MoonArchiveColorMode;
+	layoutPreset: MoonArchiveLayoutPreset;
+	themeName: string | null;
+	base: 'light' | 'dark' | null;
+	accent: string | null;
+	bg: string | null;
+	panel: string | null;
+	fg: string | null;
+	divider: string | null;
+};
 
 export type MoonProfileSection = {
 	id: string;
@@ -1055,6 +1070,7 @@ export type MoonPackedProfile = {
 	bannerFileId: string | null;
 	bannerUrl: string | null;
 	accentColor: string | null;
+	themeConfig: MoonArchiveThemeConfig;
 	externalLinks: MoonExternalUrl[];
 	sections: MoonProfileSection[];
 	showSnsLink: boolean;

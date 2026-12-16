@@ -11,6 +11,20 @@ import type { MoonArchiveVisibility } from './MoonCalendar.js';
 import type { MoonExternalUrl } from './MoonSession.js';
 
 export type MoonProfileSectionLayout = 'full' | 'half';
+export type MoonArchiveColorMode = 'site' | 'accent' | 'full';
+export type MoonArchiveLayoutPreset = 'standard' | 'editorial' | 'minimal';
+
+export type MoonArchiveThemeConfig = {
+	colorMode: MoonArchiveColorMode;
+	layoutPreset: MoonArchiveLayoutPreset;
+	themeName: string | null;
+	base: 'light' | 'dark' | null;
+	accent: string | null;
+	bg: string | null;
+	panel: string | null;
+	fg: string | null;
+	divider: string | null;
+};
 
 export type MoonProfileSection = {
 	id: string;
@@ -50,6 +64,9 @@ export class MoonProfile {
 
 	@Column('varchar', { length: 16, nullable: true })
 	public accentColor: string | null;
+
+	@Column('jsonb', { default: {} })
+	public themeConfig: Partial<MoonArchiveThemeConfig>;
 
 	@Column('jsonb', { default: [] })
 	public externalLinks: MoonExternalUrl[];

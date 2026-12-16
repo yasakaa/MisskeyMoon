@@ -25,6 +25,7 @@ import {
 import {
 	MoonProfileService,
 	sanitizeProfileSections,
+	sanitizeThemeConfig,
 } from '@/moon-archive/MoonProfileService.js';
 import { resolveMoonArchiveOwnerId } from '@/moon-archive/resolve-owner.js';
 import { MoonCalendar } from '@/models/moon-archive/MoonCalendar.js';
@@ -744,6 +745,36 @@ describe('MoonProfileService', () => {
 		expect(res[1].id).not.toBe('about');
 		expect(res[1].layout).toBe('full');
 		expect(res[1].defaultOpen).toBe(false);
+	});
+
+	test('sanitizeThemeConfig rejects unsafe CSS values and clamps mode/preset cleanly', () => {
+		const safe = sanitizeThemeConfig({
+			colorMode: 'full',
+			layoutPreset: 'editorial',
+			themeName: 'Midnight Purple',
+			base: 'dark',
+			accent: '#8b5cf6',
+			bg: '#121218',
+			panel: 'url(javascript:alert(1))',
+			fg: '#f0f0f5',
+			divider: 'red; background:url(x)',
+		});
+		expect(safe).toEqual({
+			colorMode: 'full',
+			layoutPreset: 'editorial',
+			themeName: 'Midnight Purple',
+			base: 'dark',
+			accent: '#8b5cf6',
+			bg: '#121218',
+			panel: null,
+			fg: '#f0f0f5',
+			divider: null,
+		});
+
+		const fallback = sanitizeThemeConfig({ colorMode: 'bogus', layoutPreset: 'bogus' }, '#ff2938');
+		expect(fallback.colorMode).toBe('accent');
+		expect(fallback.layoutPreset).toBe('standard');
+		expect(fallback.accent).toBe('#ff2938');
 	});
 
 	test('enforces profile visibility and hides private schedules/counts from non-owners in SNS widget', async () => {

@@ -23,6 +23,21 @@ export const paramDef = {
 		noticeText: { type: 'string', maxLength: 4000, nullable: true },
 		bannerFileId: { type: 'string', format: 'misskey:id', nullable: true },
 		accentColor: { type: 'string', maxLength: 16, nullable: true },
+		themeConfig: {
+			type: 'object',
+			nullable: true,
+			properties: {
+				colorMode: { type: 'string', enum: ['site', 'accent', 'full'] },
+				layoutPreset: { type: 'string', enum: ['standard', 'editorial', 'minimal'] },
+				themeName: { type: 'string', maxLength: 64, nullable: true },
+				base: { type: 'string', maxLength: 16, nullable: true },
+				accent: { type: 'string', maxLength: 16, nullable: true },
+				bg: { type: 'string', maxLength: 16, nullable: true },
+				panel: { type: 'string', maxLength: 16, nullable: true },
+				fg: { type: 'string', maxLength: 16, nullable: true },
+				divider: { type: 'string', maxLength: 16, nullable: true },
+			},
+		},
 		externalLinks: {
 			type: 'array',
 			maxItems: 12,
