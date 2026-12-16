@@ -1039,33 +1039,38 @@ export class MoonArchiveService {
 
 		const qb = this.sessionRepo.createQueryBuilder('s')
 			.where('s."userId" = :ownerId', { ownerId: opts.ownerId })
-			.take(Math.min(Math.max(opts.limit ?? 50, 1), 200))
-			.skip(Math.max(opts.offset ?? 0, 0));
+			.limit(Math.min(Math.max(opts.limit ?? 50, 1), 200))
+			.offset(Math.max(opts.offset ?? 0, 0));
 
 		switch (opts.sort ?? 'played_desc') {
 			case 'played_asc':
-				qb.orderBy('COALESCE(s."playedAt", s."createdAt")', 'ASC').addOrderBy('s."createdAt"', 'ASC');
+				qb.addSelect('COALESCE(s."playedAt", s."createdAt")', 'moon_sort_played_at')
+					.orderBy('moon_sort_played_at', 'ASC')
+					.addOrderBy('s."createdAt"', 'ASC');
 				break;
 			case 'created_desc':
 				qb.orderBy('s."createdAt"', 'DESC');
 				break;
 			case 'title_asc':
-				qb.orderBy('s."scenarioTitle"', 'ASC').addOrderBy('COALESCE(s."playedAt", s."createdAt")', 'DESC');
+				qb.addSelect('COALESCE(s."playedAt", s."createdAt")', 'moon_sort_played_at')
+					.orderBy('s."scenarioTitle"', 'ASC')
+					.addOrderBy('moon_sort_played_at', 'DESC');
 				break;
 			case 'played_desc':
 			default:
-				qb.orderBy('COALESCE(s."playedAt", s."createdAt")', 'DESC').addOrderBy('s."createdAt"', 'DESC');
+				qb.addSelect('COALESCE(s."playedAt", s."createdAt")', 'moon_sort_played_at')
+					.orderBy('moon_sort_played_at', 'DESC')
+					.addOrderBy('s."createdAt"', 'DESC');
 				break;
 		}
 
 		if (!isOwner) {
-			qb.leftJoin(MoonCalendar, 'cal', 'cal.id = s."calendarId"');
 			if (isLocalViewer) {
 				qb.andWhere('s.visibility IN (:...vis)', { vis: ['public', 'local'] });
-				qb.andWhere('(cal.id IS NULL OR cal.visibility IN (:...calVis))', { calVis: ['public', 'local'] });
+				qb.andWhere('(s."calendarId" IS NULL OR EXISTS (SELECT 1 FROM "moon_calendar" cal WHERE cal.id = s."calendarId" AND cal.visibility IN (:...calVis)))', { calVis: ['public', 'local'] });
 			} else {
 				qb.andWhere('s.visibility = :vis', { vis: 'public' });
-				qb.andWhere('(cal.id IS NULL OR cal.visibility = :calVis)', { calVis: 'public' });
+				qb.andWhere('(s."calendarId" IS NULL OR EXISTS (SELECT 1 FROM "moon_calendar" cal WHERE cal.id = s."calendarId" AND cal.visibility = :calVis))', { calVis: 'public' });
 			}
 		}
 
@@ -1655,15 +1660,17 @@ export class MoonArchiveService {
 
 		const qb = this.characterRepo.createQueryBuilder('c')
 			.where('c."userId" = :ownerId', { ownerId: opts.ownerId })
-			.take(Math.min(Math.max(opts.limit ?? 100, 1), 200))
-			.skip(Math.max(opts.offset ?? 0, 0));
+			.limit(Math.min(Math.max(opts.limit ?? 100, 1), 200))
+			.offset(Math.max(opts.offset ?? 0, 0));
 
 		switch (opts.sort ?? 'created_desc') {
 			case 'updated_desc':
 				qb.orderBy('c."updatedAt"', 'DESC');
 				break;
 			case 'name_asc':
-				qb.orderBy('COALESCE(c.ruby, c.name)', 'ASC').addOrderBy('c.name', 'ASC');
+				qb.addSelect('COALESCE(c.ruby, c.name)', 'moon_sort_name')
+					.orderBy('moon_sort_name', 'ASC')
+					.addOrderBy('c.name', 'ASC');
 				break;
 			case 'age_asc':
 				qb.orderBy('c.age', 'ASC', 'NULLS LAST').addOrderBy('c.name', 'ASC');

@@ -25,6 +25,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { computed } from 'vue';
+import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
 
 const props = defineProps<{
@@ -34,6 +35,16 @@ const props = defineProps<{
 
 const navItems = computed(() => {
 	const prefix = props.username ? `/@${props.username}` : '/moon';
+	const guideItem = {
+		key: 'guide' as const,
+		to: `${prefix}/guide`,
+		icon: 'ti ti-help-circle',
+		label: i18n.ts._moonArchive.guideNavLabel,
+	};
+	// Guest browsing /moon/guide without any user context: hide self-only /moon/* links
+	if (!props.username && !$i) {
+		return [guideItem];
+	}
 	return [
 		{
 			key: 'profile' as const,
@@ -71,12 +82,7 @@ const navItems = computed(() => {
 			icon: 'ti ti-hash',
 			label: i18n.ts._moonArchive.openTagHub,
 		},
-		{
-			key: 'guide' as const,
-			to: '/moon/guide',
-			icon: 'ti ti-help-circle',
-			label: i18n.ts._moonArchive.guideNavLabel,
-		},
+		guideItem,
 	];
 });
 </script>

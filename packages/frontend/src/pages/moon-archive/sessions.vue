@@ -5,7 +5,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <PageWithHeader v-model:tab="tab" :actions="headerActions" :tabs="headerTabs">
-	<div class="_spacer _gaps" :style="tab === 'sessions' ? '--MI_SPACER-w: 1240px;' : '--MI_SPACER-w: 960px;'">
+	<MoonThemeScope :ownerId="isOwnArchive ? $i?.id : undefined" :username="props.username" :isOwner="isOwnArchive">
+	<div class="_spacer _gaps" style="--MI_SPACER-w: 1120px;">
 		<MoonArchiveNav active="sessions" :username="props.username">
 			<template v-if="isOwnArchive && $i" #actions>
 				<MkButton inline @click="copyPublicArchiveUrl">
@@ -525,6 +526,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 		</div>
 	</div>
+	</MoonThemeScope>
 </PageWithHeader>
 </template>
 
@@ -546,6 +548,7 @@ import { definePage } from '@/page.js';
 import { useMkSelect } from '@/composables/use-mkselect.js';
 import MoonArchiveNav from './MoonArchiveNav.vue';
 import MoonGuideBanner from './MoonGuideBanner.vue';
+import MoonThemeScope from './MoonThemeScope.vue';
 import MoonRichText from './MoonRichText.vue';
 import {
 	DEFAULT_MOON_REPORT_TEMPLATE,
@@ -828,6 +831,8 @@ async function fetchSessions() {
 		const list = await (misskeyApi as any)('moon/archive/sessions/list', params) as MoonPackedSession[];
 		sessions.value = list;
 		mergeFacets(list);
+	} catch {
+		sessions.value = [];
 	} finally {
 		loading.value = false;
 	}
@@ -843,6 +848,8 @@ async function fetchWantSessions() {
 		};
 		if (props.username) params.username = props.username;
 		wantSessions.value = await (misskeyApi as any)('moon/archive/sessions/list', params) as MoonPackedSession[];
+	} catch {
+		wantSessions.value = [];
 	} finally {
 		loadingWant.value = false;
 	}

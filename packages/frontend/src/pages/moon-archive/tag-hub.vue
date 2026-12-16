@@ -5,10 +5,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <PageWithHeader>
+	<MoonThemeScope :ownerId="isOwnArchive ? $i?.id : undefined" :username="props.username" :isOwner="isOwnArchive">
 	<div class="_spacer" style="--MI_SPACER-w: 1120px;">
 		<div class="_gaps_m">
 			<MoonArchiveNav active="tags" :username="props.username"/>
-			<MoonGuideBanner v-if="!props.username" page="tags"/>
+			<MoonGuideBanner v-if="isOwnArchive" page="tags"/>
 			<div :class="$style.hint">{{ i18n.ts._moonArchive.tagHubHint }}</div>
 
 			<div v-if="tags.length === 0" class="_panel" :class="$style.empty">
@@ -94,22 +95,27 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</template>
 		</div>
 	</div>
+	</MoonThemeScope>
 </PageWithHeader>
 </template>
 
 <script lang="ts" setup>
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
 import MoonArchiveNav from './MoonArchiveNav.vue';
 import MoonGuideBanner from './MoonGuideBanner.vue';
+import MoonThemeScope from './MoonThemeScope.vue';
 import { formatMoonSessionDateRange, getCharacterIconUrl } from './types.js';
 import type { MoonPackedTag, MoonTagHubResult } from './types.js';
 
 const props = defineProps<{
 	username?: string;
 }>();
+
+const isOwnArchive = computed(() => $i != null && (!props.username || props.username.toLowerCase() === $i.username.toLowerCase()));
 
 const tags = ref<MoonPackedTag[]>([]);
 const selectedTagId = ref<string>('');
@@ -132,16 +138,31 @@ async function selectTag(tagId: string) {
 	}
 }
 
-onMounted(async () => {
+async function loadTags() {
 	const target = props.username ? { username: props.username } : {};
-	tags.value = await (misskeyApi as any)('moon/archive/tags/list', target) as MoonPackedTag[];
+	try {
+		tags.value = await (misskeyApi as any)('moon/archive/tags/list', target) as MoonPackedTag[];
+	} catch {
+		tags.value = [];
+	}
 	const urlTag = new URLSearchParams(window.location.search).get('tag');
 	const initial = (urlTag && tags.value.some(t => t.id === urlTag))
 		? urlTag
 		: (tags.value[0]?.id ?? '');
 	if (initial) {
 		await selectTag(initial);
+	} else {
+		selectedTagId.value = '';
+		hub.value = null;
 	}
+}
+
+watch(() => props.username, () => {
+	loadTags();
+});
+
+onMounted(async () => {
+	await loadTags();
 });
 
 definePage(() => ({

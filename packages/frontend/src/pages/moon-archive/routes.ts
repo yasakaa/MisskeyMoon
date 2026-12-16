@@ -27,6 +27,9 @@ export function createMoonArchiveUserRoutes(page: PageLoader) {
 	}, {
 		path: '/@:username/cushions',
 		component: page(() => import('@/pages/moon-archive/cushions.vue')),
+	}, {
+		path: '/@:username/guide',
+		component: page(() => import('@/pages/moon-archive/guide.vue')),
 	}] as const satisfies RouteDef[];
 }
 
@@ -34,7 +37,6 @@ export function createMoonArchiveRoutes(page: PageLoader) {
 	return [{
 		path: '/moon/profile',
 		component: page(() => import('@/pages/moon-archive/profile.vue')),
-		loginRequired: true,
 	}, {
 		path: '/moon/sessions/:sessionId',
 		component: page(() => import('@/pages/moon-archive/session-detail.vue')),

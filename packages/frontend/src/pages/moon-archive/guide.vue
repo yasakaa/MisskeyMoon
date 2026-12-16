@@ -5,8 +5,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <PageWithHeader>
-	<div class="_spacer _gaps" style="--MI_SPACER-w: 960px;">
-		<MoonArchiveNav active="guide"/>
+	<MoonThemeScope :username="props.username" :ownerId="!props.username ? $i?.id : undefined" :isOwner="isOwnArchive">
+	<div class="_spacer _gaps" style="--MI_SPACER-w: 1120px;">
+		<MoonArchiveNav active="guide" :username="props.username"/>
 
 		<!-- Intro Card -->
 		<section class="_panel" :class="$style.introCard">
@@ -39,7 +40,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<i class="ti" :class="sec.icon"></i>
 						<span>{{ sec.title }}</span>
 					</div>
-					<MkA v-if="sec.to && $i" :to="sec.to" class="_link" :class="$style.openBtn">
+					<MkA v-if="sec.to && (props.username || $i)" :to="sec.to" class="_link" :class="$style.openBtn">
 						{{ i18n.ts._moonArchive.guideOpenPageBtn }} <i class="ti ti-arrow-right"></i>
 					</MkA>
 				</div>
@@ -78,6 +79,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 		</section>
 	</div>
+	</MoonThemeScope>
 </PageWithHeader>
 </template>
 
@@ -89,51 +91,61 @@ import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
 import MoonArchiveNav from './MoonArchiveNav.vue';
+import MoonThemeScope from './MoonThemeScope.vue';
 
-const sections = computed(() => [
-	{
-		id: 'profile',
-		icon: 'ti-id-badge-2',
-		title: i18n.ts._moonArchive.profileTitle,
-		body: i18n.ts._moonArchive.guideQuickProfile,
-		to: '/moon/profile',
-	},
-	{
-		id: 'calendar',
-		icon: 'ti-calendar-event',
-		title: i18n.ts._moonArchive.calendarTitle,
-		body: i18n.ts._moonArchive.guideQuickCalendar,
-		to: '/moon/calendar',
-	},
-	{
-		id: 'sessions',
-		icon: 'ti-notebook',
-		title: i18n.ts._moonArchive.title,
-		body: i18n.ts._moonArchive.guideQuickSessions,
-		to: '/moon/sessions',
-	},
-	{
-		id: 'characters',
-		icon: 'ti-users',
-		title: i18n.ts._moonArchive.charactersTitle,
-		body: i18n.ts._moonArchive.guideQuickCharacters,
-		to: '/moon/characters',
-	},
-	{
-		id: 'cushions',
-		icon: 'ti-shield-lock',
-		title: i18n.ts._moonArchive.cushionsTitle,
-		body: i18n.ts._moonArchive.guideQuickCushions,
-		to: '/moon/cushions',
-	},
-	{
-		id: 'tags',
-		icon: 'ti-hash',
-		title: i18n.ts._moonArchive.openTagHub,
-		body: i18n.ts._moonArchive.guideQuickTags,
-		to: '/moon/tags',
-	},
-]);
+const props = defineProps<{
+	username?: string;
+}>();
+
+const isOwnArchive = computed(() => $i != null && (!props.username || props.username.toLowerCase() === $i.username.toLowerCase()));
+
+const sections = computed(() => {
+	const prefix = props.username ? `/@${props.username}` : '/moon';
+	return [
+		{
+			id: 'profile',
+			icon: 'ti-id-badge-2',
+			title: i18n.ts._moonArchive.profileTitle,
+			body: i18n.ts._moonArchive.guideQuickProfile,
+			to: `${prefix}/profile`,
+		},
+		{
+			id: 'calendar',
+			icon: 'ti-calendar-event',
+			title: i18n.ts._moonArchive.calendarTitle,
+			body: i18n.ts._moonArchive.guideQuickCalendar,
+			to: `${prefix}/calendar`,
+		},
+		{
+			id: 'sessions',
+			icon: 'ti-notebook',
+			title: i18n.ts._moonArchive.title,
+			body: i18n.ts._moonArchive.guideQuickSessions,
+			to: `${prefix}/sessions`,
+		},
+		{
+			id: 'characters',
+			icon: 'ti-users',
+			title: i18n.ts._moonArchive.charactersTitle,
+			body: i18n.ts._moonArchive.guideQuickCharacters,
+			to: `${prefix}/characters`,
+		},
+		{
+			id: 'cushions',
+			icon: 'ti-shield-lock',
+			title: i18n.ts._moonArchive.cushionsTitle,
+			body: i18n.ts._moonArchive.guideQuickCushions,
+			to: `${prefix}/cushions`,
+		},
+		{
+			id: 'tags',
+			icon: 'ti-hash',
+			title: i18n.ts._moonArchive.openTagHub,
+			body: i18n.ts._moonArchive.guideQuickTags,
+			to: props.username ? `/@${props.username}/archive-tags` : '/moon/tags',
+		},
+	];
+});
 
 const privacyRows = computed(() => [
 	{

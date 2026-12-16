@@ -5,7 +5,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <PageWithHeader :actions="headerActions">
-	<div class="_spacer _gaps" style="--MI_SPACER-w: 960px;">
+	<MoonThemeScope :ownerId="character?.userId" :overrideAccent="character?.themeColor" :isOwner="isOwner">
+	<div class="_spacer _gaps" style="--MI_SPACER-w: 1120px;">
 		<MoonArchiveNav
 			active="characters"
 			:username="character?.owner && !isOwner ? character.owner.username : undefined"
@@ -282,12 +283,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<MoonLinkedCushionsBox targetType="character" :targetId="character.id" :isOwner="isOwner"/>
 		</div>
 	</div>
+	</MoonThemeScope>
 	<MoonImageLightbox v-model:open="lightboxOpen" :images="lightboxImages" :initialIndex="lightboxIndex"/>
 </PageWithHeader>
 </template>
 
 <script lang="ts" setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import MkButton from '@/components/MkButton.vue';
 import MkFolder from '@/components/MkFolder.vue';
 import * as os from '@/os.js';
@@ -297,6 +299,7 @@ import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
 import MoonArchiveNav from './MoonArchiveNav.vue';
+import MoonThemeScope from './MoonThemeScope.vue';
 import MoonRichText from './MoonRichText.vue';
 import MoonImageLightbox from './MoonImageLightbox.vue';
 import MoonLinkedCushionsBox from './MoonLinkedCushionsBox.vue';
@@ -465,6 +468,13 @@ async function openEdit() {
 		closed: () => dispose(),
 	});
 }
+
+watch(() => props.characterId, () => {
+	activeProfileIndex.value = 0;
+	spoilerOpen.value = false;
+	revealedFileIds.value = new Set();
+	fetchCharacter();
+});
 
 onMounted(() => {
 	fetchCharacter();

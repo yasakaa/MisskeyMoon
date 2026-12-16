@@ -5,7 +5,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <PageWithHeader :actions="headerActions">
-	<div class="_spacer _gaps" style="--MI_SPACER-w: 840px;">
+	<MoonThemeScope :ownerId="session?.userId" :overrideAccent="session?.accentColor" :isOwner="isOwner">
+	<div class="_spacer _gaps" style="--MI_SPACER-w: 1120px;">
 		<MoonArchiveNav
 			:active="session?.entryType === 'memo' ? 'calendar' : 'sessions'"
 			:username="session?.owner && !isOwner ? session.owner.username : undefined"
@@ -229,7 +230,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 			<div :class="$style.footer">
 				<div :class="$style.tagBar">
-					<span v-for="t in session.tags" :key="t.id" :class="$style.tagChip">#{{ t.name }}</span>
+					<MkA
+						v-for="t in session.tags"
+						:key="t.id"
+						:to="session.owner ? `/@${session.owner.username}/archive-tags?tag=${t.id}` : `/moon/tags?tag=${t.id}`"
+						:class="$style.tagChip"
+					>
+						#{{ t.name }}
+					</MkA>
 				</div>
 				<div :class="$style.footerLinks">
 					<MkA v-if="session.clip" :to="`/clips/${session.clip.id}`" class="_link">
@@ -252,12 +260,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<MoonLinkedCushionsBox targetType="session" :targetId="session.id" :isOwner="isOwner"/>
 	</div>
 	</div>
+	</MoonThemeScope>
 	<MoonImageLightbox v-model:open="lightboxOpen" :images="lightboxImages" :initialIndex="lightboxIndex"/>
 </PageWithHeader>
 </template>
 
 <script lang="ts" setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import type * as Misskey from 'misskey-js';
 import MkButton from '@/components/MkButton.vue';
 import MkFolder from '@/components/MkFolder.vue';
@@ -267,6 +276,7 @@ import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
 import MoonArchiveNav from './MoonArchiveNav.vue';
+import MoonThemeScope from './MoonThemeScope.vue';
 import MoonRichText from './MoonRichText.vue';
 import MoonImageLightbox from './MoonImageLightbox.vue';
 import MoonLinkedCushionsBox from './MoonLinkedCushionsBox.vue';
@@ -461,6 +471,11 @@ async function shareSessionLink() {
 		initialText: `${prefix}${s.scenarioTitle}${schedLine}\n${url}`,
 	});
 }
+
+watch(() => props.sessionId, () => {
+	revealedFileIds.value = new Set();
+	fetchSession();
+});
 
 onMounted(() => {
 	fetchSession();
@@ -856,6 +871,14 @@ definePage(() => ({
 	border-radius: 999px;
 	border: 1px solid var(--MI_THEME-divider);
 	font-size: 0.85em;
+	text-decoration: none;
+	color: inherit;
+	transition: border-color 0.15s ease, color 0.15s ease;
+
+	&:hover {
+		border-color: var(--MI_THEME-accent);
+		color: var(--MI_THEME-accent);
+	}
 }
 
 .footerLinks {
