@@ -5,7 +5,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <PageWithHeader :actions="headerActions">
-	<div class="_spacer _gaps" :style="rootCssVars" style="--MI_SPACER-w: 1120px;">
+	<MoonThemeScope :themeConfig="profile?.themeConfig" :isOwner="isOwner">
+	<div class="_spacer _gaps" style="--MI_SPACER-w: 1120px;">
 		<MoonArchiveNav active="profile" :username="props.username">
 			<template #actions>
 				<MkButton v-if="profile && profile.visibility !== 'private'" inline @click="copyProfileUrl">
@@ -167,7 +168,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</div>
 						<div :class="$style.charMeta">
 							<div :class="$style.charNameRow">
-								<span :class="$style.colorDot" :style="{ background: ch.themeColor || 'var(--moon-profile-accent)' }"></span>
+								<span :class="$style.colorDot" :style="{ background: ch.themeColor || 'var(--moon-profile-accent, var(--MI_THEME-accent))' }"></span>
 								<span :class="$style.charName">{{ ch.name }}</span>
 							</div>
 							<div v-if="ch.system" :class="$style.charSub">{{ ch.system }}</div>
@@ -219,7 +220,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 									:to="`/moon/sessions/${ev.sessionId}`"
 									class="_link"
 									:class="$style.calPill"
-									:style="{ borderLeftColor: ev.color || 'var(--moon-profile-accent)' }"
+									:style="{ borderLeftColor: ev.color || 'var(--moon-profile-accent, var(--MI_THEME-accent))' }"
 									:title="ev.scenarioTitle"
 								>
 									<span v-if="!ev.allDay" :class="$style.calPillTime">{{ formatTimeHHMM(ev.startAt) }}</span>
@@ -255,7 +256,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						class="_link"
 						:class="$style.agendaRow"
 					>
-						<span :class="$style.colorDot" :style="{ background: ev.color || 'var(--moon-profile-accent)' }"></span>
+						<span :class="$style.colorDot" :style="{ background: ev.color || 'var(--moon-profile-accent, var(--MI_THEME-accent))' }"></span>
 						<span :class="$style.agendaDate">{{ formatAgendaDate(ev.startAt, ev.allDay) }}</span>
 						<span :class="$style.agendaTitle">{{ ev.scenarioTitle }}</span>
 						<span v-if="ev.system" :class="$style.agendaSys">{{ ev.system }}</span>
@@ -282,6 +283,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						:to="`/moon/sessions/${s.id}`"
 						class="_link"
 						:class="$style.scenarioCard"
+						:style="s.accentColor ? { borderTop: `3px solid ${s.accentColor}` } : undefined"
 					>
 						<div :class="$style.scenarioThumbWrap">
 							<img
@@ -367,6 +369,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</section>
 		</div>
 	</div>
+	</MoonThemeScope>
 </PageWithHeader>
 </template>
 
@@ -384,7 +387,9 @@ import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
 import MoonArchiveNav from './MoonArchiveNav.vue';
 import MoonGuideBanner from './MoonGuideBanner.vue';
+import MoonThemeScope from './MoonThemeScope.vue';
 import MoonRichText from './MoonRichText.vue';
+import { cacheMoonOwnerTheme } from './moon-theme.js';
 import { formatMoonSessionDateRange, getCharacterIconUrl } from './types.js';
 import type {
 	MoonCalendarBirthdayEvent,
@@ -425,10 +430,6 @@ const isOwner = computed(() => {
 	if (profile.value) return $i.id === profile.value.userId;
 	return !props.username || props.username.toLowerCase() === $i.username.toLowerCase();
 });
-
-const rootCssVars = computed(() => ({
-	'--moon-profile-accent': profile.value?.accentColor || 'var(--MI_THEME-accent)',
-}));
 
 const serverName = computed(() => instance.name || window.location.hostname);
 
@@ -656,6 +657,7 @@ async function fetchProfile() {
 		if (props.username) params.username = props.username;
 		const res = await (misskeyApi as any)('moon/archive/profile/show', params) as MoonPackedProfile;
 		profile.value = res;
+		cacheMoonOwnerTheme(res.userId, res.owner.username, res.themeConfig);
 		initOpenSections(res);
 		await fetchModules(res);
 	} catch {
@@ -733,7 +735,7 @@ definePage(() => ({
 
 .heroStrip {
 	height: 8px;
-	background: var(--moon-profile-accent);
+	background: var(--moon-profile-accent, var(--MI_THEME-accent));
 }
 
 .heroInner {
@@ -756,7 +758,7 @@ definePage(() => ({
 	border-radius: 50%;
 	object-fit: cover;
 	flex-shrink: 0;
-	border: 2px solid var(--moon-profile-accent);
+	border: 2px solid var(--moon-profile-accent, var(--MI_THEME-accent));
 }
 
 .avatarFallback {
@@ -767,7 +769,7 @@ definePage(() => ({
 	align-items: center;
 	justify-content: center;
 	background: var(--MI_THEME-bg);
-	border: 2px solid var(--moon-profile-accent);
+	border: 2px solid var(--moon-profile-accent, var(--MI_THEME-accent));
 	font-size: 26px;
 	flex-shrink: 0;
 }
@@ -839,21 +841,21 @@ definePage(() => ({
 	transition: border-color 0.15s ease, background 0.15s ease;
 
 	&:hover {
-		border-color: var(--moon-profile-accent);
+		border-color: var(--moon-profile-accent, var(--MI_THEME-accent));
 		background: var(--MI_THEME-accentedBg);
 	}
 }
 
 .linkPillSns {
-	border-color: var(--moon-profile-accent);
-	color: var(--moon-profile-accent);
+	border-color: var(--moon-profile-accent, var(--MI_THEME-accent));
+	color: var(--moon-profile-accent, var(--MI_THEME-accent));
 }
 
 .noticeBox {
 	padding: 12px 14px;
 	border-radius: calc(var(--MI-radius) / 1.5);
 	background: var(--MI_THEME-bg);
-	border-left: 4px solid var(--moon-profile-accent);
+	border-left: 4px solid var(--moon-profile-accent, var(--MI_THEME-accent));
 }
 
 .setupBox {
@@ -910,7 +912,7 @@ definePage(() => ({
 	font-weight: 700;
 	font-size: 0.96em;
 	background: var(--MI_THEME-bg);
-	border-left: 4px solid var(--moon-profile-accent);
+	border-left: 4px solid var(--moon-profile-accent, var(--MI_THEME-accent));
 	box-sizing: border-box;
 
 	&:hover {
@@ -942,7 +944,7 @@ definePage(() => ({
 	flex-wrap: wrap;
 	gap: 8px;
 	padding-bottom: 8px;
-	border-bottom: 2px solid var(--moon-profile-accent);
+	border-bottom: 2px solid var(--moon-profile-accent, var(--MI_THEME-accent));
 }
 
 .moduleTitle {
@@ -987,7 +989,7 @@ definePage(() => ({
 	transition: border-color 0.15s ease, transform 0.15s ease;
 
 	&:hover {
-		border-color: var(--moon-profile-accent);
+		border-color: var(--moon-profile-accent, var(--MI_THEME-accent));
 		transform: translateY(-1px);
 	}
 }
@@ -1119,8 +1121,8 @@ definePage(() => ({
 }
 
 .calCellToday {
-	border-color: var(--moon-profile-accent);
-	box-shadow: inset 0 0 0 1px var(--moon-profile-accent);
+	border-color: var(--moon-profile-accent, var(--MI_THEME-accent));
+	box-shadow: inset 0 0 0 1px var(--moon-profile-accent, var(--MI_THEME-accent));
 }
 
 .calDayNum {
@@ -1143,7 +1145,7 @@ definePage(() => ({
 	gap: 3px;
 	padding: 2px 4px;
 	border-radius: 4px;
-	border-left: 3px solid var(--moon-profile-accent);
+	border-left: 3px solid var(--moon-profile-accent, var(--MI_THEME-accent));
 	background: var(--MI_THEME-panel);
 	font-size: 0.72em;
 	text-decoration: none;
@@ -1249,7 +1251,7 @@ definePage(() => ({
 	transition: border-color 0.15s ease, transform 0.15s ease;
 
 	&:hover {
-		border-color: var(--moon-profile-accent);
+		border-color: var(--moon-profile-accent, var(--MI_THEME-accent));
 		transform: translateY(-1px);
 	}
 }
@@ -1349,7 +1351,7 @@ definePage(() => ({
 	font-size: 0.88em;
 
 	&:hover {
-		border-color: var(--moon-profile-accent);
+		border-color: var(--moon-profile-accent, var(--MI_THEME-accent));
 	}
 }
 
@@ -1404,7 +1406,7 @@ definePage(() => ({
 	font-size: 0.88em;
 
 	&:hover {
-		border-color: var(--moon-profile-accent);
+		border-color: var(--moon-profile-accent, var(--MI_THEME-accent));
 	}
 }
 

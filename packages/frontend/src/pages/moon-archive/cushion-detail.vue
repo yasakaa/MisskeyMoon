@@ -5,7 +5,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <PageWithHeader :actions="headerActions">
-	<div class="_spacer _gaps" style="--MI_SPACER-w: 840px;">
+	<MoonThemeScope :ownerId="cushion?.userId" :isOwner="isOwner">
+	<div class="_spacer _gaps" style="--MI_SPACER-w: 1120px;">
 		<MoonArchiveNav
 			active="cushions"
 			:username="cushion?.owner && !isOwner ? cushion.owner.username : undefined"
@@ -210,6 +211,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</section>
 		</div>
 	</div>
+	</MoonThemeScope>
 
 	<MoonImageLightbox
 		v-model:open="lightboxOpen"
@@ -234,6 +236,7 @@ import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
 import { mainRouter } from '@/router.js';
 import MoonArchiveNav from './MoonArchiveNav.vue';
+import MoonThemeScope from './MoonThemeScope.vue';
 import MoonRichText from './MoonRichText.vue';
 import MoonImageLightbox from './MoonImageLightbox.vue';
 import { buildCushionNoteShareText, isMediaInsertedInCushionBody, unwrapCushionInlineSpoilers } from './types.js';

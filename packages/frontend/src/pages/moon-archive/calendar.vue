@@ -5,7 +5,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <PageWithHeader v-model:tab="tab" :actions="headerActions" :tabs="headerTabs">
-	<div :class="$style.root" class="_spacer">
+	<MoonThemeScope :ownerId="isOwnArchive ? $i?.id : undefined" :username="props.username" :isOwner="isOwnArchive">
+	<div :class="$style.root" class="_spacer" style="--MI_SPACER-w: 1120px;">
 		<!-- Cross-navigation bar -->
 		<MoonArchiveNav active="calendar" :username="props.username">
 			<template v-if="isOwnArchive && $i" #actions>
@@ -389,6 +390,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 		</div>
 	</div>
+	</MoonThemeScope>
 </PageWithHeader>
 </template>
 
@@ -408,6 +410,7 @@ import { definePage } from '@/page.js';
 import { useMkSelect } from '@/composables/use-mkselect.js';
 import MoonArchiveNav from './MoonArchiveNav.vue';
 import MoonGuideBanner from './MoonGuideBanner.vue';
+import MoonThemeScope from './MoonThemeScope.vue';
 import { buildGoogleCalendarSubscribeUrl, buildGoogleCalendarUrl, fediUserProfilePath, formatMoonScheduleRange, isHttpUrl } from './types.js';
 import type {
 	MoonArchiveVisibility,

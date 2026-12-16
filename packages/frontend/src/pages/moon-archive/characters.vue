@@ -5,7 +5,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <PageWithHeader :actions="headerActions">
-	<div class="_spacer" style="--MI_SPACER-w: 1280px;">
+	<MoonThemeScope :ownerId="isOwnArchive ? $i?.id : undefined" :username="props.username" :isOwner="isOwnArchive">
+	<div class="_spacer" style="--MI_SPACER-w: 1120px;">
 		<div class="_gaps_m">
 			<MoonArchiveNav active="characters" :username="props.username">
 				<template v-if="isOwnArchive && $i" #actions>
@@ -280,6 +281,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			/>
 		</div>
 	</div>
+	</MoonThemeScope>
 </PageWithHeader>
 </template>
 
@@ -298,6 +300,7 @@ import { useMkSelect } from '@/composables/use-mkselect.js';
 import CharacterBoardView from './CharacterBoardView.vue';
 import MoonArchiveNav from './MoonArchiveNav.vue';
 import MoonGuideBanner from './MoonGuideBanner.vue';
+import MoonThemeScope from './MoonThemeScope.vue';
 import {
 	formatMoonArcanaLabel,
 	formatMoonBirthday,

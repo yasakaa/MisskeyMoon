@@ -5,7 +5,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <PageWithHeader :actions="headerActions">
-	<div class="_spacer" style="--MI_SPACER-w: 1360px;">
+	<MoonThemeScope :ownerId="$i?.id" :isOwner="true">
+	<div class="_spacer" style="--MI_SPACER-w: 1120px;">
 		<div class="_gaps_m">
 			<MoonArchiveNav active="chart"/>
 			<!-- Top bar: Mode switch & Navigation -->
@@ -430,6 +431,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<input ref="charIconCropInputEl" type="file" accept="image/webp,image/png,image/jpeg,image/avif" style="display: none;" @change="onCharIconCropInput"/>
 		</div>
 	</div>
+	</MoonThemeScope>
 </PageWithHeader>
 </template>
 
@@ -444,6 +446,7 @@ import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { chooseDriveFile } from '@/utility/drive.js';
 import MoonArchiveNav from './MoonArchiveNav.vue';
+import MoonThemeScope from './MoonThemeScope.vue';
 import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
 import { definePage } from '@/page.js';

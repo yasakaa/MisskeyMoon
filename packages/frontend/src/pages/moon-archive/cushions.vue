@@ -5,7 +5,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <PageWithHeader :actions="headerActions">
-	<div class="_spacer _gaps" style="--MI_SPACER-w: 1080px;">
+	<MoonThemeScope :ownerId="isOwnArchive ? $i?.id : undefined" :username="props.username" :isOwner="isOwnArchive">
+	<div class="_spacer _gaps" style="--MI_SPACER-w: 1120px;">
 		<MoonArchiveNav active="cushions" :username="props.username">
 			<template v-if="isOwnArchive && $i" #actions>
 				<MkButton inline @click="copyPublicCushionsUrl">
@@ -105,6 +106,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</article>
 		</div>
 	</div>
+	</MoonThemeScope>
 </PageWithHeader>
 </template>
 
@@ -122,6 +124,7 @@ import { definePage } from '@/page.js';
 import { useMkSelect } from '@/composables/use-mkselect.js';
 import MoonArchiveNav from './MoonArchiveNav.vue';
 import MoonGuideBanner from './MoonGuideBanner.vue';
+import MoonThemeScope from './MoonThemeScope.vue';
 import { buildCushionNoteShareText } from './types.js';
 import type {
 	MoonCushionAccessMode,

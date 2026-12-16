@@ -7,15 +7,47 @@ SPDX-License-Identifier: AGPL-3.0-only
 <div :class="$style.root">
 	<a v-if="isRoot" href="https://github.com/misskey-dev/misskey" target="_blank" class="github-corner" aria-label="View source on GitHub"><svg width="80" height="80" viewBox="0 0 250 250" style="fill:var(--MI_THEME-panel); color:var(--MI_THEME-fg); position: fixed; z-index: 10; top: 0; border: 0; right: 0;" aria-hidden="true"><path d="M0,0 L115,115 L130,115 L142,142 L250,250 L250,0 Z"></path><path d="M128.3,109.0 C113.8,99.7 119.0,89.6 119.0,89.6 C122.0,82.7 120.5,78.6 120.5,78.6 C119.2,72.0 123.4,76.3 123.4,76.3 C127.3,80.9 125.5,87.3 125.5,87.3 C122.9,97.6 130.6,101.9 134.4,103.2" fill="currentColor" style="transform-origin: 130px 106px;" class="octo-arm"></path><path d="M115.0,115.0 C114.9,115.1 118.7,116.5 119.8,115.4 L133.7,101.6 C136.9,99.2 139.9,98.4 142.2,98.6 C133.8,88.0 127.5,74.4 143.8,58.0 C148.5,53.4 154.0,51.2 159.7,51.0 C160.3,49.4 163.2,43.6 171.4,40.1 C171.4,40.1 176.1,42.5 178.8,56.2 C183.1,58.6 187.2,61.8 190.9,65.4 C194.5,69.0 197.7,73.2 200.1,77.6 C213.8,80.2 216.3,84.9 216.3,84.9 C212.7,93.1 206.9,96.0 205.4,96.6 C205.1,102.4 203.0,107.8 198.3,112.5 C181.9,128.9 168.3,122.5 157.7,114.1 C157.9,116.9 156.7,120.9 152.7,124.9 L141.0,136.5 C139.8,137.7 141.6,141.9 141.8,141.8 Z" fill="currentColor" class="octo-body"></path></svg></a>
 
-	<div v-if="!narrow && !isRoot" :class="$style.side">
+	<div v-if="!narrow && !isRoot && !isMoonArchive" :class="$style.side">
 		<div :class="$style.sideBanner" :style="{ backgroundImage: instance.backgroundImageUrl ? `url(${ instance.backgroundImageUrl })` : 'none' }"></div>
 		<div :class="$style.sideDashboard">
 			<MkVisitorDashboard/>
 		</div>
 	</div>
 
+	<template v-if="isMoonArchive">
+		<button
+			v-if="!moonSideOpen"
+			type="button"
+			class="_button"
+			:class="$style.moonSideToggle"
+			:aria-label="i18n.ts._moonArchive.guestServerMenuOpen"
+			@click="moonSideOpen = true"
+		>
+			<img :src="instance.iconUrl || '/favicon.ico'" alt="" :class="$style.moonSideToggleIcon"/>
+			<span :class="$style.moonSideToggleLabel">{{ instanceName }}</span>
+			<i class="ti ti-chevron-right"></i>
+		</button>
+		<div v-if="moonSideOpen" :class="$style.moonDrawerBackdrop" @click.self="moonSideOpen = false">
+			<aside :class="[$style.side, $style.moonSideDrawer]">
+				<div :class="$style.sideBanner" :style="{ backgroundImage: instance.backgroundImageUrl ? `url(${ instance.backgroundImageUrl })` : 'none' }"></div>
+				<button
+					type="button"
+					class="_button"
+					:class="$style.moonDrawerClose"
+					:aria-label="i18n.ts._moonArchive.guestServerMenuClose"
+					@click="moonSideOpen = false"
+				>
+					<i class="ti ti-x"></i>
+				</button>
+				<div :class="$style.sideDashboard">
+					<MkVisitorDashboard/>
+				</div>
+			</aside>
+		</div>
+	</template>
+
 	<div :class="$style.main">
-		<div v-if="narrow && !isRoot" :class="$style.header">
+		<div v-if="narrow && !isRoot && !isMoonArchive" :class="$style.header">
 			<img :src="instance.iconUrl || '/favicon.ico'" alt="" :class="$style.headerIcon"/>
 			<MkA to="/" :class="$style.headerTitle">{{ instanceName }}</MkA>
 			<MkButton primary rounded :class="$style.headerButton" @click="goHome">{{ i18n.ts.signup }}</MkButton>
@@ -39,10 +71,17 @@ import { i18n } from '@/i18n.js';
 import { mainRouter } from '@/router.js';
 import { DI } from '@/di.js';
 import MkButton from '@/components/MkButton.vue';
+import { isMoonArchiveRoutePath } from '@/pages/moon-archive/moon-theme.js';
 
 const MkVisitorDashboard = defineAsyncComponent(() => import('@/components/MkVisitorDashboard.vue'));
 
 const isRoot = computed(() => mainRouter.currentRoute.value.name === 'index');
+const isMoonArchive = computed(() => isMoonArchiveRoutePath(mainRouter.currentRoute.value.path));
+const moonSideOpen = ref(false);
+
+mainRouter.on('change', () => {
+	moonSideOpen.value = false;
+});
 
 const DESKTOP_THRESHOLD = 1100;
 
@@ -145,5 +184,84 @@ onMounted(() => {
 	display: flex;
 	flex-direction: column;
 	height: 100dvh;
+}
+
+.moonSideToggle {
+	position: fixed;
+	left: 14px;
+	bottom: 14px;
+	z-index: 20;
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	padding: 6px 11px 6px 8px;
+	border-radius: 999px;
+	border: 1px solid var(--MI_THEME-divider);
+	background: var(--MI_THEME-panel);
+	color: var(--MI_THEME-fg);
+	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
+	font-size: 0.82em;
+	font-weight: 600;
+	opacity: 0.88;
+	transition: opacity 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+
+	&:hover {
+		opacity: 1;
+		border-color: var(--MI_THEME-accent);
+		transform: translateY(-1px);
+	}
+}
+
+.moonSideToggleIcon {
+	width: 20px;
+	height: 20px;
+	border-radius: 5px;
+	object-fit: cover;
+	flex-shrink: 0;
+}
+
+.moonSideToggleLabel {
+	max-width: 140px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.moonDrawerBackdrop {
+	position: fixed;
+	inset: 0;
+	z-index: 40;
+	background: rgba(0, 0, 0, 0.45);
+	display: flex;
+}
+
+.moonSideDrawer {
+	width: min(440px, 92vw);
+	max-width: 100%;
+	height: 100dvh;
+	background: var(--MI_THEME-bg);
+	border-right: 1px solid var(--MI_THEME-divider);
+	box-shadow: 4px 0 28px rgba(0, 0, 0, 0.35);
+}
+
+.moonDrawerClose {
+	position: sticky;
+	top: 12px;
+	margin: 12px 12px 0 auto;
+	z-index: 5;
+	width: 34px;
+	height: 34px;
+	border-radius: 50%;
+	border: 1px solid var(--MI_THEME-divider);
+	background: var(--MI_THEME-panel);
+	color: var(--MI_THEME-fg);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+
+	&:hover {
+		border-color: var(--MI_THEME-accent);
+		color: var(--MI_THEME-accent);
+	}
 }
 </style>
